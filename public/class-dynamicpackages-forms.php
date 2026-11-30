@@ -648,11 +648,9 @@ class Dynamicpackages_Forms
 		
 		if($archive_query->found_posts > $posts_per_page)
 		{
-			$big = 999999999;
 			$current = max( 1, current_page_number() );
 
 			$pages =  paginate_links( array(
-				'format' => 'page/%#%',
 				'current' => $current,
 				'total' => $archive_query->max_num_pages,
 				'type'  => 'array',
