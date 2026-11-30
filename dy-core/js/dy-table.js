@@ -7,8 +7,7 @@
     const selector = '[data-dy-table]';
     const field = index => `c${index}`;
     const isFormula = value => typeof value === 'string' && value.startsWith('=');
-    const rowHeight = 29;
-    const gridHeight = count => Math.min(525, 34 + count * rowHeight);
+    const rowHeight = 40;
 
     const parseObject = value => {
         try {
@@ -92,6 +91,12 @@
         return value;
     };
 
+    const validDateRanges = (row, ranges) => ranges.every(([from, to]) => {
+        const start = row[field(from)];
+        const end = row[field(to)];
+        return !start || !end || start <= end;
+    });
+
     const evaluate = rows => {
         if (!rows.some(row => row.some(isFormula))) return rows;
         if (!window.dyTableFormulaEngine) return null;
@@ -132,6 +137,7 @@
     const flush = element => {
         const state = instances.get(element);
         if (!state) return true;
+        state.finishDateEdit?.();
         const input = document.activeElement;
         const cell = state.editingCell?.getElement();
         if (cell?.contains(input)) input.blur();
@@ -163,7 +169,7 @@
             return;
         }
 
-        const {container, textarea: name, max, headers, type: types, dropdown = [], disabled} = JSON.parse(element.dataset.dyTable);
+        const {container, textarea: name, max, headers, type: types, dropdown = [], dateRanges = [], disabled} = JSON.parse(element.dataset.dyTable);
         const textarea = document.getElementById(name);
         const countField = document.getElementById(max);
         if (!textarea || !countField) return;
@@ -186,6 +192,8 @@
         let batching = false;
         let ready = false;
         let selectedCell;
+        const undoStack = [];
+        const redoStack = [];
         const initialRows = prepareRows(resizeRows(savedRows ?? [], count, types));
         let computed = evaluate(initialRows);
 
@@ -207,17 +215,117 @@
             return state.valid;
         };
 
+        const dateEditor = (cell, onRendered, success, cancel) => {
+            if (typeof window.jQuery?.fn.pickadate !== 'function') {
+                showMessage(element, messages.unavailable);
+                return false;
+            }
+
+            let popup = document.getElementById('dy-table-datepickers');
+            if (!popup) {
+                popup = document.createElement('div');
+                popup.id = 'dy-table-datepickers';
+                document.body.append(popup);
+            }
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'datepicker dy-table-date-editor';
+            input.value = cell.getValue() ?? '';
+            input.setAttribute('aria-label', cell.getColumn().getDefinition().title);
+            let picker;
+            let finished = false;
+            const cleanup = () => {
+                finished = true;
+                state.finishDateEdit = null;
+                state.cleanupDateEdit = null;
+                // Let Pickadate finish its current select/close callback before destroying it.
+                queueMicrotask(() => picker?.stop());
+            };
+            const finish = (commit = true) => {
+                if (finished) return;
+                const value = picker?.get('select', 'yyyy-mm-dd') ?? input.value;
+                cleanup();
+                if (commit) success(value);
+                else cancel();
+            };
+            state.finishDateEdit = () => finish();
+            state.cleanupDateEdit = cleanup;
+            input.addEventListener('keydown', event => {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    finish(false);
+                }
+                if (event.key === 'Tab') finish();
+            });
+            input.addEventListener('blur', () => {
+                if (!picker?.get('open')) finish();
+            });
+            const bounds = {};
+            const column = columnIndexes.get(cell.getField());
+            const row = cell.getRow().getData();
+            for (const [from, to] of dateRanges) {
+                const limit = column === to ? row[field(from)] : column === from ? row[field(to)] : null;
+                if (!limit || normalize(limit, 'date', choices) === undefined) continue;
+                const [year, month, day] = limit.split('-').map(Number);
+                bounds[column === to ? 'min' : 'max'] = [year, month - 1, day];
+            }
+            onRendered(() => {
+                picker = window.jQuery(input).pickadate({
+                    format: 'yyyy-mm-dd',
+                    // Locales may define formatSubmit; the grid already owns form serialization.
+                    formatSubmit: false,
+                    firstDay: 1,
+                    container: '#dy-table-datepickers',
+                    ...bounds,
+                    onSet: context => {
+                        if ('select' in context || 'clear' in context) finish();
+                    },
+                    onClose: () => queueMicrotask(() => finish(false)),
+                }).pickadate('picker');
+                input.focus();
+                picker.open();
+            });
+            return input;
+        };
+
         const cols = headers.map((header, index) => {
             const type = types[index];
             const col = {
                 title: header,
                 titleFormatter: () => document.createTextNode(header),
                 field: field(index),
-                minWidth: 75,
+                minWidth: {date: 120, checkbox: 100, numeric: 100, currency: 110, dropdown: 100, readonly: 160}[type] ?? 140,
+                widthGrow: type === 'checkbox' ? 0 : type === 'text' ? 2 : 1,
+                hozAlign: type === 'checkbox' ? 'center' : ['numeric', 'currency'].includes(type) ? 'right' : 'left',
+                vertAlign: 'middle',
                 formatter: cell => {
                     const raw = cell.getValue();
                     const value = isFormula(raw) ? (computed?.[cell.getRow().getIndex()]?.[index] ?? raw) : raw;
-                    if (type === 'checkbox') return document.createTextNode(normalize(value, type, choices) === true ? '☑' : '☐');
+                    if (type === 'checkbox') {
+                        const label = document.createElement('label');
+                        label.className = 'dy-table-checkbox';
+                        const input = document.createElement('input');
+                        input.type = 'checkbox';
+                        input.checked = normalize(value, type, choices) === true;
+                        input.disabled = readOnly;
+                        input.setAttribute('aria-label', `${header}, ${messages.row} ${cell.getRow().getPosition()}`);
+                        // Only the checkbox toggles; the rest of the cell remains a range-selection target.
+                        for (const eventName of ['mousedown', 'click', 'dblclick']) {
+                            label.addEventListener(eventName, event => event.stopPropagation());
+                        }
+                        input.addEventListener('keydown', event => {
+                            if (event.key === ' ') event.stopPropagation();
+                        });
+                        input.addEventListener('change', () => {
+                            if (readOnly) return;
+                            applyRangeChanges([[cell, input.checked]]);
+                            cell.getElement().querySelector('input')?.focus({preventScroll: true});
+                        });
+                        label.append(input);
+                        return label;
+                    }
                     if (type === 'currency' && value !== null && String(value).trim() && Number.isFinite(Number(value))) {
                         return document.createTextNode(Number(value).toFixed(2));
                     }
@@ -226,14 +334,18 @@
             };
             if (readOnly || type === 'readonly') return col;
 
-            col.editor = {date: 'date', dropdown: 'list', checkbox: 'tickCross'}[type] ?? 'input';
+            col.editor = {date: dateEditor, dropdown: 'list', checkbox: false}[type] ?? 'input';
             col.contextMenu = [
-                {label: messages.edit, action: (_, cell) => window.requestAnimationFrame(() => cell.edit())},
-                {label: messages.undo, action: () => table.undo()},
-                {label: messages.redo, action: () => table.redo()},
+                {label: messages.edit, action: (_, cell) => window.requestAnimationFrame(() => {
+                    if (type === 'checkbox') cell.getElement().querySelector('input')?.focus();
+                    else cell.edit();
+                })},
+                {label: messages.undo, action: () => changeHistory(undoStack, redoStack, 'before')},
+                {label: messages.redo, action: () => changeHistory(redoStack, undoStack, 'after')},
             ];
             if (type === 'dropdown') col.editorParams = {values: choices};
-            col.validator = (_, value) => normalize(value, type, choices) !== undefined;
+            col.validator = (cell, value) => normalize(value, type, choices) !== undefined
+                && validDateRanges({...cell.getRow().getData(), [field(index)]: value}, dateRanges);
             col.mutatorEdit = value => normalize(value, type, choices);
             return col;
         });
@@ -246,22 +358,74 @@
 
         const getCellType = cell => types[columnIndexes.get(cell.getField())];
 
+        const recordHistory = changes => {
+            if (!changes.length) return;
+            undoStack.push(changes);
+            redoStack.length = 0;
+        };
+
+        const historyChange = (cell, before, after) => ({
+            row: cell.getRow().getIndex(), field: cell.getField(), before, after,
+        });
+
+        const writeChanges = changes => {
+            batching = true;
+            try {
+                changes.forEach(([cell, value]) => cell.setValue(value));
+            } finally {
+                batching = false;
+            }
+            sync(table.getData());
+        };
+
+        // Store whole user actions so range undo never exposes a half-restored date pair.
+        const changeHistory = (source, destination, valueKey) => {
+            if (readOnly) return;
+            state.editingCell?.cancelEdit();
+            const changes = source.pop();
+            if (!changes) return;
+            const focused = document.activeElement;
+            const focusedCell = focused?.matches('input[type="checkbox"]') ? focused.closest('.tabulator-cell') : null;
+            const checkbox = focusedCell && changes.find(change => table.getRow(change.row).getCell(change.field).getElement() === focusedCell);
+            writeChanges(changes.map(change => [table.getRow(change.row).getCell(change.field), change[valueKey]]));
+            destination.push(changes);
+            if (checkbox) table.getRow(checkbox.row).getCell(checkbox.field).getElement().querySelector('input')?.focus({preventScroll: true});
+        };
+
+        const historyKeydown = event => {
+            if (!(event.ctrlKey || event.metaKey) || event.altKey
+                || event.target.closest('.tabulator-editing, textarea, select, [contenteditable], input:not([type="checkbox"])')) return;
+            const key = event.key.toLowerCase();
+            if (key !== 'z' && key !== 'y') return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (key === 'y' || event.shiftKey) changeHistory(redoStack, undoStack, 'after');
+            else changeHistory(undoStack, redoStack, 'before');
+        };
+
         // The pinned Tabulator's native range writes bypass editor validation and read-only columns.
         const applyRangeChanges = changes => {
             if (changes.some(([, value]) => value === undefined)) {
                 showMessage(element, messages.invalidPaste);
                 return [];
             }
+            // Validate the complete pasted result, not intermediate cell-by-cell updates.
+            const proposed = new Map();
+            for (const [cell, value] of changes) {
+                const row = cell.getRow();
+                const index = row.getIndex();
+                if (!proposed.has(index)) proposed.set(index, {...row.getData()});
+                proposed.get(index)[cell.getField()] = value;
+            }
+            if ([...proposed.values()].some(row => !validDateRanges(row, dateRanges))) {
+                showMessage(element, messages.invalidDateRange);
+                return [];
+            }
             const edits = changes.filter(([cell, value]) => !Object.is(cell.getValue(), value));
             if (!edits.length) return [];
 
-            batching = true;
-            try {
-                edits.forEach(([cell, value]) => cell.setValue(value));
-            } finally {
-                batching = false;
-            }
-            sync(table.getData());
+            recordHistory(edits.map(([cell, value]) => historyChange(cell, cell.getValue(), value)));
+            writeChanges(edits);
             return [...new Set(edits.map(([cell]) => cell.getRow()))];
         };
 
@@ -318,12 +482,13 @@
             columnDefaults: {headerSort: false, headerHozAlign: 'center', resizable: 'header'},
             index: 'index',
             layout: 'fitColumns',
-            // Gutenberg can build metabox grids before their layout becomes visible.
-            height: gridHeight(count),
+            // Let Tabulator include wrapped headers and scrollbars in short grids.
+            maxHeight: 525,
             rowHeight,
             movableRows: false,
             movableColumns: false,
-            history: !readOnly,
+            history: false,
+            keybindings: {undo: false, redo: false},
             editTriggerEvent: 'dblclick',
             selectableRows: false,
             selectableRange: 1,
@@ -355,8 +520,15 @@
         });
         table.on('cellClick', (_, cell) => { selectedCell = cell; });
         table.on('cellEditing', cell => { state.editingCell = cell; });
-        table.on('cellEdited', () => { state.editingCell = null; });
+        table.on('cellEdited', cell => {
+            if (!batching && !readOnly && !Object.is(cell.getOldValue(), cell.getValue())) {
+                recordHistory([historyChange(cell, cell.getOldValue(), cell.getValue())]);
+            }
+            state.cleanupDateEdit?.();
+            state.editingCell = null;
+        });
         table.on('cellEditCancelled', () => {
+            state.cleanupDateEdit?.();
             state.editingCell = null;
             setSaveLock(!state.valid);
             if (state.valid) showMessage(element, '');
@@ -366,11 +538,11 @@
             showMessage(element, messages.invalidCell);
         });
         table.on('dataChanged', rows => { if (ready && !batching && !readOnly) sync(rows); });
-        table.on('historyUndo', () => sync(table.getData()));
-        table.on('historyRedo', () => sync(table.getData()));
 
         state.table = table;
         if (!readOnly) {
+            element.addEventListener('keydown', historyKeydown, true);
+            state.historyKeydown = historyKeydown;
             element.addEventListener('keydown', clearRange, true);
             state.clearRange = clearRange;
         }
@@ -384,8 +556,9 @@
             const rows = toObjects(prepareRows(resizeRows(toArrays(table.getData(), types), nextCount, types)), types);
             count = nextCount;
             selectedCell = undefined;
+            undoStack.length = 0;
+            redoStack.length = 0;
             table.replaceData(rows);
-            table.setHeight(gridHeight(count));
             sync(rows);
         };
         instances.set(element, state);
@@ -401,8 +574,10 @@
     const destroy = element => {
         const state = instances.get(element);
         if (!state) return;
+        state.cleanupDateEdit?.();
         state.setSaveLock(false);
         state.visibility?.disconnect();
+        if (state.historyKeydown) element.removeEventListener('keydown', state.historyKeydown, true);
         if (state.clearRange) element.removeEventListener('keydown', state.clearRange, true);
         state.countField.removeEventListener('change', state.resize);
         forms.get(state.form)?.delete(element);

@@ -182,6 +182,7 @@ class Dynamicpackages_Admin {
 				'value' => null,
 				'max' => 'dy_max_disabled_dates', 
 				'container' => 'disabled_dates',
+				'dateRanges' => [[0, 1]],
 				'headers' => [__('From', 'dynamicpackages'), __('To', 'dynamicpackages')],
 				'type' => ['date', 'date'],
 			]
@@ -243,6 +244,7 @@ class Dynamicpackages_Admin {
 			'textarea' => $arr['name'],
 			'headers' => $arr['headers'],
 			'type' => $arr['type'],
+			'dateRanges' => $arr['dateRanges'] ?? [],
 			'min' => $arr['max'],
 			'max' => $arr['max'],
 			'value' => get_option($arr['name'], '')

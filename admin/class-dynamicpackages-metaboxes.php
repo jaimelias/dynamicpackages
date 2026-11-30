@@ -214,6 +214,7 @@ class Dynamicpackages_Metaboxes
 
 		$this->disabled_dates_args = [
 			'container' => 'disabled_dates',
+			'dateRanges' => [[0, 1]],
 			'textarea' => 'package_disabled_dates',
 			'headers' => [
 				__('From', 'dynamicpackages') ,
@@ -230,6 +231,7 @@ class Dynamicpackages_Metaboxes
 
 		$this->enabled_dates_args = [
 			'container' => 'enabled_dates',
+			'dateRanges' => [[0, 1]],
 			'textarea' => 'package_enabled_dates',
 			'headers' => [
 				__('From', 'dynamicpackages') ,
@@ -248,6 +250,7 @@ class Dynamicpackages_Metaboxes
 
 		$this->seasons_args = [
 			'container' => 'seasons_chart',
+			'dateRanges' => [[1, 2]],
 			'textarea' => 'package_seasons_chart',
 			'headers' => [
 				__('Name', 'dynamicpackages') ,

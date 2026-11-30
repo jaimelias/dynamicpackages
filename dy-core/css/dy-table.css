@@ -14,3 +14,54 @@
     color: #8a2424;
     margin-block: 6px 12px;
 }
+
+.dy-table .dy-table-date-editor {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 4px;
+}
+
+#dy-table-datepickers .picker__holder {
+    z-index: 100100;
+}
+
+.dy-table .tabulator-header .tabulator-col .tabulator-col-content .tabulator-col-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    line-height: 1.35;
+}
+
+.dy-table .dy-table-checkbox {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 30px;
+    cursor: pointer;
+}
+
+.dy-table .dy-table-checkbox input[type="checkbox"] {
+    appearance: auto;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--wp-admin-theme-color, #2271b1);
+    cursor: inherit;
+    box-shadow: none;
+}
+
+.dy-table .dy-table-checkbox input[type="checkbox"]::before {
+    content: none;
+}
+
+.dy-table .dy-table-checkbox input:focus-visible {
+    outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+    outline-offset: 3px;
+}
+
+.dy-table .dy-table-checkbox:has(input:disabled) {
+    cursor: default;
+    opacity: 0.55;
+}
