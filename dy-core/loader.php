@@ -4,10 +4,12 @@ if ( !defined( 'WPINC' )) exit;
 
 if(defined('DY_CORE_VERSION')) exit;
 
-define('DY_CORE_VERSION', '1.1.67');
+define('DY_CORE_VERSION', '1.1.68');
 define('DY_CORE_TEXTDOMAIN', 'dycore');
 define('DY_CORE_TX_SIGN_SLUG', 'tx-sign');
 define('DY_CORE_CONFIRMATION_PAGE_SLUG', 'dy-tx');
+
+
 
 #[AllowDynamicProperties]
 class Dy_Core_Init {
