@@ -124,7 +124,7 @@ class Dynamicpackages_Metaboxes
 		$this->week_day_names = dy_get_week_day_names_long();
 		$this->set_lang_fields($post_id);
 		$this->set_week_day_fields($post_id);
-		$this->set_handsontable_args();
+		$this->set_table_args();
 		$this->redirect_page = (int) package_field('package_redirect_page', $post_id);
 	}
 
@@ -159,7 +159,7 @@ class Dynamicpackages_Metaboxes
 		}		
 	}
 
-	public function set_handsontable_args()
+	public function set_table_args()
 	{
 		$this->coupon_args = [
 			'container' => 'coupons',
@@ -207,17 +207,9 @@ class Dynamicpackages_Metaboxes
 		$this->occupancy_chart_args = [
 			'container' => 'occupancy_chart',
 			'textarea' => 'package_occupancy_chart',
-			'headers' => [
-				__('Regular', 'dynamicpackages') ,
-				__('Discount', 'dynamicpackages')
-			] ,
-			'type' => [
-				'currency',
-				'currency'
-			] ,
-			'min' => 'package_min_persons',
-			'max' => 'package_max_persons',
-			'value' => $this->occupancy_chart
+			'headers' => $this->price_chart_args['headers'],
+			'type' => $this->price_chart_args['type'],
+			'max' => 'package_max_persons'
 		];
 
 		$this->disabled_dates_args = [
@@ -315,7 +307,7 @@ class Dynamicpackages_Metaboxes
 		?>
 		<p><label><?php echo esc_html(__('Number of coupons', 'dynamicpackages')); ?> <?php $this->select_number('max_coupons', 1, 10, $this->disable_child); ?></label></p>
 		
-		<?php echo handsontable($this->coupon_args); ?>
+		<?php echo dy_table($this->coupon_args); ?>
 		
 		<?php
     }
@@ -519,7 +511,7 @@ class Dynamicpackages_Metaboxes
 
 			<h3><?php echo esc_html(__('Number of Special Seasons', 'dynamicpackages')); ?> <?php $this->select_number('num_seasons', 0, 10, $this->disable_child); ?></h3>
 		
-			<?php echo handsontable($this->seasons_args); ?>			
+			<?php echo dy_table($this->seasons_args); ?>
 	
 		</fieldset>
 		
@@ -550,15 +542,15 @@ class Dynamicpackages_Metaboxes
 
 		<fieldset>
 			<?php echo '<h3>'.esc_html(__('Base Prices - Per Person', 'dynamicpackages')).'</h3>'; ?>
-			<?php echo handsontable($this->price_chart_args); ?>
+			<?php echo dy_table($this->price_chart_args); ?>
 		</fieldset>
 		
 
 		<fieldset>			
 			<h3 id="package_variable_duration_price_title"><?php echo esc_html(__('Variable Duration Prices - Per Person', 'dynamicpackages')); ?></h3>
 			
-			<textarea class="hidden" name="package_occupancy_chart" id="package_occupancy_chart"><?php echo esc_textarea($this->occupancy_chart); ?></textarea>
-			<div id="special_seasons"></div>
+			<?php echo dy_table_field('package_occupancy_chart', $this->occupancy_chart); ?>
+			<div id="special_seasons" data-occupancy-config="<?php echo esc_attr(wp_json_encode($this->occupancy_chart_args)); ?>"></div>
 
 			<?php echo $this->build_week_day_surcharge_fields(); ?>
 		</fieldset>
@@ -607,7 +599,7 @@ class Dynamicpackages_Metaboxes
 
 			<h3><?php esc_html_e('Disabled Dates', 'dynamicpackages'); ?> <?php $this->select_number('disabled_num', 1, 30); ?></h3>
 			
-			<?php echo handsontable($this->disabled_dates_args); ?>
+			<?php echo dy_table($this->disabled_dates_args); ?>
 		<?php endif; ?>
 		
 		<h3><?php esc_html_e('Disabled Dates API Endpoint', 'dynamicpackages'); ?></h3>
@@ -616,7 +608,7 @@ class Dynamicpackages_Metaboxes
 		
 		<h3><?php echo esc_html(__('Force Enabled Dates', 'dynamicpackages')); ?> <?php $this->select_number('enabled_num', 1, 20, $this->disable_child); ?></h3>
 		
-		<?php echo handsontable($this->enabled_dates_args); ?>	
+		<?php echo dy_table($this->enabled_dates_args); ?>
 	
 		<?php
     }

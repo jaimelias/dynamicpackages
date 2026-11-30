@@ -16,10 +16,7 @@ jQuery(() => {
 	handlePackageSchema();
 	handlePackagePayment();
 	handleMinMaxPax();
-	initSeasonGrids();
-
-
-	initGridsFromTextArea(hotDataFilter);
+	initPackageTables();
 
 	if(jQuery('#package_payment').length !== 0)
 	{
@@ -28,24 +25,30 @@ jQuery(() => {
 		})
 	}
 
-	jQuery('#package_type').change(() => {
+	const packageType = document.getElementById('package_type');
+	const seasonCount = document.getElementById('package_num_seasons');
+	let previousType = packageType?.value;
+
+	jQuery(packageType).on('change', () => {
+		const previousCount = seasonCount?.value;
 		handlePackageType();
 		handlePackageSchema();
-		initSeasonGrids();
-		initGridsFromTextArea(hotDataFilter);
+
+		if (seasonCount && seasonCount.value !== previousCount) {
+			seasonCount.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+		renderPackageOccupancyTables({ reset: previousType === '1' && packageType.value !== '1' });
+		previousType = packageType.value;
 		handleSaveAndRefresh();
 	});
 
-	jQuery('#package_max_persons').change(() => {
-
-		initGridsFromTextArea(hotDataFilter);	
-
+	seasonCount?.addEventListener('change', () => {
+		if (packageType?.value === '1') {
+			renderPackageOccupancyTables({ pruneSeasons: true });
+		}
 	});
 
-	jQuery('#package_num_seasons').change(() => {
-		initSeasonGrids();
-		initGridsFromTextArea(hotDataFilter);
-	});
+	jQuery('#package_min_persons').on('change', handleMinMaxPax);
 
 	if(jQuery('#package_by_hour').length !== 0){
 		jQuery('#package_by_hour').change(function () {
@@ -134,131 +137,114 @@ const initPackageSchedules = () => {
 	});
 };
 
-const hotDataFilter = ({gridData, gridId}) => {
+const packageSeasonId = (row, index) => row?.[4] || `seasons_chart_${index + 1}`;
 
-	if(gridId === 'seasons_chart')
-	{
-		return gridData.map((v, i) => {
+const initPackageTables = () => {
+	const tables = window.dyTables;
+	if (!tables) return;
 
-			v[4] = `seasons_chart_${i+1}`;
-			return v;
-		});		
+	const seasons = document.querySelector('#package-b #seasons_chart[data-dy-table]');
+	if (seasons) {
+		tables.mount(seasons, {
+			prepareRows: rows => rows.map((row, index) => {
+				row[4] = packageSeasonId(row, index);
+				return row;
+			}),
+		});
 	}
-	else {
-		return gridData;
-	}
+
+	['package-b', 'package-c', 'package-d', 'package-g'].forEach(id => {
+		const metabox = document.getElementById(id);
+		if (metabox) tables.mountAll(metabox);
+	});
+
+	const settings = document.getElementById('dy_disabled_dates')?.closest('form');
+	const addOnTable = document.querySelector('#tax_add_ons_c[data-dy-table]');
+	if (settings) tables.mountAll(settings);
+	if (addOnTable) tables.mount(addOnTable);
+
+	renderPackageOccupancyTables();
 };
 
+const renderPackageOccupancyTables = ({ pruneSeasons = false, reset = false } = {}) => {
+	const tables = window.dyTables;
+	const region = document.getElementById('special_seasons');
+	const field = document.getElementById('package_occupancy_chart');
+	if (!tables || !region || !field) return;
 
-const initSeasonGrids = () => {
+	const config = JSON.parse(region.dataset.occupancyConfig);
+	const multiDay = document.getElementById('package_type')?.value === '1';
+	const rowCount = parseInt(document.getElementById(config.max)?.value, 10) || 0;
+	const seasonCount = parseInt(document.getElementById('package_num_seasons')?.value, 10) || 0;
+	const seasonField = document.getElementById('package_seasons_chart');
+	const seasonData = seasonField ? tables.read(seasonField)?.seasons_chart : null;
+	const seasons = Array.isArray(seasonData) ? seasonData : seasonData?.seasons_chart;
+	const seasonRows = Array.isArray(seasons) ? seasons : [];
+	const seasonKeys = new Set(seasonRows.map((row, index) => config.container + packageSeasonId(row, index)));
+	const title = document.getElementById('package_variable_duration_price_title')?.textContent || '';
+	const active = new Map();
 
-	if(jQuery('#package_occupancy_chart').length === 0)
-	{
-		return false;
-	}
-
-    const buildOccupancyDOM = () => {
-        return jQuery('<div>').attr({
-            id: 'occupancy_chart',
-            class: 'hot',
-            'data-sensei-container': 'occupancy_chart',
-            'data-sensei-max': 'package_max_persons',
-            'data-sensei-textarea': 'package_occupancy_chart',
-            'data-sensei-headers': 'Regular,Discount',
-            'data-sensei-type': 'currency,currency',
-            'data-sensei-disabled': '',
-        });
-    }
-
-	const packageType = parseInt(jQuery('#package_type').val());
-	const occupancyDOM = buildOccupancyDOM();
-	const defaultOccupancyData = getDefaultData({el: occupancyDOM, hotDataFilter});
-
-	if(packageType !== 1)
-	{
-		jQuery('#package_occupancy_chart').text(JSON.stringify(defaultOccupancyData));
-		jQuery('#special_seasons').html('');
-		return false;
-	}
-
-	const preRender = jQuery('<div>');
-	jQuery(preRender).append(occupancyDOM);
-	const numSeasons = parseInt(jQuery('[name="package_num_seasons"]').val()) || 0;
-
-
-	let seasonConfigData = getDataFromTextarea({el: '#seasons_chart', hotDataFilter});
-	let occupancyChartData = getDataFromTextarea({el: occupancyDOM, hotDataFilter});
-
-	let seasons_chart = seasonConfigData.seasons_chart;
-
-	if(!Array.isArray(seasons_chart) && seasons_chart && typeof seasons_chart === 'object')
-	{
-		seasons_chart = seasons_chart.seasons_chart;
-	}
-
-	if(!Array.isArray(seasons_chart))
-	{
-		seasons_chart = [];
-	}
-
-	let newRows = [];
-	const seasonsLength = seasons_chart.length || 0;
-	const diff = numSeasons - seasonsLength || 0;
-
-	if(numSeasons > seasons_chart.length)
-	{
-		for(let x = 0; x < diff; x++)
-		{
-			const thisIndex = seasons_chart.length + x + 1;
-			const gridId = `seasons_chart_${thisIndex}`;
-			let lastRow = ['', '', '', '', gridId];
-			newRows.push(lastRow);
+	if (multiDay) {
+		active.set(config.container, '');
+		for (let index = 0; index < seasonCount; index++) {
+			const row = seasonRows[index];
+			const id = packageSeasonId(row, index);
+			const suffix = row?.[0] ? ` [${row[0]}]` : '';
+			active.set(config.container + id, `${title} - ${id}${suffix}`);
 		}
-
-		seasons_chart = [...seasons_chart, ...newRows];	
 	}
 
-	for(let x = 0; x < numSeasons; x++)
-	{
-		const season = seasons_chart[x];
-		const seasonIndex = season[season.length - 1];
-		const clone = jQuery(occupancyDOM).clone();
-		const containerId = jQuery(occupancyDOM).attr('id');
-		const gridKey = containerId+seasonIndex;
-		jQuery(clone).attr({'id': gridKey, 'data-sensei-container': gridKey});			
+	const mounted = new Map();
+	for (const container of region.querySelectorAll('[data-dy-table]')) {
+		tables.flush(container);
+		mounted.set(container.id, container);
+		seasonKeys.add(container.id);
 
-		const {maxId} = getDataSenseiIds(clone);
-		const maxRows = parseInt(jQuery(maxId).val());
-
-		if(!occupancyChartData.hasOwnProperty(gridKey))
-		{
-			occupancyChartData[gridKey] = [...Array(maxRows).keys()].map(()=> [null, null]);
+		if (!active.has(container.id)) {
+			tables.destroy(container);
+			container.parentElement.remove();
 		}
-
-		let title = jQuery('#package_variable_duration_price_title').text();
-		title = (season[0]) 
-			? `${title} - ${season[4]} [${season[0]}]` 
-			: `${title} - ${season[4]}`;
-
-		jQuery(preRender).append(jQuery('<h3></h3>').text(title));
-		jQuery(preRender).append(clone);
 	}
 
-	for(let k in occupancyChartData)
-	{
-		if(k.startsWith('occupancy_chartseasons_chart_'))
-		{
-			const index = parseInt(k.replace('occupancy_chartseasons_chart_', ''));
-			
-			if(index > numSeasons)
-			{
-				delete occupancyChartData[k];
+	if (multiDay || reset) {
+		tables.update(field, data => {
+			if (reset || !Array.isArray(data[config.container])) {
+				data[config.container] = Array.from({ length: rowCount }, () => ['', '']);
 			}
-		}
+			for (const key of active.keys()) {
+				if (!Array.isArray(data[key])) {
+					data[key] = Array.from({ length: rowCount }, () => [null, null]);
+				}
+			}
+			if (pruneSeasons || reset) {
+				for (const key of Object.keys(data)) {
+					const isSeason = key !== config.container
+						&& (seasonKeys.has(key) || /^occupancy_chartseasons_chart_\d+$/.test(key));
+					if (isSeason && !active.has(key)) delete data[key];
+				}
+			}
+		});
 	}
 
-	jQuery('#package_occupancy_chart').html(JSON.stringify(occupancyChartData));
-	jQuery('#special_seasons').html(preRender);
+	for (const [key, label] of active) {
+		const existing = mounted.get(key);
+		if (existing) {
+			if (label) existing.previousElementSibling.textContent = label;
+			continue;
+		}
+
+		const wrapper = document.createElement('div');
+		if (label) {
+			const heading = document.createElement('h3');
+			heading.textContent = label;
+			wrapper.append(heading);
+		}
+		const container = document.createElement('div');
+		tables.configure(container, { ...config, container: key });
+		wrapper.append(container);
+		region.append(wrapper);
+		tables.mount(container);
+	}
 };
 
 const handlePackageType = () => {
@@ -285,14 +271,14 @@ const handlePackageType = () => {
 		{
 			jQuery('#package_variable_duration_price_title').removeClass('hidden');
 			
-			jQuery(num_seasons).prop('disabled', false);
+			jQuery(num_seasons).prop('disabled', isChild);
 			disableLengthUnits.push(0, 1);
 		}
 		else
 		{
 			jQuery('#package_variable_duration_price_title').addClass('hidden');
 			
-			jQuery(num_seasons).val('0').prop('disabled', true).trigger('change');
+			jQuery(num_seasons).val('0').prop('disabled', true);
 
 			if(packageType === 0)
 			{
@@ -381,7 +367,8 @@ const handleMinMaxPax = () => {
 			maxFieldValue = minFieldValue+1;
 		}
 
-		jQuery(maxField).val(maxFieldValue).trigger('change');
+		const previousMaxValue = maxField.val();
+		maxField.val(maxFieldValue);
 
 		jQuery(maxField).find('option').each(function(){
 			const thisOption = jQuery(this);
@@ -396,10 +383,9 @@ const handleMinMaxPax = () => {
 				jQuery(thisOption).prop('disabled', false);
 			}
 		});
-	});
-
-	jQuery('#package_min_persons').change(() => {
-		handleMinMaxPax();
+		if (maxField.val() !== previousMaxValue) {
+			maxField[0].dispatchEvent(new Event('change', { bubbles: true }));
+		}
 	});
 
 };

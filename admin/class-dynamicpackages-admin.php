@@ -6,6 +6,8 @@ if ( !defined( 'WPINC' ) ) exit;
 #[AllowDynamicProperties]
 class Dynamicpackages_Admin {
 
+	private string $settings_hook = '';
+
 	public function __construct($plugin_id, $plugin_name, $version )
 	{
 		$this->plugin_dir_file = plugin_dir_url( __FILE__ );
@@ -41,9 +43,19 @@ class Dynamicpackages_Admin {
 		wp_enqueue_style( $this->plugin_id, $this->plugin_dir_file . 'css/dynamicpackages-admin.css', [], $this->version, 'all' );
 	}
 	
-	public function enqueue_scripts() {
+	public function enqueue_scripts(string $hook_suffix): void
+	{
+		$admin_dep = ['jquery'];
+		$screen = get_current_screen();
+		$has_package_tables = in_array($hook_suffix, ['post.php', 'post-new.php'], true)
+			&& $screen && $screen->post_type === 'packages';
+		$has_add_on_table = $hook_suffix === 'term.php'
+			&& $screen && $screen->taxonomy === 'package_add_ons';
 
-		$admin_dep = ['jquery']; //'hot', 'picker-js'
+		if ($has_package_tables || $has_add_on_table || $hook_suffix === $this->settings_hook) {
+			dy_enqueue_table_assets();
+			$admin_dep[] = 'dy-table-adapter';
+		}
 
 		wp_enqueue_script( $this->plugin_id, $this->plugin_dir_file . 'js/dynamicpackages-admin.js', $admin_dep, $this->version, true );
 	}
@@ -52,7 +64,7 @@ class Dynamicpackages_Admin {
 	public  function add_settings_page()
 	{
 		$icon_url = $this->plugin_dir_file . 'assets/rocket.svg';
-		add_menu_page($this->plugin_name, $this->plugin_name, 'manage_options',  $this->plugin_id, [$this, 'settings_page'], $icon_url);
+		$this->settings_hook = add_menu_page($this->plugin_name, $this->plugin_name, 'manage_options',  $this->plugin_id, [$this, 'settings_page'], $icon_url);
 	}
 
 	public function settings_init(  ) { 
@@ -162,7 +174,7 @@ class Dynamicpackages_Admin {
 		add_settings_field( 
 			'dy_disabled_dates', 
 			__( 'Global Disabled Dates', 'dynamicpackages' ), 
-			[$this, 'settings_hot'], 
+			[$this, 'settings_table'],
 			'dy_settings', 
 			'dy_settings_section',
 			[
@@ -224,7 +236,7 @@ class Dynamicpackages_Admin {
 	}
 
 
-	public function settings_hot($arr)
+	public function settings_table($arr)
 	{		
 		$args = [
 			'container' => $arr['container'],
@@ -233,10 +245,10 @@ class Dynamicpackages_Admin {
 			'type' => $arr['type'],
 			'min' => $arr['max'],
 			'max' => $arr['max'],
-			'value' => get_option($arr['name'])
+			'value' => get_option($arr['name'], '')
 		];
 		
-		echo handsontable($args);
+		echo dy_table($args);
 	}
 	
 	

@@ -155,7 +155,7 @@ class Dynamicpackages_Taxonomy_Add_Ons
 
 		echo $row->prepend;
 
-		echo handsontable([
+		echo dy_table([
 			'container' => 'tax_add_ons_c',
 			'textarea'  => 'tax_add_ons',
 			'headers'   => [
