@@ -2,7 +2,16 @@
 jQuery(() => {
 
 	timePicker();
-	datePicker();
+	datePicker().catch(() => {
+		jQuery('.dy_package_booking_form_container').each(function () {
+			const form = jQuery(this).find('.dy_package_booking_form');
+			form.find('button.dy_check_prices').prop('disabled', true);
+			const message = jQuery('<p>', {role: 'alert'}).text(form.attr('data-calendar-error'));
+			const retry = jQuery('<button>', {type: 'button', class: 'pure-button'})
+				.text(form.attr('data-calendar-retry')).on('click', () => window.location.reload());
+			form.append(message, retry);
+		});
+	});
 	validateCheckPricesForm();
 	showCouponForm();
 	forceAvailability();
@@ -436,6 +445,8 @@ const validateCheckPricesForm = () => {
 					});
 				}
 			}
+
+			showDyFormErrors(thisForm, invalids, thisForm.attr('data-validation-error'));
 
 			if(invalids.length === 0)
 			{

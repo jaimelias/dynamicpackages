@@ -62,7 +62,7 @@ class Dynamicpackages_Booking_Page {
         if($this->is_valid())
         {
 			$strings = array(
-				'submit_error' => __('Error: please correct the invalid fields in color red.', 'dynamicpackages'),
+				'submit_error' => __('Please check the following fields', 'dynamicpackages'),
 				'correct_form' => __('Correct fields', 'dynamicpackages')
 			);
 

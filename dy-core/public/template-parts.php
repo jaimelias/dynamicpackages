@@ -399,13 +399,13 @@ class Dynamic_Core_Public {
     {
         ?>
 
-            <div id="dy-whatsapp-modal" class="hidden">
+            <dialog id="dy-whatsapp-modal" aria-label="<?php echo esc_attr__('WhatsApp', 'dycore'); ?>">
                 <div id="dy-whatsapp-modal-content">
-                    <span id="dy-whatsapp-modal-close">&times;</span>
+                    <button type="button" id="dy-whatsapp-modal-close" aria-label="<?php echo esc_attr__('Close', 'dycore'); ?>" autofocus>&times;</button>
                     <div id="dy-whatsapp-qrcode"></div>
                     <div id="dy-whatsapp-link" class="pure-button small"><a href="#" target="_blank" rel="noopener noreferrer"><?php echo esc_html__('Web Whatsapp', 'dycore'); ?></a></div>
                 </div>
-            </div>
+            </dialog>
 
         <?php
     }
@@ -424,8 +424,14 @@ class Dynamic_Core_Public {
                 left: 50%;
                 transform: translate(-50%, -50%);
                 width: 300px;
+                max-width: calc(100vw - 32px);
                 height: 300px;
                 margin: 0;
+                padding: 0;
+                border: 0;
+                overflow: visible;
+                background: transparent;
+                z-index: 10;
             }
 
             #dy-whatsapp-modal-content {
@@ -464,6 +470,11 @@ class Dynamic_Core_Public {
                 text-decoration: none;
             }
 
+            #dy-whatsapp-modal-close:focus-visible {
+                outline: 3px solid #0b57d0;
+                outline-offset: 3px;
+            }
+
             #dy-whatsapp-modal-close {
                 position: absolute;
                 text-align: center;
@@ -473,6 +484,9 @@ class Dynamic_Core_Public {
                 height: 30px;
                 font-size: 20px;
                 cursor: pointer;
+                padding: 0;
+                border: 0;
+                line-height: 1;
                 color: #fff;
                 background-color: #075e54;
             }

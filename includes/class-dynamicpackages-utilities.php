@@ -681,9 +681,24 @@ class dy_utilities {
 			if(array_key_exists('disabled_dates', $disabled))
 			{		
 				$disabled_dates = $disabled['disabled_dates'];
+
+
+				if(!is_array($disabled_dates)) {
+					return [];
+				}
+
+				$total = count($disabled_dates);
+
+				if($total === 0) {
+					return [];
+				}
 						
-				for($x = 0; $x < count($disabled_dates); $x++)
+				for($x = 0; $x < $total; $x++)
 				{
+					if(!is_array($disabled_dates[$x]) || count($disabled_dates[$x]) < 2) {
+						continue;
+					}
+
 					$from = $disabled_dates[$x][0];
 					$to = $disabled_dates[$x][1];
 					$output[] = self::get_date_range($from, $to);

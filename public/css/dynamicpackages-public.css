@@ -183,6 +183,11 @@ ul.tax_list > li.cat-item  > ul.children
   border-color: #262626;
 }
 
+.checkmark-container input:focus-visible ~ .checkmark {
+  outline: 3px solid #0b57d0;
+  outline-offset: 3px;
+}
+
 .checkmark-container input:checked ~ .checkmark {
   background-color: #2196F3;
   border-color: #2196F3;

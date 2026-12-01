@@ -46,9 +46,19 @@ const whatsappButton = async () => {
     let { whatsappNumber } = dyCoreArgs
     let href = ''
 
-    jQuery('#dy-whatsapp-modal-close').click(() => {
-        modal.addClass('hidden')
-    })
+    const dialog = modal[0];
+    if (!dialog) return;
+    let invoker;
+    jQuery('#dy-whatsapp-modal-close').on('click', () => dialog.close());
+    dialog.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            dialog.close();
+        }
+    });
+    dialog.addEventListener('close', () => {
+        if (invoker?.isConnected) invoker.focus();
+    });
 
     jQuery('.button-whatsapp').click(async e => {
         e.preventDefault()
@@ -84,9 +94,59 @@ const whatsappButton = async () => {
 
         link.attr('href', href)
 
-        modal.removeClass('hidden')
+        invoker = e.currentTarget;
+        if (!dialog.open) dialog.show();
     })
 }
+
+let dyFormErrorIndex = 0;
+
+// Describe custom validation without changing which values the caller accepts.
+const showDyFormErrors = (form, names, message) => {
+    const element = form?.jquery ? form[0] : form;
+    if (!element) return;
+
+    const errorId = element.dataset.dyErrorId || `dy-form-error-${++dyFormErrorIndex}`;
+    element.dataset.dyErrorId = errorId;
+    const invalidNames = new Set(names);
+    const controls = [...element.querySelectorAll('input, select, textarea')];
+    let summary = element.querySelector('.dy-form-errors');
+    const labels = [];
+    let firstInvalid;
+
+    controls.forEach(control => {
+        const invalid = invalidNames.has(control.name);
+        const descriptions = (control.getAttribute('aria-describedby') || '')
+            .split(/\s+/).filter(id => id && id !== errorId);
+        if (invalid) {
+            control.setAttribute('aria-invalid', 'true');
+            descriptions.push(errorId);
+            const label = control.labels?.[0]?.textContent.trim().replace(/\s+/g, ' ')
+                || control.getAttribute('aria-label') || control.name;
+            if (!labels.includes(label)) labels.push(label);
+            if (!firstInvalid && !control.disabled && control.getClientRects().length) firstInvalid = control;
+        } else if (control.getAttribute('aria-describedby')?.split(/\s+/).includes(errorId)) {
+            control.removeAttribute('aria-invalid');
+        }
+        if (descriptions.length) control.setAttribute('aria-describedby', descriptions.join(' '));
+        else control.removeAttribute('aria-describedby');
+    });
+
+    if (!invalidNames.size) {
+        if (summary) summary.remove();
+        return;
+    }
+    if (!summary) {
+        summary = document.createElement('p');
+        summary.id = errorId;
+        summary.className = 'dy-form-errors';
+        summary.setAttribute('role', 'alert');
+        summary.tabIndex = -1;
+        element.prepend(summary);
+    }
+    summary.textContent = `${message}: ${labels.join(', ')}`;
+    (firstInvalid || summary).focus();
+};
 
 const formToArray = thisForm => {
    

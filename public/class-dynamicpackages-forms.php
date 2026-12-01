@@ -62,11 +62,11 @@ class Dynamicpackages_Forms
 					<div class="pure-g">
 						<div class="pure-u-1 pure-u-md-4-5">
 							<div class="bottom-20">
-								<input placeholder="<?php echo esc_attr(__('Search Keyword', 'dynamicpackages')); ?>" type="text" name="keywords" value="<?php if(isset($_GET['keywords'])) {echo sanitize_text_field(strtolower(substr($_GET['keywords'], 0, 25))); } ?>" />	
+								<input aria-label="<?php echo esc_attr__('Search Keyword', 'dynamicpackages'); ?>" placeholder="<?php echo esc_attr(__('Search Keyword', 'dynamicpackages')); ?>" type="text" name="keywords" value="<?php if(isset($_GET['keywords'])) {echo sanitize_text_field(strtolower(substr($_GET['keywords'], 0, 25))); } ?>" />	
 							</div>
 						</div>
 						<div class="pure-u-1 pure-u-md-1-5 small">
-							<button class="block borderbox width-100 pure-button pure-button-primary" type="submit"><span class="dashicons dashicons-search"></span></button>
+							<button class="block borderbox width-100 pure-button pure-button-primary" type="submit" aria-label="<?php echo esc_attr__('Search', 'dynamicpackages'); ?>"><span class="dashicons dashicons-search" aria-hidden="true"></span></button>
 						</div>
 					</div>
 				</div>				
@@ -113,7 +113,7 @@ class Dynamicpackages_Forms
 
 		ob_start();
 		?>
-		<select name="sort">
+		<select name="sort" aria-label="<?php echo esc_attr__('Sort by', 'dynamicpackages'); ?>">
 			<option value="any" <?php selected($selected_sort, 'any'); ?>>
 				-- <?php esc_html_e('Sort by', 'dynamicpackages'); ?> --
 			</option>
@@ -158,7 +158,7 @@ class Dynamicpackages_Forms
 		$cache_key = $name.'_'.$the_id;
 
         if (array_key_exists($cache_key, self::$cache)) {
-            echo self::$cache[$cache_key];
+            echo self::booking_form_instance(self::$cache[$cache_key]);
 			return true;
         }
 
@@ -191,7 +191,7 @@ class Dynamicpackages_Forms
 
 		$plugin_dir_url = plugin_dir_url( __DIR__ );
 		
-		$form = '<div class="dy_package_booking_form_container"><form class="dy_package_booking_form" data-starting-at="'.esc_attr($starting_at).'" data-title="'.esc_attr($title).'" data-method="get" data-action="'.esc_attr(base64_encode(get_permalink())).'" >';
+		$form = '<div class="dy_package_booking_form_container"><form class="dy_package_booking_form" data-calendar-error="'.esc_attr__('Unable to load availability. Please retry.', 'dynamicpackages').'" data-calendar-retry="'.esc_attr__('Reload availability', 'dynamicpackages').'" data-validation-error="'.esc_attr__('Please check the following fields', 'dynamicpackages').'" data-starting-at="'.esc_attr($starting_at).'" data-title="'.esc_attr($title).'" data-method="get" data-action="'.esc_attr(base64_encode(get_permalink())).'" >';
 		
 		if($auto_booking == 1)
 		{
@@ -232,12 +232,12 @@ class Dynamicpackages_Forms
 			$route_a = $start_address_short . ' - ' . $return_address_short;
 			$route_b =  $return_address_short . ' - ' . $start_address_short;
 
-			$form .= '<label>'.esc_html(__('Type of trip', 'dynamicpackages')).'</label>';
-			$form .= '<p><select name="transport_type"><option value="">---</option><option value="0">'.esc_html(__('One-way', 'dynamicpackages')).'</option><option value="1">'.esc_html(__('Round trip', 'dynamicpackages')).'</option></select></p>';
+			$form .= '<label for="dy-booking-instance-transport_type">'.esc_html(__('Type of trip', 'dynamicpackages')).'</label>';
+			$form .= '<p><select id="dy-booking-instance-transport_type" name="transport_type"><option value="">---</option><option value="0">'.esc_html(__('One-way', 'dynamicpackages')).'</option><option value="1">'.esc_html(__('Round trip', 'dynamicpackages')).'</option></select></p>';
 
 
-			$form .= '<label>'.esc_html(__('Route (Origin - Destination)', 'dynamicpackages')).'</label>';
-			$form .= '<p><select name="route"><option value="">---</option><option value="0">'.esc_html($route_a).'</option><option value="1">'.esc_html($route_b).'</option></select></p>';
+			$form .= '<label for="dy-booking-instance-route">'.esc_html(__('Route (Origin - Destination)', 'dynamicpackages')).'</label>';
+			$form .= '<p><select id="dy-booking-instance-route" name="route"><option value="">---</option><option value="0">'.esc_html($route_a).'</option><option value="1">'.esc_html($route_b).'</option></select></p>';
 
 		}
 
@@ -246,16 +246,16 @@ class Dynamicpackages_Forms
 
 		$departure_route_label = ($is_transport && $has_route) ? '<div class="small light departure_route_label"></div>' : '';
 
-		$form .= '<hr/><label>'.esc_html($date_label).$departure_route_label.'</label>';
-		$form .= '<p><input type="text" name="start_date" class="dy_date_picker" placeholder="Loading..." disabled/></p>';	
+		$form .= '<hr/><label for="dy-booking-instance-start_date">'.esc_html($date_label).$departure_route_label.'</label>';
+		$form .= '<p><input type="text" name="start_date" id="dy-booking-instance-start_date" class="dy_date_picker" placeholder="Loading..." disabled/></p>';	
 
 
 		if ($uses_options) {
 			$form .= self::schedule_select('start_hour', __('Departure Time', 'dynamicpackages'));
 		} elseif ($uses_hour_range)
 		{
-			$form .= '<label>'.esc_html(__('Departure Time', 'dynamicpackages')).' &raquo;'.$departure_route_label.'</label>';
-			$form .= '<p><input type="text" name="start_hour"  class="dy_time_picker" /></p>';	
+			$form .= '<label for="dy-booking-instance-start_hour">'.esc_html(__('Departure Time', 'dynamicpackages')).' &raquo;'.$departure_route_label.'</label>';
+			$form .= '<p><input type="text" name="start_hour" id="dy-booking-instance-start_hour" class="dy_time_picker" /></p>';	
 		}
 
 		//departure transport hidden end and start of departure hidden
@@ -264,15 +264,15 @@ class Dynamicpackages_Forms
 		if($is_transport)
 		{
 			$return_route_label = ($has_route) ? '<div class="small light return_route_label"></div>' : '';
-			$form .= '<hr/><label>'.esc_html(__('Date of Return', 'dynamicpackages')).' &laquo;'.$return_route_label.'</label>';
-			$form .= '<p><input type="text" name="end_date" class="dy_date_picker" placeholder="Loading..." disabled/></p>';
+			$form .= '<hr/><label for="dy-booking-instance-end_date">'.esc_html(__('Date of Return', 'dynamicpackages')).' &laquo;'.$return_route_label.'</label>';
+			$form .= '<p><input type="text" name="end_date" id="dy-booking-instance-end_date" class="dy_date_picker" placeholder="Loading..." disabled/></p>';
 			
 			if ($uses_options) {
 				$form .= self::schedule_select('end_hour', __('Return Time', 'dynamicpackages'));
 			} elseif ($uses_hour_range)
 			{
-				$form .= '<label>'.esc_html(__('Return Time', 'dynamicpackages')).' &laquo;'.$return_route_label.'</label>';
-				$form .= '<p><input type="text" name="end_hour" class="dy_time_picker" /></p>';
+				$form .= '<label for="dy-booking-instance-end_hour">'.esc_html(__('Return Time', 'dynamicpackages')).' &laquo;'.$return_route_label.'</label>';
+				$form .= '<p><input type="text" name="end_hour" id="dy-booking-instance-end_hour" class="dy_time_picker" /></p>';
 			}		
 		}
 
@@ -294,8 +294,8 @@ class Dynamicpackages_Forms
 				$time_label = __('Days', 'dynamicpackages');
 			}
 			
-			$form .= '<label>'.esc_html($time_label).'</label>';
-			$form .= '<p><select type="text" name="additional_time">';
+			$form .= '<label for="dy-booking-instance-additional_time">'.esc_html($time_label).'</label>';
+			$form .= '<p><select id="dy-booking-instance-additional_time" name="additional_time">';
 			
 			for($x = 0; $x < $list_durations; $x++)
 			{
@@ -376,7 +376,7 @@ class Dynamicpackages_Forms
 			}
 			
 			
-			$form .= '<div class="bottom-20 coupon_code_container"><a href="#coupon_code" class="semibold bottom-5 block"><span class="dashicons dashicons-awards"></span> '.esc_html(__('Enter coupon code', 'dynamicpackages')).'</a><input placeholder="'.esc_html(__('Enter coupon code', 'dynamicpackages')).'" '.$coupon_hidden.' type="text" name="coupon_code"  value="'.esc_attr($get_coupon).'" /></div>';
+			$form .= '<div class="bottom-20 coupon_code_container"><a href="#coupon_code" class="semibold bottom-5 block"><span class="dashicons dashicons-awards"></span> '.esc_html(__('Enter coupon code', 'dynamicpackages')).'</a><input placeholder="'.esc_html(__('Enter coupon code', 'dynamicpackages')).'" '.$coupon_hidden.' aria-label="'.esc_attr__('Coupon code', 'dynamicpackages').'" type="text" name="coupon_code"  value="'.esc_attr($get_coupon).'" /></div>';
 		}		
 		
 		$form .= '<div><button type="button" class="width-100 dy_check_prices block pure-button rounded">'.esc_html($book_now_text).' <span class="dashicons dashicons-arrow-right"></span></button></div>';	
@@ -385,10 +385,20 @@ class Dynamicpackages_Forms
 		
 		self::$cache[$cache_key] = $form;
 
-		echo $form;
+		echo self::booking_form_instance($form);
 
 	}
 	
+	private static function booking_form_instance(string $form): string
+	{
+		$prefix = wp_unique_id('dy-booking-') . '-';
+		return str_replace(
+			['for="dy-booking-instance-', 'id="dy-booking-instance-'],
+			['for="' . $prefix, 'id="' . $prefix],
+			$form
+		);
+	}
+
 	private static function schedule_select(string $type, string $label): string
 	{
 		return '<p hidden data-scheduled-hour-field><label>' . esc_html($label)
@@ -422,8 +432,8 @@ class Dynamicpackages_Forms
 			$label_text = __('People', 'dynamicpackages');
 		}
 		
-		$adults = '<label>'.esc_html($label_text).'</label>';
-		$adults .= '<p><select name="pax_regular" class="booking_select">'.$adults_select.'</select></p>';	
+		$adults = '<label for="dy-booking-instance-pax_regular">'.esc_html($label_text).'</label>';
+		$adults .= '<p><select id="dy-booking-instance-pax_regular" name="pax_regular" class="booking_select">'.$adults_select.'</select></p>';	
 		return $adults;
 	}
 	public function discount_select($price_chart, $min, $max, $option_disc, $option_free)
@@ -450,8 +460,8 @@ class Dynamicpackages_Forms
 			if($disc != null)
 			{
 				$disc = '<option value="0">0</option>'.$disc;
-				$output = '<label>'.esc_html(__('Children', 'dynamicpackages')).' '.esc_html($range).' '.esc_html(__('years old', 'dynamicpackages')).'</label>';		
-				$output .= '<p><select name="pax_discount" class="booking_select">'.$disc.'</select></p>';
+				$output = '<label for="dy-booking-instance-pax_discount">'.esc_html(__('Children', 'dynamicpackages')).' '.esc_html($range).' '.esc_html(__('years old', 'dynamicpackages')).'</label>';		
+				$output .= '<p><select id="dy-booking-instance-pax_discount" name="pax_discount" class="booking_select">'.$disc.'</select></p>';
 				return $output;				
 			}
 		}
@@ -486,7 +496,7 @@ class Dynamicpackages_Forms
 
 		$range = '0 - ' . $option_free;
 
-		$output = '<label>'
+		$output = '<label for="dy-booking-instance-pax_free">'
 			. esc_html__('Children', 'dynamicpackages')
 			. ' '
 			. esc_html($range)
@@ -494,7 +504,7 @@ class Dynamicpackages_Forms
 			. esc_html__('years old', 'dynamicpackages')
 			. '</label>';
 
-		$output .= '<p><select name="pax_free" id="pax_free" class="booking_select">'
+		$output .= '<p><select name="pax_free" id="dy-booking-instance-pax_free" class="booking_select">'
 			. $free
 			. '</select></p>';
 
@@ -551,8 +561,9 @@ class Dynamicpackages_Forms
 		]);
 
 		$output = sprintf(
-			'<select name="%s" class="width-100 block borderbox">',
-			esc_attr($name)
+			'<select name="%s" aria-label="%s" class="width-100 block borderbox">',
+			esc_attr($name),
+			esc_attr($taxonomy->labels->singular_name)
 		);
 
 		$output .= sprintf(

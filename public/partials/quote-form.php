@@ -128,6 +128,7 @@
 									name="country_calling_code"
 									id="country_calling_code"
 									class="countryCallingCode required"
+									aria-label="<?php echo esc_attr__('Country calling code', 'dynamicpackages'); ?>"
 									autocomplete="<?php echo esc_attr($autocomplete_scope . ' tel-country-code'); ?>"
 									required
 									>

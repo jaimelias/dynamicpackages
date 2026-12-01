@@ -403,7 +403,7 @@ const addOnsCalc = () => {
 
 const checkoutFormSubmit = () => {
 	const thisForm = jQuery('#dy_package_request_form');
-	const { submit_error, correct_form } = dyPackageBookingArgs;
+	const { submit_error } = dyPackageBookingArgs;
 
 	const invalids = [];
 	const formFields = formToArray(thisForm);
@@ -429,14 +429,14 @@ const checkoutFormSubmit = () => {
 		}
 	});
 
+	showDyFormErrors(thisForm, invalids, submit_error);
+
 	if (invalids.length > 0) {
 		if (invalids.includes('country') || invalids.includes('country_calling_code')) {
 			countryDropdown();
 		}
 
-		const errorMessage = `${submit_error}: ${invalids.join(', ')}`;
-
-		dyAlert(errorMessage, correct_form);
+		// The inline summary and field descriptions remain available while correcting errors.
 		return false;
 	}
 
