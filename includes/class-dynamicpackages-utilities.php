@@ -672,43 +672,37 @@ class dy_utilities {
 		return $output;
 	}
 
-	public static function get_disabled_range(int | null $the_id = null) : array {
-		$output = [];
+	public static function get_disabled_range(?int $the_id = null): array
+	{
 		$disabled = self::get_package_hot_chart('package_disabled_dates', $the_id);
-		
-		if(is_array($disabled))
-		{
-			if(array_key_exists('disabled_dates', $disabled))
-			{		
-				$disabled_dates = $disabled['disabled_dates'];
+		$disabled_dates = is_array($disabled) ? ($disabled['disabled_dates'] ?? null) : null;
 
-
-				if(!is_array($disabled_dates)) {
-					return [];
-				}
-
-				$total = count($disabled_dates);
-
-				if($total === 0) {
-					return [];
-				}
-						
-				for($x = 0; $x < $total; $x++)
-				{
-					if(!is_array($disabled_dates[$x]) || count($disabled_dates[$x]) < 2) {
-						continue;
-					}
-
-					$from = $disabled_dates[$x][0];
-					$to = $disabled_dates[$x][1];
-					$output[] = self::get_date_range($from, $to);
-				}
-			}			
+		if (!is_array($disabled_dates)) {
+			return [];
 		}
-		
-		return array_unique(array_merge(...$output));
-	}
 
+		$output = [];
+
+		foreach ($disabled_dates as $row) {
+			if (!is_array($row) || !isset($row[0], $row[1])) {
+				continue;
+			}
+
+			[$from, $to] = $row;
+
+			if (!is_string($from) || !is_string($to) || $from === '' || $to === '') {
+				continue;
+			}
+
+			$range = self::get_date_range($from, $to);
+
+			if (is_array($range) && $range !== []) {
+				$output[] = $range;
+			}
+		}
+
+		return array_values(array_unique(array_merge([], ...$output)));
+	}
 
 	
 	public static function get_min_nights()
