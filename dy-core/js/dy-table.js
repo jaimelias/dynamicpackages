@@ -8,6 +8,22 @@
     const field = index => `c${index}`;
     const isFormula = value => typeof value === 'string' && value.startsWith('=');
     const rowHeight = 40;
+    let activeTable = null;
+
+    const setActiveTable = table => {
+        if (table === activeTable) return;
+        activeTable?.classList.remove('dy-table-active');
+        activeTable = table;
+        activeTable?.classList.add('dy-table-active');
+    };
+
+    const trackActiveTable = event => {
+        if (!(event.target instanceof Element)) return;
+        // These controls belong to the current grid but are rendered outside it.
+        if (event.target.closest('#dy-table-datepickers, .tabulator-menu')) return;
+        const table = event.target.closest(selector);
+        setActiveTable(table && instances.has(table) ? table : null);
+    };
 
     const parseObject = value => {
         try {
@@ -574,6 +590,7 @@
     const destroy = element => {
         const state = instances.get(element);
         if (!state) return;
+        if (activeTable === element) setActiveTable(null);
         state.cleanupDateEdit?.();
         state.setSaveLock(false);
         state.visibility?.disconnect();
@@ -584,6 +601,9 @@
         state.table.destroy();
         instances.delete(element);
     };
+
+    document.addEventListener('pointerdown', trackActiveTable, true);
+    document.addEventListener('focusin', trackActiveTable, true);
 
     window.dyTables = {configure, destroy, flush, mount, mountAll, read, update};
 })();

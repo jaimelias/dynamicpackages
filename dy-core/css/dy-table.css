@@ -65,3 +65,15 @@
     cursor: default;
     opacity: 0.55;
 }
+
+/* Preserve the range for clipboard operations without showing inactive cursors. */
+.dy-table:not(.dy-table-active) .tabulator-range-overlay {
+    display: none;
+}
+
+/* Keep the handle inside edge cells so it cannot create scrollable overflow. */
+.dy-table.tabulator .tabulator-tableholder .tabulator-range-overlay .tabulator-range.tabulator-range-active::after {
+    inset: auto;
+    inset-inline-end: 1px;
+    bottom: 1px;
+}
