@@ -285,6 +285,7 @@ class yappy_direct {
 			$this->id . '_settings_section',
 			[
 				'key'    => $this->id,
+				'label_for' => $this->id,
 				'append' => ' #',
 			]
 		);	
@@ -297,6 +298,7 @@ class yappy_direct {
 			$this->id . '_settings_section', 
 			[
 				'key' => $this->id . '_business',
+				'label_for' => $this->id . '_business',
 			]
 		);
 
@@ -308,6 +310,7 @@ class yappy_direct {
 			$this->id . '_settings_section',
 			[
 				'key'    => $this->id . '_max',
+				'label_for' => $this->id . '_max',
 				'append' => currency_symbol(),
 			]
 		);
@@ -320,6 +323,7 @@ class yappy_direct {
 			$this->id . '_settings_section',
 			[
 				'key' => $this->id . '_show',
+				'label_for' => $this->id . '_show',
 				'options' => [
 					0 => __('Full Payments and Deposits', 'dynamicpackages'),
 					1 => __('Only Deposits', 'dynamicpackages'),
@@ -335,6 +339,7 @@ class yappy_direct {
 			$this->id . '_settings_section', 
 			[
 				'key' => $this->id . '_qrcode',
+				'label_for' => $this->id . '_qrcode',
 			]
 		);
 	}

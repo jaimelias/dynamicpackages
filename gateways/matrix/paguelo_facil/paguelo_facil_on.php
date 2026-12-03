@@ -605,7 +605,8 @@ class paguelo_facil_on{
 			$this->id . '_settings', 
 			$this->id . '_settings_section', 
 			[
-				'key' => $this->id
+				'key' => $this->id,
+				'label_for' => $this->id,
 			]
 		);
 
@@ -617,6 +618,7 @@ class paguelo_facil_on{
 			$this->id . '_control_section', 
 			[
 				'key' => $this->id . '_min',
+				'label_for' => $this->id . '_min',
 				'append' => currency_symbol(),
 			]
 		);
@@ -629,6 +631,7 @@ class paguelo_facil_on{
 			$this->id . '_control_section', 
 			[
 				'key' => $this->id . '_max',
+				'label_for' => $this->id . '_max',
 				'append' => currency_symbol(),
 			]
 		);
@@ -642,6 +645,7 @@ class paguelo_facil_on{
 			$this->id . '_control_section',
 			[
 				'key' => $this->id . '_show',
+				'label_for' => $this->id . '_show',
 				'options' => [
 					0 => __('Full Payments and Deposits', 'dynamicpackages'),
 					1 => __('Only Deposits', 'dynamicpackages'),
@@ -656,7 +660,8 @@ class paguelo_facil_on{
 			$this->id . '_settings', 
 			$this->id . '_control_section', 
 			[
-				'key' => $this->id . '_debug_email'
+				'key' => $this->id . '_debug_email',
+				'label_for' => $this->id . '_debug_email',
 			]
 		);
 	}

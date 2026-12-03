@@ -66,7 +66,8 @@ class Dynamicpackages_Booking_Page {
 				'correct_form' => __('Correct fields', 'dynamicpackages')
 			);
 
-			wp_enqueue_script('dynamicpackages-booking', $this->plugin_dir_url_file . 'js/dynamicpackages-booking-page.js', ['jquery', 'dy-core-utilities', 'cloudflare-turnstile', 'cloudflare-turnstile-widgets'], $this->version, true );
+			wp_enqueue_script('dynamicpackages-form-feedback', $this->plugin_dir_url_file . 'js/dynamicpackages-form-feedback.js', ['jquery', 'dy-core-utilities'], $this->version, true);
+			wp_enqueue_script('dynamicpackages-booking', $this->plugin_dir_url_file . 'js/dynamicpackages-booking-page.js', ['dynamicpackages-form-feedback', 'jquery', 'dy-core-utilities', 'cloudflare-turnstile', 'cloudflare-turnstile-widgets'], $this->version, true );
             wp_add_inline_script('dynamicpackages-booking', $this->checkout_args(), 'before');
             wp_localize_script('dynamicpackages-booking', 'dyPackageBookingArgs', $strings);
         }

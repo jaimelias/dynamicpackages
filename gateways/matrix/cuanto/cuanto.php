@@ -231,6 +231,7 @@ class cuanto{
 			$this->id . '_settings_section',
 			[
 				'key' => $this->id,
+				'label_for' => $this->id,
 			]
 		);
 
@@ -242,6 +243,7 @@ class cuanto{
 			$this->id . '_settings_section',
 			[
 				'key'    => $this->id . '_max',
+				'label_for' => $this->id . '_max',
 				'append' => currency_symbol(),
 			]
 		);
@@ -254,6 +256,7 @@ class cuanto{
 			$this->id . '_settings_section', 
 			[
 				'key' => $this->id . '_show',
+				'label_for' => $this->id . '_show',
 				'options' => [
 					0 => __('Full Payments and Deposits', 'dynamicpackages'),
 					1 => __('Only Deposits', 'dynamicpackages')

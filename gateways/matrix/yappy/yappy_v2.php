@@ -1004,20 +1004,24 @@ class yappy_v2
 
 		add_settings_field($this->id . '_enabled', __('Enabled', 'dynamicpackages'), ['dy_select_option', 'custom'], $group, $this->id . '_controls', [
 			'key' => $this->id . '_enabled',
+			'label_for' => $this->id . '_enabled',
 			'options' => [0 => __('No', 'dynamicpackages'), 1 => __('Yes', 'dynamicpackages')],
 		]);
 		add_settings_field($this->id . '_min', __('Min. Amount', 'dynamicpackages'), ['dy_input_option', 'price'], $group, $this->id . '_controls', [
 			'key' => $this->id . '_min',
+			'label_for' => $this->id . '_min',
 			'value' => dy_get_option($this->id . '_min', '0.01'),
 			'append' => currency_symbol(),
 		]);
 		add_settings_field($this->id . '_max', __('Max. Amount', 'dynamicpackages'), ['dy_input_option', 'price'], $group, $this->id . '_controls', [
 			'key' => $this->id . '_max',
+			'label_for' => $this->id . '_max',
 			'value' => dy_get_option($this->id . '_max', '9999'),
 			'append' => currency_symbol(),
 		]);
 		add_settings_field($this->id . '_show', __('Show', 'dynamicpackages'), ['dy_select_option', 'custom'], $group, $this->id . '_controls', [
 			'key' => $this->id . '_show',
+			'label_for' => $this->id . '_show',
 			'options' => [
 				0 => __('Full Payments and Deposits', 'dynamicpackages'),
 				1 => __('Only Deposits', 'dynamicpackages'),
@@ -1030,6 +1034,7 @@ class yappy_v2
 		] as $key => $label) {
 			add_settings_field($key, $label, ['dy_input_option', 'text'], $group, $this->id . '_credentials', [
 				'key' => $key,
+				'label_for' => $key,
 				'klass' => 'regular-text',
 				'autocomplete' => 'off',
 			]);

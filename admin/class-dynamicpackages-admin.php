@@ -119,7 +119,8 @@ class Dynamicpackages_Admin {
 			__( 'Package Archive Page', 'dynamicpackages' ), 
 			[$this, 'dy_breadcrump_render'], 
 			'dy_settings', 
-			'dy_settings_section' 
+			'dy_settings_section',
+			['label_for' => 'dy_breadcrump']
 		);
 
 		add_settings_field( 
@@ -129,7 +130,8 @@ class Dynamicpackages_Admin {
 			'dy_settings', 
 			'dy_integrations_section',
 			[
-				'key' => 'dy_webhook'
+				'key' => 'dy_webhook',
+				'label_for' => 'dy_webhook',
 			]
 		);
 
@@ -141,7 +143,8 @@ class Dynamicpackages_Admin {
 			'dy_settings', 
 			'dy_integrations_section',
 			[
-				'key' => 'dy_quote_webhook'
+				'key' => 'dy_quote_webhook',
+				'label_for' => 'dy_quote_webhook',
 			]
 		);		
 
@@ -152,7 +155,8 @@ class Dynamicpackages_Admin {
 			'dy_settings', 
 			'dy_integrations_section',
 			[
-				'key' => 'dy_kyc'
+				'key' => 'dy_kyc',
+				'label_for' => 'dy_kyc',
 			]
 		);
 
@@ -167,6 +171,7 @@ class Dynamicpackages_Admin {
 			'dy_settings_section',
 			[
 				'key' => 'dy_max_disabled_dates',
+				'label_for' => 'dy_max_disabled_dates',
 				'min' => 1
 			]
 		);		
@@ -197,7 +202,8 @@ class Dynamicpackages_Admin {
 			'dy_settings', 
 			'dy_list_section',
 			[
-				'key' => 'dy_archive_hide_excerpt'
+				'key' => 'dy_archive_hide_excerpt',
+				'label_for' => 'dy_archive_hide_excerpt',
 			]
 		);
 		
@@ -208,7 +214,8 @@ class Dynamicpackages_Admin {
 			'dy_settings', 
 			'dy_list_section',
 			[
-				'key' => 'dy_archive_hide_enabled_days'
+				'key' => 'dy_archive_hide_enabled_days',
+				'label_for' => 'dy_archive_hide_enabled_days',
 			]
 		);
 		
@@ -219,7 +226,8 @@ class Dynamicpackages_Admin {
 			'dy_settings', 
 			'dy_list_section',
 			[
-				'key' => 'dy_archive_hide_start_address'
+				'key' => 'dy_archive_hide_start_address',
+				'label_for' => 'dy_archive_hide_start_address',
 			]
 		);
 
@@ -230,7 +238,8 @@ class Dynamicpackages_Admin {
 			'dy_settings', 
 			'dy_list_section',
 			[
-				'key' => 'dy_archive_hide_max_persons'
+				'key' => 'dy_archive_hide_max_persons',
+				'label_for' => 'dy_archive_hide_max_persons',
 			]
 		);
 		

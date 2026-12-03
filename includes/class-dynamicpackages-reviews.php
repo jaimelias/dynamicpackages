@@ -101,6 +101,7 @@ class Dynamicpackages_Reviews
 	public function field($field) {
 		
 		$selected = 0;
+		$field_prefix = wp_unique_id('dy-review-');
 		
 		if(is_admin())
 		{
@@ -122,10 +123,10 @@ class Dynamicpackages_Reviews
 				<?php if( array_intersect($allowed_roles, $user->roles ) ): ?> 
 					<div>
 						<div>
-							<label><?php echo (esc_html__('Alias', 'dynamicpackages')); ?></label>
+							<label for="<?php echo esc_attr($field_prefix . '-alias'); ?>"><?php echo (esc_html__('Alias', 'dynamicpackages')); ?></label>
 						</div>
 						<div>
-							<input type="text" name="dy_alias" value="" />
+							<input type="text" id="<?php echo esc_attr($field_prefix . '-alias'); ?>" name="dy_alias" value="" />
 						</div>
 					</div><br/>
 					<?php endif; ?>
@@ -133,10 +134,10 @@ class Dynamicpackages_Reviews
 
 			<div>
 				<div>
-					<label><?php echo (esc_html__('Rating', 'dynamicpackages')); ?></label>
+					<label for="<?php echo esc_attr($field_prefix . '-rating'); ?>"><?php echo (esc_html__('Rating', 'dynamicpackages')); ?></label>
 				</div>
 				<div>
-					<select name="dy_rating" class="bottom-20">
+					<select id="<?php echo esc_attr($field_prefix . '-rating'); ?>" name="dy_rating" class="bottom-20">
 						<option value="5" <?php selected($selected, 5); ?>><?php echo $this->get_stars(5); ?> - <?php echo (esc_html__('Excellent', 'dynamicpackages')); ?></option>
 						<option value="4" <?php selected($selected, 4); ?>><?php echo $this->get_stars(4); ?> - <?php echo (esc_html__('Good', 'dynamicpackages')); ?></option>
 						<option value="3" <?php selected($selected, 3); ?>><?php echo $this->get_stars(3); ?> - <?php echo (esc_html__('Average', 'dynamicpackages')); ?></option>

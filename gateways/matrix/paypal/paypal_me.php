@@ -258,6 +258,7 @@ class paypal_me {
 			$this->id . '_settings_section',
 			[
 				'key' => $this->id,
+				'label_for' => $this->id,
 			]
 		);
 
@@ -269,6 +270,7 @@ class paypal_me {
 			$this->id . '_settings_section',
 			[
 				'key'    => $this->id . '_min',
+				'label_for' => $this->id . '_min',
 				'append' => currency_symbol(),
 			]
 		);
@@ -281,6 +283,7 @@ class paypal_me {
 			$this->id . '_settings_section', 
 			[
 				'key'    => $this->id . '_max',
+				'label_for' => $this->id . '_max',
 				'append' => currency_symbol(),
 			]
 		);
@@ -293,6 +296,7 @@ class paypal_me {
 			$this->id . '_settings_section',
 			[
 				'key'    => $this->id . '_service_fee',
+				'label_for' => $this->id . '_service_fee',
 				'append' => '%',
 			]
 		);
@@ -305,6 +309,7 @@ class paypal_me {
 			$this->id . '_settings_section',
 			[
 				'key' => $this->id . '_show',
+				'label_for' => $this->id . '_show',
 				'options' => [
 					0 => __('Full Payments and Deposits', 'dynamicpackages'),
 					1 => __('Only Deposits', 'dynamicpackages'),

@@ -247,10 +247,13 @@ class Dynamicpackages_Taxonomy_Add_Ons
 							);
 						}
 
+						$control_id = wp_unique_id('dy-addon-');
 						$output .= sprintf(
-							'<tr><td colspan="%s">%s</td><td><select class="add_ons width-100 border-box small" data-id="%s"><option value="0">%s</option><option value="1" %s>%s</option></select></td></tr>',
+							'<tr><td colspan="%s"><label for="%s">%s</label></td><td><select id="%s" class="add_ons width-100 border-box small" data-id="%s"><option value="0">%s</option><option value="1" %s>%s</option></select></td></tr>',
 							esc_attr($addon_colspan),
+							esc_attr($control_id),
 							$label,
+							esc_attr($control_id),
 							esc_attr($term_id),
 							esc_html(__('No', 'dynamicpackages')),
 							$selected,

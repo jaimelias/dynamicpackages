@@ -1,6 +1,7 @@
 
 
 jQuery(() => {
+	bindPackageCheckoutForm();
 	selectGateway();
 	addOnsCalc();
 	reValidateDate();
@@ -24,11 +25,19 @@ const reValidateDate = async () => {
 
     if (!jQuery('body').hasClass('single-packages')) return false;
 
-    const disableBookingForm = (form) => {
-        if (form.length) {
-            form.prop('disabled', true).find('input, select, textarea, button').prop('disabled', true);
-        }
-    };
+	const disableBookingForm = (form, failed = false) => {
+		if (!form.length) return;
+		form.attr('data-availability-blocked', 'true');
+		form.prop('disabled', true).find('input, select, textarea, button').prop('disabled', true);
+		let notice = form.prev('.dy-availability-notice');
+		if (!notice.length) notice = jQuery('<div>', {class: 'dy-availability-notice'}).insertBefore(form);
+		notice.empty().append(jQuery('<p>', {role: 'alert'})
+			.text(form.attr(failed ? 'data-availability-error' : 'data-availability-unavailable')));
+		notice.append(jQuery('<a>', {href: atob(form.attr('data-action')), class: 'pure-button bottom-20'})
+			.text(form.attr('data-availability-change')));
+		if (failed) notice.append(jQuery('<button>', {type: 'button', class: 'pure-button bottom-20'})
+			.text(form.attr('data-availability-retry')).on('click', () => window.location.reload()));
+	};
 
     const isDateBefore23h = (min, today, bookingDate) => {
 
@@ -171,8 +180,8 @@ const reValidateDate = async () => {
 		}
 
     } catch (error) {
-        disableBookingForm(thisForm);
-        throw error;
+        disableBookingForm(thisForm, true);
+        console.error('Unable to revalidate booking availability:', error);
     }
 };
 
@@ -183,12 +192,16 @@ const selectGateway = () => {
 	const cardRequiredFields = ['country', 'city', 'address', 'CCNum', 'ExpMonth', 'ExpYear', 'CVV2'];
 
 	const buttons = jQuery('#dy_payment_buttons').find('button');
+	buttons.attr({'aria-controls': 'dy_package_request_form', 'aria-expanded': 'false', 'aria-pressed': 'false'});
+	jQuery('#dy_crypto_alert').attr('aria-live', 'polite');
 
 	jQuery(buttons).each(function(){
 
 		jQuery(this).click(function(){
 
 			const thisButton = jQuery(this);
+			buttons.attr({'aria-expanded': 'false', 'aria-pressed': 'false'});
+			thisButton.attr({'aria-expanded': 'true', 'aria-pressed': 'true'});
 			const id = jQuery(thisButton).attr('data-id');
 			const type = jQuery(thisButton).attr('data-type');
 			const branding = jQuery(thisButton).attr('data-branding');
@@ -264,6 +277,7 @@ const selectGateway = () => {
 			jQuery('#dy_checkout_branding').html(branding);
 			jQuery(thisForm).removeClass('hidden');
 			jQuery(thisForm).find('input[name="dy_request"]').val(id);
+			dyPackageFormFeedback.get(thisForm[0])?.refresh();
 		});
 	});
 
@@ -364,105 +378,82 @@ const getOutstandingAmount = ({amount, deposit}) => {
 };
 
 const addOnsCalc = () => {
-		
 	jQuery('#dynamic_table').find('select.add_ons').on('change', () => {
-		
-		const checkoutArgs = getUpdatedCheckoutArgs();
-		const {amount, regular_amount, total, outstanding} = checkoutArgs;
-				
-		jQuery('.dy_calc').each(function(){
-			
-			jQuery(this).addClass('animate');
-			jQuery(this).html('<span class="padding-10"><span class="dashicons dashicons-admin-generic animate-spin"></span></span>');
-
-			setTimeout(()=>{
-				
-				if(jQuery(this).hasClass('dy_calc_amount'))
-				{
-					jQuery(this).text(amount);
-				}
-				if(jQuery(this).hasClass('dy_calc_regular'))
-				{
-					jQuery(this).text(regular_amount);
-				}			
-				if(jQuery(this).hasClass('dy_calc_total'))
-				{
-					jQuery(this).text(total);
-				}
-				if(jQuery(this).hasClass('dy_calc_outstanding'))
-				{
-					jQuery(this).text(outstanding);
-				}
-
-				jQuery(this).removeClass('animate');
-			}, 1000);
-			
-		});		
+		const {amount, regular_amount, total, outstanding} = getUpdatedCheckoutArgs();
+		const values = {dy_calc_amount: amount, dy_calc_regular: regular_amount, dy_calc_total: total, dy_calc_outstanding: outstanding};
+		jQuery('.dy_calc').each(function () {
+			Object.entries(values).forEach(([klass, value]) => {
+				if (jQuery(this).hasClass(klass)) jQuery(this).text(value);
+			});
+		});
+		const form = jQuery('#dy_package_request_form');
+		let status = form.prev('.dy-total-status');
+		if (!status.length) status = jQuery('<p>', {class: 'dy-total-status', role: 'status'}).insertBefore(form);
+		status.text((form.attr('data-total-status') || '').replace('%1$s', amount).replace('%2$s', total).replace('%3$s', outstanding));
 	});
-}
+};
+
+const getPackageCheckoutInvalids = thisForm => {
+	const invalids = [];
+	formToArray(thisForm).forEach(({name, value}) => {
+		if (thisForm.find(`[name="${name}"]`).hasClass('required')
+			&& (!value || !isValidValue({name, value, thisForm}))) invalids.push(name);
+	});
+	return invalids;
+};
+
+const bindPackageCheckoutForm = () => {
+	const form = jQuery('#dy_package_request_form');
+	if (!form.length) return;
+	jQuery('<p>', {class: 'dy-submit-status', role: 'status'}).insertAfter(form);
+	jQuery('<p>', {class: 'dy-total-status', role: 'status'}).insertBefore(form);
+	bindPackageFormFeedback(form, () => getPackageCheckoutInvalids(form), dyPackageBookingArgs.submit_error, control => {
+		if (!control.value || (control.type === 'checkbox' && !control.checked)) return form.attr('data-field-required');
+		if (control.name === 'repeat_email') return form.attr('data-email-mismatch');
+		if (control.name === 'email') return form.attr('data-email-invalid');
+		return form.attr('data-field-invalid');
+	});
+	form.on('submit', event => {
+		event.preventDefault();
+		if (form.attr('data-availability-blocked') === 'true' || form.attr('aria-busy') === 'true') return;
+		checkoutFormSubmit();
+	});
+	form.find('button[type="submit"]').prop('disabled', false);
+};
 
 const checkoutFormSubmit = () => {
 	const thisForm = jQuery('#dy_package_request_form');
-	const { submit_error } = dyPackageBookingArgs;
-
-	const invalids = [];
-	const formFields = formToArray(thisForm);
-
-	formFields.forEach(({ name, value }) => {
-		const field = thisForm.find(`[name="${name}"]`);
-		const label = thisForm.find(`label[for="${name}"]`);
-
-		if (!field.hasClass('required')) return;
-
-		if (!value || !isValidValue({ name, value, thisForm })) {
-			invalids.push(name);
-
-			if (name.startsWith('terms_conditions_')) {
-				label.addClass('invalid_checkmark');
-			} else {
-				field.addClass('invalid_field');
-			}
-		} else if (name.startsWith('terms_conditions_')) {
-			label.removeClass('invalid_checkmark');
-		} else {
-			field.removeClass('invalid_field');
-		}
-	});
-
-	showDyFormErrors(thisForm, invalids, submit_error);
-
+	if (thisForm.attr('data-availability-blocked') === 'true' || thisForm.attr('aria-busy') === 'true') return false;
+	const invalids = dyPackageFormFeedback.get(thisForm[0]).report();
 	if (invalids.length > 0) {
-		if (invalids.includes('country') || invalids.includes('country_calling_code')) {
-			countryDropdown();
-		}
-
-		// The inline summary and field descriptions remain available while correcting errors.
+		if (invalids.includes('country') || invalids.includes('country_calling_code')) countryDropdown();
 		return false;
 	}
 
 	const checkoutArgs = getUpdatedCheckoutArgs();
-
 	populateCheckoutForm(thisForm);
-
-	if (typeof fbq !== 'undefined') {
-		fbq('track', 'Lead');
-	}
-
+	if (typeof fbq !== 'undefined') fbq('track', 'Lead');
 	if (typeof gtag !== 'undefined') {
 		const dyRequestVal = thisForm.find('[name="dy_request"]').val();
 		const excludedPurchase = ['contact', 'estimate_request'];
-
 		if (!excludedPurchase.includes(dyRequestVal)) {
-			const checkoutEventArgs = getCheckoutEventArgs({ ...checkoutArgs });
+			const checkoutEventArgs = getCheckoutEventArgs({...checkoutArgs});
 			sendGa4Event('begin_checkout', checkoutEventArgs);
-			sendGa4Event('add_payment_info', {
-				...checkoutEventArgs,
-				payment_type: dyRequestVal
-			});
+			sendGa4Event('add_payment_info', {...checkoutEventArgs, payment_type: dyRequestVal});
 		}
 	}
-
-	createFormSubmit(thisForm);
+	thisForm.attr('aria-busy', 'true');
+	let status = thisForm.next('.dy-submit-status');
+	if (!status.length) status = jQuery('<p>', {class: 'dy-submit-status', role: 'status'}).insertAfter(thisForm);
+	status.text(thisForm.attr('data-submitting'));
+	Promise.resolve(createFormSubmit(thisForm)).then(result => {
+		if (result === false) { thisForm.removeAttr('aria-busy'); status.text(''); }
+	}).catch(error => {
+		thisForm.removeAttr('aria-busy');
+		thisForm.find('button').prop('disabled', false);
+		status.text(thisForm.attr('data-submit-error'));
+		console.error('Unable to submit booking form:', error);
+	});
 	return false;
 };
 

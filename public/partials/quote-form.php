@@ -22,7 +22,18 @@
 	$site_key = get_turnstile_site_key();
 ?>
 
-<form id="dy_package_request_form" <?php echo $hide_form;?>  data-method="post" data-action="<?php echo esc_attr(base64_encode(get_permalink())); ?>">
+<form id="dy_package_request_form" <?php echo $hide_form;?> novalidate data-method="post" data-action="<?php echo esc_attr(base64_encode(get_permalink())); ?>"
+	data-availability-unavailable="<?php echo esc_attr__('The selected dates are no longer available. Please choose another date.', 'dynamicpackages'); ?>"
+	data-availability-error="<?php echo esc_attr__('Unable to verify availability. Please reload and try again.', 'dynamicpackages'); ?>"
+	data-availability-retry="<?php echo esc_attr__('Reload availability', 'dynamicpackages'); ?>"
+	data-availability-change="<?php echo esc_attr__('Choose another date', 'dynamicpackages'); ?>"
+	data-submitting="<?php echo esc_attr__('Submitting your request…', 'dynamicpackages'); ?>"
+	data-submit-error="<?php echo esc_attr__('Unable to submit your request. Please try again.', 'dynamicpackages'); ?>"
+	data-field-required="<?php echo esc_attr__('Please complete this field.', 'dynamicpackages'); ?>"
+	data-field-invalid="<?php echo esc_attr__('Please check this value.', 'dynamicpackages'); ?>"
+	data-email-mismatch="<?php echo esc_attr__('Enter the same email address.', 'dynamicpackages'); ?>"
+	data-email-invalid="<?php echo esc_attr__('Enter a valid email address.', 'dynamicpackages'); ?>"
+	data-total-status="<?php echo esc_attr__('Total: %1$s. Due now: %2$s. Outstanding: %3$s.', 'dynamicpackages'); ?>">
 
 	    <div class="text-center bottom-20" id="dy_checkout_branding">
 			<p class="large text-muted">
@@ -175,11 +186,11 @@
 
 
 				<button
-					type="button"
-					onClick="checkoutFormSubmit(); return false;"
+					type="submit" disabled
 					class="pure-button pure-button-primary strong large">
 					<?php echo esc_html(__($submit_form)); ?>
 				</button>
 			</div>
 <?php endif; ?>
+<noscript><p><?php echo esc_html__('JavaScript is required to submit this request securely.', 'dynamicpackages'); ?></p></noscript>
 </form>

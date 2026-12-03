@@ -234,3 +234,25 @@ ul.tax_list > li.cat-item  > ul.children
 	height: 1em;
 }
 
+
+/* Form feedback preserves the existing validation and pricing rules. */
+.dy-package-field-error {
+	color: #9b1c1c;
+	font-size: 0.9em;
+	margin: 0.25rem 0 1rem;
+}
+.dy_coupon_toggle {
+	background: transparent;
+	border: 0;
+	color: inherit;
+	font: inherit;
+	padding: 0;
+	text-align: inherit;
+}
+.dy_calc {
+	font-variant-numeric: tabular-nums;
+}
+.dy-submit-status:empty,
+.dy-total-status:empty {
+	margin: 0;
+}

@@ -318,6 +318,7 @@ class stable_coins {
 			$this->id . '_settings_section',
 			[
 				'key' => $this->id . '_max',
+				'label_for' => $this->id . '_max',
 				'append' => currency_symbol(),
 			]
 		);
@@ -330,6 +331,7 @@ class stable_coins {
 			$this->id . '_settings_section',
 			[
 				'key' => $this->id . '_show',
+				'label_for' => $this->id . '_show',
 				'options' => 				[
 					0 => __('Full Payments and Deposits', 'dynamicpackages'),
 					1 => __('Only Deposits', 'dynamicpackages'),
@@ -348,6 +350,7 @@ class stable_coins {
 				$this->id . '_settings_section',
 				[
 					'key'   => $setting_key,
+					'label_for' => $setting_key,
 					'style' => 'width: 450px;',
 				]
 			);

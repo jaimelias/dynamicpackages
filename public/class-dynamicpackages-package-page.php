@@ -19,7 +19,8 @@ class Dynamicpackages_Package_Page {
     {
         if(is_package_page() && !dy_errors::has_errors())
         {
-            wp_enqueue_script('dynamicpackages-page', $this->plugin_dir_url_file . 'js/dynamicpackages-package-page.js', ['jquery', 'landing-cookies', 'dy-core-utilities', 'picker-js'], $this->version, true );
+			wp_enqueue_script('dynamicpackages-form-feedback', $this->plugin_dir_url_file . 'js/dynamicpackages-form-feedback.js', ['jquery', 'dy-core-utilities'], $this->version, true);
+            wp_enqueue_script('dynamicpackages-page', $this->plugin_dir_url_file . 'js/dynamicpackages-package-page.js', ['dynamicpackages-form-feedback', 'jquery', 'landing-cookies', 'dy-core-utilities', 'picker-js'], $this->version, true );
             wp_add_inline_script('dynamicpackages-page', $this->enabled_times(), 'before');
         }
     }

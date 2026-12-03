@@ -411,7 +411,7 @@ class Dynamicpackages_Metapost
 		$decoded = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
 		if(!is_safe_json($decoded)) {
-			write_log("Invalid json tring in update_hot_field post_id=$post_id key=$key container=$container.");
+			write_log("Invalid json string in update_hot_field post_id=$post_id key=$key container=$container.");
 			return;
 		}
 

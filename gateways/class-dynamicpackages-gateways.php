@@ -369,9 +369,9 @@ class Dynamicpackages_Gateways
 		{
 			ob_start();
 			?>
-				<h3><?php echo (esc_html__('Choose Network', 'dynamicpackages')); ?></h3>
+				<h3><label for="dy_network"><?php echo (esc_html__('Choose Network', 'dynamicpackages')); ?></label></h3>
 				<p>
-					<select name="dy_network">
+					<select id="dy_network" name="dy_network" aria-describedby="dy_crypto_alert">
 						<option value="">--</option>
 					</select>
 				</p>

@@ -236,7 +236,7 @@ const showCouponForm = () => {
 	jQuery(formContainer).each(function(){
 		const thisForm = jQuery(this).find('.dy_package_booking_form');
 		const container = jQuery(thisForm).find('.coupon_code_container');
-		const  link = jQuery(container).find('a');
+		const link = jQuery(container).find('.dy_coupon_toggle');
 		const field = jQuery(container).find('input[name="coupon_code"]');
 
 		if(field.val())
@@ -248,9 +248,12 @@ const showCouponForm = () => {
 		}
 	
 		
-		jQuery(link).click(e => {
-			e.preventDefault();
-			jQuery(field).toggleClass('hidden').focus();
+		link.attr('aria-expanded', String(!field.hasClass('hidden')));
+		link.on('click', () => {
+			const expanded = field.hasClass('hidden');
+			field.toggleClass('hidden', !expanded);
+			link.attr('aria-expanded', String(expanded));
+			(expanded ? field : link).trigger('focus');
 		});
 
 	})
@@ -258,6 +261,27 @@ const showCouponForm = () => {
 	
 }
 
+
+const getPackageBookingInvalids = thisForm => {
+	const invalids = [];
+	let required = ['start_date', 'start_hour', 'route', 'transport_type'];
+	const data = formToArray(thisForm);
+	const bookingDate = data.find(value => value.name === 'start_date');
+	const endDate = data.find(value => value.name === 'end_date');
+	const transport = thisForm.find('[name="transport_type"]');
+	if (transport.length && transport.val() === '') invalids.push('transport_type');
+	data.forEach(({name, value}) => {
+		if (name === 'end_date' && value !== '') required = [...required, 'end_date', 'end_hour'];
+	});
+	data.forEach(({name, value}) => {
+		if (required.includes(name) && value === ''
+			&& !thisForm.find('[name="' + name + '"]').is('[data-scheduled-hour]:not([required])')) invalids.push(name);
+	});
+	if (bookingDate && endDate && new Date(bookingDate.value) > new Date(endDate.value)) {
+		invalids.push('start_date', 'end_date');
+	}
+	return invalids;
+};
 
 const validateCheckPricesForm = () => {
 
@@ -389,64 +413,21 @@ const validateCheckPricesForm = () => {
 		}
 
 
-		jQuery(submitButton).click(async () => {
-			let invalids = [];
-			let required = ['start_date', 'start_hour', 'route', 'transport_type'];
+		const feedback = bindPackageFormFeedback(thisForm, () => getPackageBookingInvalids(thisForm),
+			thisForm.attr('data-validation-error'), control => {
+				const start = thisForm.find('[name="start_date"]').val();
+				const end = thisForm.find('[name="end_date"]').val();
+				if (['start_date', 'end_date'].includes(control.name) && start && end && new Date(start) > new Date(end)) {
+					return thisForm.attr('data-date-order');
+				}
+				return thisForm.attr(control.value ? 'data-field-invalid' : 'data-field-required');
+			});
+		thisForm.on('submit', async event => {
+			event.preventDefault();
+			if (submitButton.prop('disabled')) return;
 			const data = formToArray(thisForm);
-			const bookingDate = data.find(v => v.name === 'start_date');
-			const endDate = data.find(v => v.name === 'end_date');
+			const invalids = feedback.report();
 			let paxNum = 0;
-
-			if(transportTypeField.length !== 0)
-			{
-				const transportVal = transportTypeField.val()
-
-				if(transportVal === '')
-				{
-					transportTypeField.addClass('invalid_field')
-					invalids.push('transport_type')
-				}
-				else
-				{
-					transportTypeField.removeClass('invalid_field')
-				}
-			}
-
-			data.forEach(v => {
-				const {name, value} = v;
-
-				if(name === 'end_date' && value !== '')
-				{
-					required = [...required, 'end_date', 'end_hour'];
-				}
-			});
-
-			data.forEach(v => {
-				const {name, value} = v;
-
-				if (required.includes(name) && value === ''
-					&& !thisForm.find('[name="' + name + '"]').is('[data-scheduled-hour]:not([required])'))
-				{
-					invalids.push(name);
-					jQuery(thisForm).find('[name="'+name+'"]').addClass('invalid_field');
-				}
-			});
-
-			if(typeof bookingDate !== 'undefined' && typeof endDate !== 'undefined')
-			{
-				const dateNames = ['start_date', 'end_date'];
-
-				if(new Date(bookingDate.value) > new Date(endDate.value))
-				{
-					invalids.push(...dateNames);
-
-					dateNames.forEach(n => {
-						jQuery(thisForm).find('[name="'+n+'"]').addClass('invalid_field');
-					});
-				}
-			}
-
-			showDyFormErrors(thisForm, invalids, thisForm.attr('data-validation-error'));
 
 			if(invalids.length === 0)
 			{
@@ -496,6 +477,7 @@ const validateCheckPricesForm = () => {
 			}
 
 		});
+		submitButton.prop('disabled', false);
 	});
 
 };

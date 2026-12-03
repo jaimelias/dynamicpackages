@@ -191,7 +191,7 @@ class Dynamicpackages_Forms
 
 		$plugin_dir_url = plugin_dir_url( __DIR__ );
 		
-		$form = '<div class="dy_package_booking_form_container"><form class="dy_package_booking_form" data-calendar-error="'.esc_attr__('Unable to load availability. Please retry.', 'dynamicpackages').'" data-calendar-retry="'.esc_attr__('Reload availability', 'dynamicpackages').'" data-validation-error="'.esc_attr__('Please check the following fields', 'dynamicpackages').'" data-starting-at="'.esc_attr($starting_at).'" data-title="'.esc_attr($title).'" data-method="get" data-action="'.esc_attr(base64_encode(get_permalink())).'" >';
+		$form = '<div class="dy_package_booking_form_container"><form class="dy_package_booking_form" novalidate data-field-required="'.esc_attr__('Please complete this field.', 'dynamicpackages').'" data-field-invalid="'.esc_attr__('Please check this value.', 'dynamicpackages').'" data-date-order="'.esc_attr__('The return date must be on or after the departure date.', 'dynamicpackages').'" data-calendar-error="'.esc_attr__('Unable to load availability. Please retry.', 'dynamicpackages').'" data-calendar-retry="'.esc_attr__('Reload availability', 'dynamicpackages').'" data-validation-error="'.esc_attr__('Please check the following fields', 'dynamicpackages').'" data-starting-at="'.esc_attr($starting_at).'" data-title="'.esc_attr($title).'" data-method="get" data-action="'.esc_attr(base64_encode(get_permalink())).'" >';
 		
 		if($auto_booking == 1)
 		{
@@ -376,11 +376,11 @@ class Dynamicpackages_Forms
 			}
 			
 			
-			$form .= '<div class="bottom-20 coupon_code_container"><a href="#coupon_code" class="semibold bottom-5 block"><span class="dashicons dashicons-awards"></span> '.esc_html(__('Enter coupon code', 'dynamicpackages')).'</a><input placeholder="'.esc_html(__('Enter coupon code', 'dynamicpackages')).'" '.$coupon_hidden.' aria-label="'.esc_attr__('Coupon code', 'dynamicpackages').'" type="text" name="coupon_code"  value="'.esc_attr($get_coupon).'" /></div>';
+			$form .= '<div class="bottom-20 coupon_code_container"><button type="button" class="dy_coupon_toggle semibold bottom-5 block" aria-controls="dy-booking-instance-coupon_code" aria-expanded="'.($coupon_hidden === '' ? 'true' : 'false').'"><span class="dashicons dashicons-awards" aria-hidden="true"></span> '.esc_html(__('Enter coupon code', 'dynamicpackages')).'</button><input id="dy-booking-instance-coupon_code" placeholder="'.esc_html(__('Enter coupon code', 'dynamicpackages')).'" '.$coupon_hidden.' aria-label="'.esc_attr__('Coupon code', 'dynamicpackages').'" type="text" name="coupon_code"  value="'.esc_attr($get_coupon).'" /></div>';
 		}		
 		
-		$form .= '<div><button type="button" class="width-100 dy_check_prices block pure-button rounded">'.esc_html($book_now_text).' <span class="dashicons dashicons-arrow-right"></span></button></div>';	
-		$form .= '</form></div>';
+		$form .= '<div><button type="submit" disabled class="width-100 dy_check_prices block pure-button rounded">'.esc_html($book_now_text).' <span class="dashicons dashicons-arrow-right"></span></button></div>';	
+		$form .= '<noscript><p>' . esc_html__('JavaScript is required to check availability and continue booking.', 'dynamicpackages') . '</p></noscript></form></div>';
 		
 		
 		self::$cache[$cache_key] = $form;
@@ -393,8 +393,8 @@ class Dynamicpackages_Forms
 	{
 		$prefix = wp_unique_id('dy-booking-') . '-';
 		return str_replace(
-			['for="dy-booking-instance-', 'id="dy-booking-instance-'],
-			['for="' . $prefix, 'id="' . $prefix],
+			['for="dy-booking-instance-', 'id="dy-booking-instance-', 'aria-controls="dy-booking-instance-'],
+			['for="' . $prefix, 'id="' . $prefix, 'aria-controls="' . $prefix],
 			$form
 		);
 	}
