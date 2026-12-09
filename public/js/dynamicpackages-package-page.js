@@ -187,7 +187,12 @@ const datePicker = async () => {
 		
 		thisForm.find('select.booking_select').change(function(){
 
-			thisForm.find('input.dy_date_picker').val('');
+			thisForm.find('input.dy_date_picker').each((_, input) => {
+				const field = jQuery(input);
+				const picker = field.pickadate('picker');
+				if (picker) picker.clear();
+				else field.val('');
+			});
 			thisForm.find('input.dy_time_picker').val('');
 		});
 	});

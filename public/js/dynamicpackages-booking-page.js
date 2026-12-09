@@ -389,7 +389,8 @@ const addOnsCalc = () => {
 		const form = jQuery('#dy_package_request_form');
 		let status = form.prev('.dy-total-status');
 		if (!status.length) status = jQuery('<p>', {class: 'dy-total-status', role: 'status'}).insertBefore(form);
-		status.text((form.attr('data-total-status') || '').replace('%1$s', amount).replace('%2$s', total).replace('%3$s', outstanding));
+		const announcedOutstanding = Math.max(0, Math.round((amount - total) * 100) / 100);
+		status.text((form.attr('data-total-status') || '').replace('%1$s', amount).replace('%2$s', total).replace('%3$s', announcedOutstanding));
 	});
 };
 
