@@ -29,8 +29,32 @@ class DY_SendGrid
 				10,
 				2
 			);
+		} else {
+			add_filter('wp_mail_from', [$this, 'wp_mail_from']);
+			add_filter('wp_mail_from_name', [$this, 'wp_mail_from_name']);
+			add_action('phpmailer_init', [$this, 'phpmailer_init']);
 		}
 
+	}
+
+	public function wp_mail_from(string $from_email): string
+	{
+		return is_email($this->email) ? $this->email : $from_email;
+	}
+
+	public function wp_mail_from_name(string $from_name): string
+	{
+		return $this->name ?: $from_name;
+	}
+
+	public function phpmailer_init(\PHPMailer\PHPMailer\PHPMailer $phpmailer): void
+	{
+		foreach (email_str_row_to_array((string) $this->email_bcc, 10) as $email) {
+			if (is_email($email)) {
+				// PHPMailer deduplicates against existing To, Cc and Bcc recipients.
+				$phpmailer->addBcc($email);
+			}
+		}
 	}
 	
 	
