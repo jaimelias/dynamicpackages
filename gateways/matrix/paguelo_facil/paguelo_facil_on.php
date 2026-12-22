@@ -790,31 +790,35 @@ class paguelo_facil_on{
 	}
 
 	
-	public function process_request()
+	public function process_request(): array
 	{
-		$params = http_build_query($this->build_request());
-		
 		$ch = curl_init();
-		curl_setopt($ch,CURLOPT_URL, $this->endpoint);
-		curl_setopt($ch, CURLOPT_POST, true);
-		curl_setopt($ch, CURLOPT_AUTOREFERER, true);
-		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true );
-		curl_setopt($ch,CURLOPT_RETURNTRANSFER,true);
-		curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/x-www-form-urlencoded', 'Accept: */*'));
-		curl_setopt($ch,CURLOPT_POSTFIELDS, $params);
-		curl_setopt($ch, CURLOPT_TIMEOUT, 120);
+
+		curl_setopt_array($ch, [
+			CURLOPT_URL => $this->endpoint,
+			CURLOPT_POST => true,
+			CURLOPT_POSTFIELDS => http_build_query($this->build_request()),
+			CURLOPT_HTTPHEADER => [
+				'Content-Type: application/x-www-form-urlencoded',
+				'Accept: */*',
+			],
+			CURLOPT_AUTOREFERER => true,
+			CURLOPT_FOLLOWLOCATION => true,
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_TIMEOUT => 120,
+		]);
+
 		$result = curl_exec($ch);
 
-		if($result === false) {
-			$curl_error = curl_error($ch);
-			curl_close($ch);
-			return array("error" => 'curl_error: ' . $curl_error);
+		if ($result === false) {
+			return ['error' => 'curl_error: ' . curl_error($ch)];
 		}
 
 		$decoded_result = json_decode($result, true);
-		curl_close($ch);
 
-		return $decoded_result;
+		return is_array($decoded_result)
+			? $decoded_result
+			: ['error' => 'json_error: ' . (json_last_error() !== JSON_ERROR_NONE ? json_last_error_msg() : 'unexpected response format')];
 	}
 
 	public function debug()

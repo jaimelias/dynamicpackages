@@ -1229,15 +1229,10 @@ class dy_utilities {
 		return Dynamicpackages_Schedule::resolve($type, $request_hour) ?? '';
 	}
 
-	public static function webhook($url, $payload = '')
+	public static function webhook(string $url, mixed $payload = ''): bool
 	{
 		try {
-
 			$url = get_option($url);
-
-			if (is_array($payload) || is_object($payload)) {
-				$payload = wp_json_encode($payload);
-			}
 
 			if (!is_string($url)) {
 				return false;
@@ -1249,10 +1244,13 @@ class dy_utilities {
 				return false;
 			}
 
-			$headers = [
-				'Content-Type: application/json',
-				'Content-Length: ' . strlen($payload)
-			];
+			if (is_array($payload) || is_object($payload)) {
+				$payload = wp_json_encode($payload);
+
+				if ($payload === false) {
+					throw new \RuntimeException('Failed to encode payload: ' . json_last_error_msg());
+				}
+			}
 
 			$ch = curl_init();
 
@@ -1260,38 +1258,33 @@ class dy_utilities {
 				throw new \RuntimeException('Failed to initialize cURL handle.');
 			}
 
-			curl_setopt($ch, CURLOPT_URL, $url);
-			curl_setopt($ch, CURLOPT_POST, 1);
-			curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-			curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-			curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-			curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+			curl_setopt_array($ch, [
+				CURLOPT_URL => $url,
+				CURLOPT_POST => true,
+				CURLOPT_POSTFIELDS => $payload,
+				CURLOPT_HTTPHEADER => [
+					'Content-Type: application/json',
+					'Content-Length: ' . strlen($payload),
+				],
+				CURLOPT_RETURNTRANSFER => true,
+				CURLOPT_TIMEOUT => 20,
+			]);
 
 			$result = curl_exec($ch);
 
 			if ($result === false) {
-				$error = curl_error($ch);
-				$errno  = curl_errno($ch);
-				curl_close($ch);
-				throw new \RuntimeException("cURL error ({$errno}): {$error}");
+				throw new \RuntimeException('cURL error (' . curl_errno($ch) . '): ' . curl_error($ch));
 			}
 
 			$http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-			curl_close($ch);
 
-			if($http_code !== 200)
-			{
-				$response_excerpt = is_string($result)
-					? substr($result, 0, 4096)
-					: '';
-
+			if ($http_code !== 200) {
 				write_log(
 					[
 						'message'            => 'HTTP request returned an unexpected status.',
 						'http_status'        => $http_code,
-						'response_excerpt'   => $response_excerpt,
-						'response_truncated' => is_string($result)
-							&& strlen($result) > 4096
+						'response_excerpt'   => substr($result, 0, 4096),
+						'response_truncated' => strlen($result) > 4096,
 					],
 					false,
 					false,
@@ -1302,15 +1295,14 @@ class dy_utilities {
 			}
 
 			return true;
-
-		} catch(\Throwable $e) {
+		} catch (\Throwable $e) {
 			write_log(
 				[
 					'message'   => 'HTTP request failed.',
-					'exception' => get_class($e),
+					'exception' => $e::class,
 					'error'     => $e->getMessage(),
 					'file'      => $e->getFile(),
-					'line'      => $e->getLine()
+					'line'      => $e->getLine(),
 				],
 				false,
 				false,
