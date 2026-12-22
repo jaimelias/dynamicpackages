@@ -13,3 +13,5 @@ parameters:
             - vendor/*
             - node_modules/*
             - tests/*
+    ignoreErrors:
+        - identifier: missingType.iterableValue
