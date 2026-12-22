@@ -1019,8 +1019,8 @@ if(!function_exists('dy_get_template_part'))  {
 	function dy_get_template_part(string $dir, array $template_params = []) : string {
 
 		if (!is_file($dir)) {
-			write_log(`Template part "$dir" not found.`, true);
-			return '';
+			write_log("Template part $dir not found.", true);
+			return '';	
 		}
 
 		extract($template_params, EXTR_SKIP);
