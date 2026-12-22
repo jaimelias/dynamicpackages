@@ -38,6 +38,7 @@ class dynamicpackages {
 		require_once $dir . 'dy-core/integrations/tabulator.php';
 		require_once $dir . 'includes/class-dynamicpackages-validators.php'; //optimized
 		require_once $dir . 'includes/class-dynamicpackages-utilities.php';
+		require_once $dir . 'includes/class-dynamicpackages-package-dates.php';
 		require_once $dir . 'includes/class-dynamicpackages-submit.php';
 		require_once $dir . 'includes/class-dynamicpackages-resolver.php';
 		require_once $dir . 'includes/class-dynamicpackages-reviews.php'; //optimized
@@ -72,6 +73,7 @@ class dynamicpackages {
 
 	public function define_utility_hooks()
 	{
+		new Dynamicpackages_Package_Dates();
 		$this->reviews = new Dynamicpackages_Reviews();
 		new Dynamicpackages_LD_JSON($this->reviews);
 	}

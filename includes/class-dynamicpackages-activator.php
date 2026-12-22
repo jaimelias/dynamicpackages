@@ -36,6 +36,7 @@ class dynamicpackages_Activator {
 	 */
 	public static function activate() {
 		dy_core_schedule_rewrite_flush();
+		Dynamicpackages_Package_Dates::schedule();
 
 		if (class_exists('Dy_Yappy_V2_Store')) {
 			Dy_Yappy_V2_Store::install();

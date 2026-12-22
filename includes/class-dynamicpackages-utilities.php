@@ -674,7 +674,8 @@ class dy_utilities {
 
 	public static function get_disabled_range(?int $the_id = null): array
 	{
-		$disabled = self::get_package_hot_chart('package_disabled_dates', $the_id);
+		$raw = get_post_meta($the_id ?: get_dy_id(), 'package_disabled_dates', true);
+		$disabled = is_string($raw) ? json_decode(html_entity_decode($raw), true) : null;
 		$disabled_dates = is_array($disabled) ? ($disabled['disabled_dates'] ?? null) : null;
 
 		if (!is_array($disabled_dates)) {
@@ -1187,11 +1188,13 @@ class dy_utilities {
 		return $output;
 	}
 
-	public static function get_week_days_list($the_id): array {
+	public static function get_week_days_list($the_id, bool $stored = false): array {
 		$output = [];
 
 		foreach (dy_get_week_days_abbr() as $index => $day) {
-			if ((int) package_field('package_day_' . $day, $the_id) === 1) {
+			$key = 'package_day_' . $day;
+			$value = $stored ? get_post_meta($the_id, $key, true) : package_field($key, $the_id);
+			if ((int) $value === 1) {
 				$output[] = $index + 1;
 			}
 		}
@@ -1580,110 +1583,103 @@ class dy_utilities {
 		return $output;
 	}
 
-	public static function update_package_date_in_db(int $the_id) : string {
+	public static function resolve_package_date_id(int $the_id): int
+	{
+		if (!function_exists('pll_get_post') || !function_exists('pll_default_language')) {
+			return $the_id;
+		}
+
+		$default_id = pll_get_post($the_id, pll_default_language('slug'));
+		if ($default_id) {
+			return (int) $default_id;
+		}
+
+		// Groups without a default-language post still need one consistent source.
+		return min(self::package_date_post_ids($the_id));
+	}
+
+	private static function package_date_post_ids(int $the_id): array
+	{
+		if (!function_exists('pll_get_post_translations')) {
+			return [$the_id];
+		}
+
+		$ids = [$the_id => true];
+		foreach (pll_get_post_translations($the_id) as $translation_id) {
+			$translation_id = (int) $translation_id;
+			if ($translation_id <= 0 || isset($ids[$translation_id])) {
+				continue;
+			}
+
+			if (get_post_type($translation_id) === 'packages') {
+				$ids[$translation_id] = true;
+			}
+		}
+
+		return array_keys($ids);
+	}
+
+	public static function update_package_date_in_db(int $the_id, bool $resolve_language = true): string
+	{
 		if ($the_id <= 0) {
 			return '';
 		}
 
-		// Resolve the default-language post.
-		if (function_exists('pll_get_post') && function_exists('pll_default_language')) {
-			$default_id = pll_get_post(
-				$the_id,
-				pll_default_language('slug')
-			);
+		if ($resolve_language) {
+			$the_id = self::resolve_package_date_id($the_id);
+		}
 
-			if ($default_id) {
-				$the_id = (int) $default_id;
+		// Read saved availability independently of the current request and its cached fields.
+		$window_id = wp_get_post_parent_id($the_id) ?: $the_id;
+		$from = max(0, (int) get_post_meta($window_id, 'package_booking_from', true));
+		$to = (int) get_post_meta($window_id, 'package_booking_to', true);
+		$to = $to > 0 ? $to : $from + 365;
+
+		$disabled_dates = array_fill_keys(self::get_disabled_range($the_id), true);
+		$disabled_days = array_fill_keys(self::get_week_days_list($the_id, true), true);
+		$today = new DateTimeImmutable('today');
+		$output = '';
+
+		for ($offset = $from; $offset <= $to; $offset++) {
+			$day = $today->modify("+{$offset} days");
+			$date = $day->format('Y-m-d');
+			if (isset($disabled_dates[$date]) || isset($disabled_days[(int) $day->format('N')])) {
+				continue;
 			}
+
+			$output = $date;
+			break;
 		}
 
-		$cache_key = 'dy_update_package_date_in_db_' . $the_id;
-
-		// Request-level cache.
-		if (array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
-		}
-
-		// Persistent transient cache.
-		$cached_output = get_transient($cache_key);
-
-		if ($cached_output !== false) {
-			return self::$cache[$cache_key] = $cached_output;
-		}
-
-		$from = (int) package_field('package_booking_from', $the_id);
-		$to   = (int) package_field('package_booking_to', $the_id);
-
-
-		$base_timestamp = strtotime('today');
-
-		$from_timestamp = $from > 0
-			? strtotime("+{$from} days", $base_timestamp)
-			: $base_timestamp;
-
-		$to_timestamp = $to > 0
-			? strtotime("+{$to} days", $base_timestamp)
-			: strtotime('+365 days', $from_timestamp);
-
-		// Invalid range.
-		if ($to_timestamp < $from_timestamp) {
-			$output = '';
-		} else {
-
-			$from_date = date('Y-m-d', $from_timestamp);
-			$to_date   = date('Y-m-d', $to_timestamp);
-
-			$range = (array) self::get_date_range(
-				$from_date,
-				$to_date
-			);
-
-
-
-			$disabled_dates = array_fill_keys(
-				self::get_disabled_range($the_id),
-				true
-			);
-
-			$disabled_days = array_fill_keys(
-				self::get_week_days_list($the_id),
-				true
-			);
-
-			$output = '';
-
-			foreach ($range as $date) {
-
-				if (isset($disabled_dates[$date])) {
-					continue;
-				}
-
-				$day = (int) date('N', strtotime($date));
-
-				if (isset($disabled_days[$day])) {
-					continue;
-				}
-
-				$output = $date;
-				break;
-			}
-		}
-
-		if ($output !== '') {
-			update_post_meta($the_id, 'package_date', $output);
-		} else {
-			delete_post_meta($the_id, 'package_date');
-		}
-
-		set_transient(
-			$cache_key,
-			$output,
-			HOUR_IN_SECONDS
-		);
-
-		self::$cache[$cache_key] = $output;
-
+		self::sync_package_date($the_id, $output);
 		return $output;
+	}
+
+	private static function sync_package_date(int $source_id, string $date): void
+	{
+		// Archive filters read each post's own date, even when Polylang meta sync is off.
+		foreach (self::package_date_post_ids($source_id) as $post_id) {
+			try {
+				if ($date !== '') {
+					update_post_meta($post_id, 'package_date', $date);
+				} else {
+					delete_post_meta($post_id, 'package_date');
+				}
+			} catch (Throwable $error) {
+				write_log(
+					[
+						'message'    => 'Package date metadata update failed.',
+						'source_id'  => $source_id,
+						'package_id' => $post_id,
+						'exception'  => get_class($error),
+						'error'      => $error->getMessage(),
+					],
+					false,
+					false,
+					'ERROR'
+				);
+			}
+		}
 	}
 
 	public static function all_dy_request_types(): array

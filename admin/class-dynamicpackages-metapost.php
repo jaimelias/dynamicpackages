@@ -37,8 +37,6 @@ class Dynamicpackages_Metapost
 			&& (int) $package_post->post_parent > 0
 		);
 
-		dy_utilities::update_package_date_in_db($post_id);
-
 		self::save_package_type_fields($post_id);
 
 		self::save_simple_fields($post_id);

@@ -34,7 +34,7 @@ class dynamicpackages_Deactivator {
 	 * @since    1.0.0
 	 */
 	public static function deactivate() {
-
+		Dynamicpackages_Package_Dates::unschedule();
 	}
 
 }

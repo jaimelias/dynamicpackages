@@ -228,7 +228,6 @@ $itemlist_elements = [];
 				global $post;
 
 				$package_url = Dynamicpackages_Public::archive_package_url($post);
-				dy_utilities::update_package_date_in_db($post->ID);
 
 				$package_code = package_field('package_trip_code');
 				$package_code = $package_code ?: 'ID' . $post->ID;
