@@ -16,9 +16,7 @@ const reValidateDate = async () => {
 
 	const thisForm = jQuery('#dy_package_request_form');
 
-	const windowLocationUrl = new URL(window.location);
-
-	if(windowLocationUrl.searchParams.has('force_availability'))
+	if (thisForm.find('input[name="force_availability"]').val() === 'true')
 	{
 		return true;
 	}
@@ -531,8 +529,8 @@ const copyPaymentLink = () => {
 	}
 
     jQuery('.dy_copy_payment_link').on('click', function () {
-        // Use the URL constructor to modify the URL
-        let currentUrl = new URL(window.location.href);
+        const currentUrl = new URL(window.location.href);
+        currentUrl.searchParams.delete('force_availability');
         currentUrl.searchParams.set('enable_payment', 'true');
 
         // Copy the updated URL to the clipboard

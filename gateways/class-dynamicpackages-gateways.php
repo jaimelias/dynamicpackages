@@ -45,7 +45,6 @@ class Dynamicpackages_Gateways
 	}
 	public function init()
 	{
-		add_action('wp', [$this, 'modify_headers'], 100, 0);
 		add_action('dy_cc_form', [$this, 'cc_form']);
 		add_filter('dy_list_gateways', [$this, 'list_gateways'], PHP_INT_MAX); // Ensure this runs after all gateways have been added
 		add_action('dy_checkout_area', [$this, 'checkout_area'], 1);
@@ -422,23 +421,14 @@ class Dynamicpackages_Gateways
 		echo whatsapp_button($label, $text);
 	}
 
-	public function can_user_force_sale () {
-
-		return is_user_logged_in() && current_user_can('edit_post', get_dy_id());
-	}
-
-	public function modify_headers()
+	public function can_user_force_sale(): bool
 	{
-		
-		if(is_package_page() && $this->can_user_force_sale())
-		{
-			setcookie('has_user_logged_in', 'true', time() + (30 * 24 * 60 * 60), "/");
-		}		
+		return dy_validators::can_edit_package(get_dy_id());
 	}
 
 	public function copy_payment_link(): void
 	{
-		if(!cookie_has('has_user_logged_in') || !$this->can_user_force_sale() || !is_booking_page())
+		if (!is_booking_page() || !$this->can_user_force_sale())
 		{
 			return;
 		}
@@ -457,20 +447,14 @@ class Dynamicpackages_Gateways
 		);
 	}
 
-	public function force_availability_link()
+	public function force_availability_link(): void
 	{
-
-		if(!cookie_has('has_user_logged_in') && !is_user_logged_in())
+		if (!$this->can_user_force_sale() || dy_validators::has_children())
 		{
 			return;
 		}
 
-		if(dy_validators::has_children())
-		{
-			return;
-		}
-
-		if(isset($_GET['force_availability']))
+		if (dy_tx::request_value('force_availability') === true)
 		{
 			echo sprintf(
 				'<div class="minimal_warning bottom-20">

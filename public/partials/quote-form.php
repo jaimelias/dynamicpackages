@@ -66,7 +66,7 @@
 		<?php endif; ?>
 
 
-		<?php if(get_has('force_availability')): ?>
+		<?php if (dy_validators::is_availability_forced(get_dy_id())): ?>
 			<input type="hidden" name="force_availability" value="true"/>
 		<?php endif; ?>		
 

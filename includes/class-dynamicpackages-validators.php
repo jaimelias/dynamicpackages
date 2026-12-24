@@ -27,6 +27,21 @@ class dy_validators
 {
 	private static $cache = [];
 
+	public static function can_edit_package(?int $package_id): bool
+	{
+		return $package_id > 0
+			&& is_user_logged_in()
+			&& get_post_type($package_id) === 'packages'
+			&& current_user_can('edit_post', $package_id);
+	}
+
+	public static function is_availability_forced(?int $package_id): bool
+	{
+		return request_has('force_availability')
+			&& dy_tx::request_value('force_availability') === true
+			&& self::can_edit_package($package_id);
+	}
+
 	public static function is_post_type_packages(): bool
 	{
 		$the_id = get_dy_id();
@@ -836,6 +851,11 @@ class dy_validators
         if (array_key_exists($cache_key, self::$cache)) {
             return self::$cache[$cache_key];
         }
+
+		if (dy_tx::request_value('force_availability') === true && !self::can_edit_package(get_queried_object_id())) {
+			dy_errors::add(__('You cannot override availability for this package.', 'dynamicpackages'), 403);
+			return self::$cache[$cache_key] = false;
+		}
 
 		if(secure_post('dy_request') === 'contact') {
 			return self::$cache[$cache_key] = true;

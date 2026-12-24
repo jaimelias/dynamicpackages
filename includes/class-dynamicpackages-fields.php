@@ -36,6 +36,28 @@ function package_field(string $name, null|int $the_id = null): string
             }
         }
 
+        // Payment links also work for guests. Availability overrides belong to the
+        // requested package, even when its booking window is inherited from a parent.
+        if ($name === 'package_auto_booking' && request_has('enable_payment')) {
+            return '1';
+        }
+
+        static $availability_overrides = [
+            'package_disabled_dates_api' => '',
+            'package_booking_from' => '0',
+            'package_booking_to' => '365',
+            'package_day_mon' => '',
+            'package_day_tue' => '',
+            'package_day_wed' => '',
+            'package_day_thu' => '',
+            'package_day_fri' => '',
+            'package_day_sat' => '',
+            'package_day_sun' => '',
+        ];
+        if (isset($availability_overrides[$name]) && dy_validators::is_availability_forced($the_id)) {
+            return $availability_overrides[$name];
+        }
+
         static $week_days = [];
         static $languages = [];
 
@@ -87,27 +109,6 @@ function package_field(string $name, null|int $the_id = null): string
         }
 
         $this_field = Dy_Core_Fields::get($name, $the_id);
-
-        if(request_has('enable_payment') && $name === 'package_auto_booking') {
-            $this_field = '1';
-        } elseif(
-            request_has('force_availability')
-            && is_user_logged_in()
-            && current_user_can('edit_post', $the_id)
-        ) {
-            if($name === 'package_disabled_dates_api') $this_field = '';
-            else if($name === 'package_booking_from') $this_field = '0';
-            else if($name === 'package_booking_to') $this_field = '365';
-            else if(in_array($name, [
-                'package_day_mon',
-                'package_day_tue',
-                'package_day_wed',
-                'package_day_thu',
-                'package_day_fri',
-                'package_day_sat',
-                'package_day_sun'
-            ], true)) $this_field = '';
-        }
 
         if (in_array($name, ['package_payment', 'package_deposit'], true)) {
             $method = secure_server('REQUEST_METHOD');

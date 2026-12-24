@@ -218,7 +218,7 @@ class Dynamicpackages_Forms
 				. esc_attr($start_options[0]['hour'] . ' - ' . $end_options[0]['hour']) . '"/>';
 		}
 
-		if(isset($_GET['force_availability'])){
+		if (dy_validators::is_availability_forced($the_id)) {
 			$form .= '<input type="hidden" name="force_availability" value="true"/>';
 		}
 

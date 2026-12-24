@@ -1,18 +1,16 @@
-== WP Super Cache ==
+== Package controls and payment links ==
 
-Use Simple delivery and leave has_user_logged_in out of the global Rejected
-Cookies list. Keep the normal exclusion for logged-in users. Expert delivery
-can serve files before this PHP extension runs.
+Force availability and Copy payment link require a logged-in user who can
+edit the selected package. Guests can use shared payment links. An editor's
+availability override does not transfer to the guest.
 
-With both plugins active, open the WordPress dashboard once. DynamicPackages
-registers its extension and saves the relevant WordPress rewrite rules in
-priority order. Permalink changes refresh these rules. Deactivating either
-plugin removes the registration.
+== Page caching ==
 
-On package URLs, any scalar has_user_logged_in cookie value, including an
-empty string, bypasses cache reads and writes. This covers nested packages,
-Polylang paths and plain links such as /?packages=hotel%2Froom. Other URLs
-retain their existing cache policy. If personalized package HTML was
-previously cached, clear the affected pages once.
+Exclude logged-in users from full-page caching. DynamicPackages marks booking,
+submission, confirmation and error responses as non-cacheable.
 
-Run the isolated regression checks with `php tests/wp-super-cache.php`.
+If the previous version registered a cache extension, deactivate that version
+while the caching plugin is active to remove the registration and saved routes.
+After upgrading, reactivate DynamicPackages and clear cached package pages.
+
+Run the isolated regression checks with `php tests/package-authorization.php`.

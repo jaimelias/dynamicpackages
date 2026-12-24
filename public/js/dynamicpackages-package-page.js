@@ -53,7 +53,6 @@ const datePicker = async () => {
 
 	const buildPicker = async () => {
 		
-		const windowLocationUrl = new URL(window.location);
 		const endpoint = new URL(`${wpJsonUrl}/dynamicpackages/disabled-dates/${post_id}`);
 		endpoint.searchParams.set('dy_nonce', dy_nonce);
 		endpoint.searchParams.set('stamp', Date.now());
@@ -96,10 +95,10 @@ const datePicker = async () => {
 		const hour = today.getHours();
 		const weekDay = today.getDay();
 		let officeClose = 17;
-		const forceAvailability = windowLocationUrl.searchParams.has('force_availability');
 
 		formContainer.each(function () {
 			const thisForm = jQuery(this).find('.dy_package_booking_form');
+			const forceAvailability = thisForm.find('input[name="force_availability"]').val() === 'true';
 			const fields = thisForm.find('input.dy_date_picker');
 
 			fields.each(function(){
@@ -448,7 +447,7 @@ const validateCheckPricesForm = () => {
 				formToArray(thisForm).forEach(v => {
 					const {name, value} = v;
 					
-					if(name)
+					if(name && name !== 'force_availability')
 					{
 						if(name !== 'hash' || !name.startsWith('coupon_code_'))
 						{

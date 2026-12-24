@@ -31,8 +31,6 @@ final class Dynamicpackages_Resolver
 
 		if (
 			in_array($state, [self::BOOKING, self::SUBMISSION, self::CONFIRMATION], true)
-			// Protect a cache miss while WP Super Cache is registering or refreshing its routes.
-			|| ($state === self::PACKAGE && defined('WPCACHEHOME') && cookie_has('has_user_logged_in'))
 			|| dy_errors::has_errors()
 		) {
 			define('DONOTCACHEPAGE', true);

@@ -41,7 +41,6 @@ class dynamicpackages {
 		require_once $dir . 'includes/class-dynamicpackages-package-dates.php';
 		require_once $dir . 'includes/class-dynamicpackages-submit.php';
 		require_once $dir . 'includes/class-dynamicpackages-resolver.php';
-		require_once $dir . 'includes/class-dynamicpackages-super-cache.php';
 		require_once $dir . 'includes/class-dynamicpackages-reviews.php'; //optimized
 		require_once $dir . 'includes/class-dynamicpackages-fields.php'; //optimized
 		require_once $dir . 'includes/class-dynamicpackages-schedule.php';
@@ -75,7 +74,6 @@ class dynamicpackages {
 	public function define_utility_hooks()
 	{
 		new Dynamicpackages_Package_Dates();
-		new Dynamicpackages_Super_Cache();
 		$this->reviews = new Dynamicpackages_Reviews();
 		new Dynamicpackages_LD_JSON($this->reviews);
 	}
