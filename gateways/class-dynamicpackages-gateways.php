@@ -438,7 +438,7 @@ class Dynamicpackages_Gateways
 
 	public function copy_payment_link(): void
 	{
-		if(!isset($_COOKIE['has_user_logged_in']) || !$this->can_user_force_sale() || !is_booking_page())
+		if(!cookie_has('has_user_logged_in') || !$this->can_user_force_sale() || !is_booking_page())
 		{
 			return;
 		}
@@ -460,7 +460,7 @@ class Dynamicpackages_Gateways
 	public function force_availability_link()
 	{
 
-		if(!isset($_COOKIE['has_user_logged_in']) && !is_user_logged_in())
+		if(!cookie_has('has_user_logged_in') && !is_user_logged_in())
 		{
 			return;
 		}

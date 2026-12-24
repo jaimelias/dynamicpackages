@@ -39,6 +39,10 @@ class Dynamic_Core_Admin {
 		add_action('admin_head', [$this, 'args']);
 		add_action('admin_enqueue_scripts', [$this, 'enqueue_scripts']);
 		add_action('admin_enqueue_scripts', [$this, 'enqueue_styles']);
+
+
+		//controls the expiration of the authentication cookie for users with privileged capabilities
+		add_filter('auth_cookie_expiration', [$this, 'auth_cookie_expiration'], 10, 3);
     }
 
 	public function enqueue_scripts()
@@ -389,6 +393,25 @@ class Dynamic_Core_Admin {
 		</form>
 		
 		<?php
+	}
+
+	public function auth_cookie_expiration(int $expiration, int $user_id, $remember): int
+	{
+		$is_remembered = (bool) $remember;
+
+		$privileged_capabilities = [
+			'manage_options',
+			'edit_others_posts',  // Editors
+			'manage_woocommerce', // Shop managers (WooCommerce)
+		];
+
+		foreach ($privileged_capabilities as $capability) {
+			if (user_can($user_id, $capability)) {
+				return ($is_remembered ? 7 : 1) * DAY_IN_SECONDS;
+			}
+		}
+
+		return $is_remembered ? max($expiration, 14 * DAY_IN_SECONDS) : $expiration;
 	}
 
 }

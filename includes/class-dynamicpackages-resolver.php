@@ -16,11 +16,27 @@ final class Dynamicpackages_Resolver
 	public function __construct()
 	{
 		add_action('wp', [$this, 'resolve'], 0, 0);
+
+		// Validation and submission handlers can add errors after the first check.
+		add_action('template_redirect', [$this, 'resolve'], PHP_INT_MAX, 0);
 	}
 
 	public function resolve(): void
 	{
-		self::current();
+		$state = self::current();
+
+		if (defined('DONOTCACHEPAGE')) {
+			return;
+		}
+
+		if (
+			in_array($state, [self::BOOKING, self::SUBMISSION, self::CONFIRMATION], true)
+			// Protect a cache miss while WP Super Cache is registering or refreshing its routes.
+			|| ($state === self::PACKAGE && defined('WPCACHEHOME') && cookie_has('has_user_logged_in'))
+			|| dy_errors::has_errors()
+		) {
+			define('DONOTCACHEPAGE', true);
+		}
 	}
 
 	/**
