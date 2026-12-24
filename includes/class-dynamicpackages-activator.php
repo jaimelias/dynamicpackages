@@ -40,6 +40,7 @@ class dynamicpackages_Activator {
 
 		if (class_exists('Dy_Yappy_V2_Store')) {
 			Dy_Yappy_V2_Store::install();
+			Dy_Yappy_V2_Store::schedule_cleanup();
 		}
 	}
 

@@ -5,6 +5,7 @@ if (!defined('WPINC')) exit;
 /** Durable mapping between a Yappy order and its Dynamic Packages transaction. */
 final class Dy_Yappy_V2_Store
 {
+	public const CLEANUP_HOOK = 'dynamicpackages_cleanup_yappy_v2_orders';
 	private const SCHEMA_VERSION = '1';
 
 	private static bool $installed = false;
@@ -20,6 +21,15 @@ final class Dy_Yappy_V2_Store
 		global $wpdb;
 
 		return $wpdb->prefix . 'dy_yappy_v2_orders';
+	}
+
+	private static function table_exists(string $table): bool
+	{
+		global $wpdb;
+
+		return $wpdb->get_var(
+			$wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))
+		) === $table;
 	}
 
 	public static function install(): bool
@@ -43,17 +53,39 @@ final class Dy_Yappy_V2_Store
 
 		dbDelta($sql);
 
-		$found = $wpdb->get_var(
-			$wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))
-		);
-
-		self::$installed = is_string($found) && $found === $table;
+		self::$installed = self::table_exists($table);
 
 		if (self::$installed) {
 			update_option('yappy_v2_schema_version', self::SCHEMA_VERSION, false);
 		}
 
 		return self::$installed;
+	}
+
+	public static function schedule_cleanup(): void
+	{
+		if (wp_next_scheduled(self::CLEANUP_HOOK) === false) {
+			wp_schedule_event(time(), 'daily', self::CLEANUP_HOOK);
+		}
+	}
+
+	public static function unschedule_cleanup(): void
+	{
+		wp_clear_scheduled_hook(self::CLEANUP_HOOK);
+	}
+
+	public static function delete_stale_orders(): void
+	{
+		global $wpdb;
+
+		$table = self::table();
+		if (!self::table_exists($table)) return;
+
+		// Match the UTC timestamps written by save().
+		$cutoff = gmdate('Y-m-d H:i:s', time() - DAY_IN_SECONDS);
+		$wpdb->query(
+			$wpdb->prepare('DELETE FROM %i WHERE updated_at < %s', $table, $cutoff)
+		);
 	}
 
 	public static function find_by_order_id(string $order_id): ?array

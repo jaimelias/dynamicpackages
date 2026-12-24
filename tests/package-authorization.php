@@ -223,7 +223,7 @@ class dy_utilities
 	}
 	public static function get_active_coupon_params(): object
 	{
-		return (object) ['code' => 'special rate', 'discount' => 10, 'expiration' => $GLOBALS['coupon_expiration'] ?? '', 'min_duration' => 0,
+		return (object) ['code' => 'special rate', 'discount' => $GLOBALS['discount'] ?? 10, 'expiration' => $GLOBALS['coupon_expiration'] ?? '', 'min_duration' => 0,
 			'max_duration' => 0, 'bookings_after_expires' => false];
 	}
 	public static function get_min_nights(): int { return 1; }
@@ -236,7 +236,10 @@ class dy_utilities
 	public static function get_deposit(): int { return (int) package_field('package_deposit'); }
 	public static function payment_type(): string { return 'deposit'; }
 	public static function show_duration(): string { return '1'; }
-	public static function total(): int { return $GLOBALS['total']; }
+	public static function total(?string $regular = null): float
+	{
+		return $regular === 'regular' ? ($GLOBALS['regular'] ?? $GLOBALS['total']) : $GLOBALS['total'];
+	}
 	public static function pax_num(): int { return 2; }
 	public static function get_price_chart(): array { return []; }
 	public static function starting_at(): string { return '100'; }
@@ -638,9 +641,37 @@ check(!validate_checkout($ordinary) && dy_errors::$status === 400, 'A valid date
 check(validate_checkout(['start_date' => '2030-01-05'] + $ordinary), 'A valid date with time blocked an unrelated date');
 unset($calendar_response);
 
+function check_booking_report(string $case, array $form, bool $deposit, array $expected): void
+{
+	global $transients, $webhook, $filters;
+	$fields = [
+		'tx_id' => 'test-order', 'dy_request' => $deposit ? 'yappy_v2' : 'estimate_request',
+		'email' => 'guest@example.org', 'repeat_email' => 'guest@example.org',
+		'first_name' => 'Guest', 'lastname' => 'Test', 'phone' => '60000000', 'country_calling_code' => '507',
+	] + array_fill_keys(['amount', 'regular_amount', 'total', 'outstanding', 'deposit', 'payment_type'], '999') + $form;
+	$transients = $webhook = [];
+	start_request('POST', $fields);
+	check(dy_tx::create('test-order', $fields), "$case transaction creation failed");
+	// Skip quote PDF rendering. Capture immediate inquiries and deferred gateway notifications.
+	(new ReflectionProperty(dy_validators::class, 'cache'))->setValue(null, ['dy_validate_quote_' . get_dy_id() => false]);
+	check((new Dynamicpackages_Submit())->send_data(), "$case submission failed");
+	check(!isset($filters['pre_set_transient_tx_id_test-order']), "$case left a transaction filter active");
+	$stored = dy_tx::get_stored_tx('test-order');
+	check($stored->status === ($deposit ? 'processing' : 'success'), "$case unexpected transaction state");
+	if ($deposit) {
+		$stored->status = 'success';
+		check(dy_tx::update($stored), "$case payment confirmation failed");
+		$stored = dy_tx::get_stored_tx('test-order');
+	}
+	foreach (['transaction' => (array) $stored->booking_details, 'webhook' => $webhook] as $source => $report) {
+		foreach ($expected as $key => $value) {
+			check(($report[$key] ?? null) === $value, "$case incorrect $source $key");
+		}
+		check(!array_intersect(['dy_signature', 'dy_expires'], array_keys($report)), "$case leaked authorization in $source");
+	}
+}
+
 // Both packages have a 25% deposit configured. Only 43 takes payments by default.
-$total = 180;
-$submit = new Dynamicpackages_Submit();
 $overrides = [
 	'' => [false, false],
 	'availability' => [true, false],
@@ -650,52 +681,53 @@ $overrides = [
 foreach ([42, 43] as $id) {
 	$post->ID = $editable_id = $id;
 	$post->post_parent = $id === 42 ? 7 : 0;
-	$logged_in = true;
-	start_request('GET', $ordinary);
-	$links = rendered_links($gateway);
-	$logged_in = false;
-	foreach ($overrides as $mode => [$dates, $payment]) {
-		$case = "Package $id " . ($mode ?: 'normal guest');
-		check(validate_link($mode === '' ? $ordinary : link_params($links[$mode])), "$case checkout rejected");
-		$form = checkout_fields();
-		$deposit = $id === 43 || $payment;
-		$prices = [
-			'amount' => 180.0, 'regular_amount' => 180.0,
-			'total' => $deposit ? 45.0 : 180.0, 'outstanding' => $deposit ? 135.0 : 0.0,
-			'deposit' => $deposit ? 25.0 : 0.0, 'payment_type' => $deposit ? 'deposit' : 'full',
-		];
-		$expected = [
-			'start_date' => $ordinary['start_date'], 'pax_regular' => 2,
-			'dy_force' => $mode, 'force_availability' => $dates, 'enable_payment' => $payment,
-		] + $prices;
-		// Stale browser values must never determine the stored amounts or the notification.
-		$fields = [
-			'tx_id' => 'test-order', 'dy_request' => $deposit ? 'yappy_v2' : 'estimate_request',
-			'email' => 'guest@example.org', 'repeat_email' => 'guest@example.org',
-			'first_name' => 'Guest', 'lastname' => 'Test', 'phone' => '60000000', 'country_calling_code' => '507',
-		] + array_fill_keys(array_keys($prices), '999') + $form;
-		$transients = $webhook = [];
-		start_request('POST', $fields);
-		check(dy_tx::create('test-order', $fields), "$case transaction creation failed");
-		// Skip quote PDF rendering. Capture immediate inquiries and deferred gateway notifications.
-		(new ReflectionProperty(dy_validators::class, 'cache'))->setValue(null, ['dy_validate_quote_' . $id => false]);
-		check($submit->send_data(), "$case submission failed");
-		check(!isset($filters['pre_set_transient_tx_id_test-order']), "$case left a transaction filter active");
-		$stored = dy_tx::get_stored_tx('test-order');
-		check($stored->status === ($deposit ? 'processing' : 'success'), "$case unexpected transaction state");
-		if ($deposit) {
-			$stored->status = 'success';
-			check(dy_tx::update($stored), "$case payment confirmation failed");
-			$stored = dy_tx::get_stored_tx('test-order');
+	foreach (['ordinary', 'rounding', 'new price', 'new discount'] as $scenario) {
+		$booking = $ordinary;
+		$discount = 0;
+		$regular = $total = $scenario === 'rounding' ? 100.02 : 180.0;
+		if (in_array($scenario, ['new price', 'new discount'], true)) {
+			$booking['coupon_code'] = 'special rate';
+			$regular = 200.0;
+			$discount = 10;
 		}
-		foreach (['transaction' => (array) $stored->booking_details, 'webhook' => $webhook] as $source => $report) {
-			foreach ($expected as $key => $value) {
-				check(($report[$key] ?? null) === $value, "$case incorrect $source $key");
+		$logged_in = true;
+		start_request('GET', $booking);
+		$links = rendered_links($gateway);
+		$logged_in = false;
+		foreach ($overrides as $mode => [$dates, $payment]) {
+			$case = "Package $id $scenario " . ($mode ?: 'normal guest');
+			check(validate_link($mode === '' ? $booking : link_params($links[$mode])), "$case checkout rejected");
+			$form = checkout_fields();
+			$deposit = $id === 43 || $payment;
+			$due = $scenario === 'rounding' ? 25.01 : 45.0;
+			$prices = [
+				'amount' => $total, 'regular_amount' => $regular,
+				'total' => $deposit ? $due : $total, 'outstanding' => $deposit ? round($total - $due, 2) : 0.0,
+				'deposit' => $deposit ? 25.0 : 0.0, 'payment_type' => $deposit ? 'deposit' : 'full',
+				'coupon_discount' => (float) $discount, 'coupon_discount_amount' => $discount ? 20.0 : 0.0,
+			];
+			foreach ($prices as $key => $value) {
+				check($form[$key] === (string) $value, "$case incorrect checkout $key");
 			}
-			check(!array_intersect(['dy_signature', 'dy_expires'], array_keys($report)), "$case leaked authorization in $source");
-		}
-		foreach ($prices as $key => $value) {
-			check($form[$key] === (string) $value, "$case incorrect checkout $key");
+
+			// The browser still submits the original coupon details after a rate change.
+			$before = [$regular, $total, $discount];
+			if ($scenario === 'new price') {
+				[$regular, $total, $discount, $due] = [300.0, 270.0, 10, 67.50];
+			} elseif ($scenario === 'new discount') {
+				[$regular, $total, $discount, $due] = [200.0, 160.0, 20, 40.0];
+			} else {
+				$form['coupon_discount'] = $form['coupon_discount_amount'] = '999';
+			}
+			check_booking_report($case, $form, $deposit, [
+				'start_date' => $ordinary['start_date'], 'pax_regular' => 2,
+				'dy_force' => $mode, 'force_availability' => $dates, 'enable_payment' => $payment,
+				'coupon_code' => $booking['coupon_code'] ?? '',
+				'coupon_discount' => (float) $discount, 'coupon_discount_amount' => round($regular - $total, 2),
+				'regular_amount' => $regular, 'amount' => $total, 'total' => $deposit ? $due : $total,
+				'outstanding' => $deposit ? round($total - $due, 2) : 0.0,
+			] + $prices);
+			[$regular, $total, $discount] = $before;
 		}
 	}
 }

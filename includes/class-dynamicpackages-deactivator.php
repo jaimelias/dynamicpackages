@@ -35,6 +35,10 @@ class dynamicpackages_Deactivator {
 	 */
 	public static function deactivate() {
 		Dynamicpackages_Package_Dates::unschedule();
+
+		if (class_exists('Dy_Yappy_V2_Store')) {
+			Dy_Yappy_V2_Store::unschedule_cleanup();
+		}
 	}
 
 }

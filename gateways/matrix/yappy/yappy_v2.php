@@ -33,6 +33,8 @@ class yappy_v2
 		$this->version = $version;
 
 		add_action('init', [$this, 'init']);
+		add_action('init', [Dy_Yappy_V2_Store::class, 'schedule_cleanup']);
+		add_action(Dy_Yappy_V2_Store::CLEANUP_HOOK, [Dy_Yappy_V2_Store::class, 'delete_stale_orders']);
 		add_action('admin_init', [$this, 'settings_init'], 1);
 		add_action('admin_menu', [$this, 'add_settings_page'], 100);
 		add_action('rest_api_init', [$this, 'register_rest_routes']);
