@@ -407,11 +407,11 @@ class Dynamic_Core_Admin {
 
 		foreach ($privileged_capabilities as $capability) {
 			if (user_can($user_id, $capability)) {
-				return ($is_remembered ? 7 : 1) * DAY_IN_SECONDS;
+				return ($is_remembered ? 14 : 1) * DAY_IN_SECONDS;
 			}
 		}
 
-		return $is_remembered ? max($expiration, 14 * DAY_IN_SECONDS) : $expiration;
+		return $is_remembered ? max($expiration, 30 * DAY_IN_SECONDS) : $expiration;
 	}
 
 }
