@@ -57,7 +57,7 @@ class Dynamicpackages_Gateways
 		add_action('dy_cc_warning', [$this, 'cc_warning']);
 		add_action('dy_crypto_form', [$this, 'crypto_form']);		
 		add_action('dy_whatsapp_button', [$this, 'whatsapp_button']);
-		add_action('dy_copy_payment_link', [$this, 'copy_payment_link']);
+		add_action('dy_authorized_link_controls', [$this, 'authorized_link_controls']);
 		add_action('dy_force_availability_link', [$this, 'force_availability_link']);
 	}
 	
@@ -171,6 +171,23 @@ class Dynamicpackages_Gateways
 	}
 	
 	
+	/** Use the same payment terms for checkout, saved bookings and notifications. */
+	public static function payment_details(): array
+	{
+		$has_deposit = dy_validators::has_deposit();
+		$amount = round((float) dy_utilities::total(), 2);
+		$total = round(dy_utilities::payment_amount(), 2);
+
+		return [
+			'amount' => $amount,
+			'regular_amount' => round((float) dy_utilities::total('regular'), 2),
+			'total' => $total,
+			'outstanding' => round($amount - $total, 2),
+			'payment_type' => $has_deposit ? dy_utilities::payment_type() : 'full',
+			'deposit' => $has_deposit ? (float) dy_utilities::get_deposit() : 0.0,
+		];
+	}
+
 	public function has_gateway()
 	{
 		$output = false;
@@ -426,25 +443,49 @@ class Dynamicpackages_Gateways
 		return dy_validators::can_edit_package(get_dy_id());
 	}
 
-	public function copy_payment_link(): void
+	public function authorized_link_controls(): void
 	{
-		if (!is_booking_page() || !$this->can_user_force_sale())
-		{
-			return;
-		}
-		
-		if(intval(dy_utilities::total()) === 0)
-		{
+		if (!is_booking_page() || !$this->can_user_force_sale() || (int) dy_utilities::total() === 0) {
 			return;
 		}
 
-		// Output the button HTML
-		echo sprintf(
-			'<button type="button" class="dy_copy_payment_link pure-button rounded pure-button-bordered bottom-20">
-				<span class="dashicons dashicons-money-alt"></span> %s
-			</button>',
-			esc_html(__('Copy payment link', 'dynamicpackages'))
-		);
+		$options = [
+			'availability' => [
+				__('Force Availability', 'dynamicpackages'),
+				__('Allow the selected dates and keep the package’s usual payment settings.', 'dynamicpackages'),
+			],
+			'payment' => [
+				__('Force Payment', 'dynamicpackages'),
+				__('Enable online payment. The usual date restrictions still apply.', 'dynamicpackages'),
+			],
+			'both' => [
+				__('Force Both', 'dynamicpackages'),
+				__('Allow the selected dates and enable online payment.', 'dynamicpackages'),
+			],
+		];
+		?>
+		<div class="dy_authorized_link pure-form">
+			<label>
+				<?php echo esc_html__('Create authorized link', 'dynamicpackages'); ?>
+				<select>
+					<option value=""><?php echo esc_html__('Select an action', 'dynamicpackages'); ?></option>
+					<?php foreach ($options as $mode => [$label, $description]): ?>
+						<option value="<?php echo esc_attr($mode); ?>"
+							data-url="<?php echo esc_url(Dynamicpackages_Payment_Link::create($mode)); ?>"
+							data-description="<?php echo esc_attr($description); ?>"><?php echo esc_html($label); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</label>
+			<button type="button" class="dy_copy_link pure-button rounded pure-button-bordered" disabled
+				data-copied="<?php echo esc_attr__('Link copied.', 'dynamicpackages'); ?>"
+				data-error="<?php echo esc_attr__('Unable to copy the link. Please try again.', 'dynamicpackages'); ?>">
+				<span class="dashicons dashicons-admin-links" aria-hidden="true"></span>
+				<?php echo esc_html__('Copy Link', 'dynamicpackages'); ?>
+			</button>
+			<div role="status"></div>
+			<small><?php echo esc_html__('Links expire 24 hours after this page loads.', 'dynamicpackages'); ?></small>
+		</div>
+		<?php
 	}
 
 	public function force_availability_link(): void

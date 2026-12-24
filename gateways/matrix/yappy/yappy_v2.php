@@ -155,7 +155,7 @@ class yappy_v2
 			'launch' => '',
 			'notification' => '',
 			'notifications' => [],
-			'retry_url' => $this->retry_url((int) $tx->dy_id),
+			'retry_url' => Dynamicpackages_Payment_Link::retry_url((int) $tx->dy_id),
 			'approved_confirmation' => $this->approved_confirmation(),
 			'messages' => $this->localized_messages(),
 		];
@@ -883,25 +883,6 @@ class yappy_v2
 	private function amount_string(float $amount): string
 	{
 		return number_format(round($amount, 2), 2, '.', '');
-	}
-
-	private function retry_url(int $post_id): string
-	{
-		$base_url = (string) secure_post('url', '', 'esc_url_raw');
-		$fallback = get_permalink($post_id);
-		$base_url = wp_validate_redirect($base_url, is_string($fallback) ? $fallback : home_url('/'));
-		$args = ['enable_payment' => 'true'];
-
-		foreach ([
-			'pax_regular', 'pax_discount', 'pax_free', 'transport_type', 'route',
-			'start_date', 'start_hour', 'end_date', 'end_hour', 'additional_time',
-			'coupon_code', 'force_availability',
-		] as $field) {
-			$value = dy_tx::request_value($field);
-			if ($value !== '' && $value !== null && $value !== false) $args[$field] = $value;
-		}
-
-		return add_query_arg($args, $base_url);
 	}
 
 	private function rest_response(array $data, int $status = 200): WP_REST_Response

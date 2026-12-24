@@ -2,6 +2,8 @@
 	if ( !defined( 'WPINC' ) ) exit;
 	
 	$has_gateway = apply_filters('dy_has_gateway', false);
+	$authorization = Dynamicpackages_Payment_Link::verified_parameters(get_dy_id());
+	$availability_forced = dy_validators::is_availability_forced(get_dy_id());
 	$hide_form = ($has_gateway) ? 'class="hidden"' : null;
 	$submit_form = ($has_gateway) ? __('Proceed', 'dynamicpackages') : __('Submit', 'dynamicpackages');
 	$header_form = (is_singular('packages')) ? __('Send Your Request', 'dynamicpackages') : __('Contact Us', 'dynamicpackages');
@@ -23,6 +25,7 @@
 ?>
 
 <form id="dy_package_request_form" <?php echo $hide_form;?> novalidate data-method="post" data-action="<?php echo esc_attr(base64_encode(get_permalink())); ?>"
+	data-availability-forced="<?php echo $availability_forced ? 'true' : 'false'; ?>"
 	data-availability-unavailable="<?php echo esc_attr__('The selected dates are no longer available. Please choose another date.', 'dynamicpackages'); ?>"
 	data-availability-error="<?php echo esc_attr__('Unable to verify availability. Please reload and try again.', 'dynamicpackages'); ?>"
 	data-availability-retry="<?php echo esc_attr__('Reload availability', 'dynamicpackages'); ?>"
@@ -57,18 +60,18 @@
 		<input type="hidden" name="add_ons" value="<?php echo esc_attr($add_ons_value); ?>"/>
 		<input type="hidden" name="dy_id" value="<?php echo esc_attr(get_dy_id()); ?>"/>
 
-		<?php if(get_has('route')): ?>
-			<input type="hidden" name="route" value="<?php echo esc_attr(sanitize_text_field($_GET['route'])); ?>"/>
-		<?php endif; ?>
+		<?php foreach (['route', 'transport_type'] as $field): ?>
+			<?php if (get_has($field)): ?>
+				<input type="hidden" name="<?php echo esc_attr($field); ?>" value="<?php echo esc_attr(dy_tx::request_value($field)); ?>"/>
+			<?php endif; ?>
+		<?php endforeach; ?>
 		
-		<?php if(get_has('enable_payment')): ?>
-			<input type="hidden" name="enable_payment" value="true"/>
-		<?php endif; ?>
-
-
-		<?php if (dy_validators::is_availability_forced(get_dy_id())): ?>
+		<?php foreach ($authorization as $field => $value): ?>
+			<input type="hidden" name="<?php echo esc_attr($field); ?>" value="<?php echo esc_attr($value); ?>"/>
+		<?php endforeach; ?>
+		<?php if (!$authorization && $availability_forced): ?>
 			<input type="hidden" name="force_availability" value="true"/>
-		<?php endif; ?>		
+		<?php endif; ?>
 
 		<div>
 			<h3><?php echo esc_html(__('Contact Details', 'dynamicpackages')); ?></h3>

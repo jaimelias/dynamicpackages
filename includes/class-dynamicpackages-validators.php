@@ -37,9 +37,28 @@ class dy_validators
 
 	public static function is_availability_forced(?int $package_id): bool
 	{
-		return request_has('force_availability')
-			&& dy_tx::request_value('force_availability') === true
+		if (Dynamicpackages_Payment_Link::has_parameters()) {
+			return in_array(Dynamicpackages_Payment_Link::mode($package_id), ['availability', 'both'], true);
+		}
+
+		return request_has('force_availability') && dy_tx::request_value('force_availability') === true
 			&& self::can_edit_package($package_id);
+	}
+
+	private static function validate_booking_override(): bool
+	{
+		$package_id = get_queried_object_id();
+		if (Dynamicpackages_Payment_Link::has_parameters()) {
+			if (Dynamicpackages_Payment_Link::mode($package_id) !== null) return true;
+		} elseif (!request_has('enable_payment')
+			&& (!request_has('force_availability') || self::is_availability_forced($package_id))) {
+			return true; // Ordinary booking or the editor's own calendar override.
+		}
+
+		if (!dy_errors::has_errors()) {
+			dy_errors::add(__('This booking link is invalid or has expired. Please request a new link.', 'dynamicpackages'), 403);
+		}
+		return false;
 	}
 
 	public static function is_post_type_packages(): bool
@@ -112,40 +131,23 @@ class dy_validators
 		return $output;
 	}
 	
-	public static function validate_start_date($the_id = null)
+	public static function validate_start_date(?int $the_id = null): bool
 	{
-		$output = false;
 		$cache_key = 'dy_validate_start_date_' . $the_id;
-		
+		if (array_key_exists($cache_key, self::$cache)) {
+			return self::$cache[$cache_key];
+		}
 
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if(!self::validate_the_id($the_id)) {
+		if (!self::validate_the_id($the_id)) {
 			return self::$cache[$cache_key] = false;
 		}
 
-		if(get_has('start_date'))
-		{
-			$start_date = dy_utilities::start_date();
-			$min_range = dy_utilities::min_range($the_id);
-			$max_range = dy_utilities::max_range($the_id);
-						
-			if($start_date)
-			{
-				if($start_date >= $min_range && $start_date <= $max_range)
-				{
-					$output = true;
-				}
-			}
-		}
-
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-
-		return $output;
+		$start = dy_utilities::start_date();
+		return self::$cache[$cache_key] = $start !== false
+			&& $start >= dy_utilities::min_range($the_id)
+			&& $start <= dy_utilities::max_range($the_id);
 	}
+
 	public static function has_package()
 	{
 
@@ -220,6 +222,10 @@ class dy_validators
 			return (bool) self::$cache[$cache_key];
 		}
 
+		if (!self::validate_booking_override()) {
+			return self::$cache[$cache_key] = false;
+		}
+
 		$the_id = get_dy_id();
 		$invalid_params = [];
 
@@ -241,6 +247,9 @@ class dy_validators
 		}
 
 		$has_return = (string) dy_tx::request_value('end_date') !== '';
+		if ($has_return && dy_utilities::end_date() === false) {
+			$invalid_params[] = 'end_date';
+		}
 
 		if(
 			$has_return
@@ -852,19 +861,25 @@ class dy_validators
             return self::$cache[$cache_key];
         }
 
-		if (dy_tx::request_value('force_availability') === true && !self::can_edit_package(get_queried_object_id())) {
-			dy_errors::add(__('You cannot override availability for this package.', 'dynamicpackages'), 403);
+		if (!self::validate_booking_override()) {
 			return self::$cache[$cache_key] = false;
 		}
 
-		if(secure_post('dy_request') === 'contact') {
+		$request = secure_post('dy_request', '', 'sanitize_key');
+		if ($request === 'contact') {
 			return self::$cache[$cache_key] = true;
+		}
+
+		// A calendar override alone cannot turn an inquiry into a payment.
+		if ($request !== 'estimate_request' && (int) package_field('package_auto_booking') !== 1) {
+			dy_errors::add(__('Online payment is unavailable for this booking.', 'dynamicpackages'), 403);
+			return self::$cache[$cache_key] = false;
 		}
 
 		$output = true;
 		$invalids = [];
 
-		if(!is_valid_date(dy_tx::request_value('start_date'))) {
+		if (!self::validate_start_date(get_queried_object_id())) {
 			$invalids[] = __('Invalid start_date.', 'dynamicpackages');
 		}
 
@@ -876,6 +891,9 @@ class dy_validators
 		}
 
 		$has_return = dy_tx::request_value('end_date') !== '';
+		if ($has_return && dy_utilities::end_date() === false) {
+			$invalids[] = __('Invalid end_date.', 'dynamicpackages');
+		}
 		$end_hour = (string) dy_tx::request_value('end_hour');
 		$is_valid_end_hour = self::validate_package_hour('end_hour', $end_hour);
 
@@ -901,6 +919,37 @@ class dy_validators
 		return self::$cache[$cache_key] = $output;
 	}
 	
+	/** Recheck ordinary submissions against the same calendar used by the date picker. */
+	public static function validate_booking_calendar(): bool
+	{
+		$post = get_queried_object();
+		if (secure_post('dy_request') === 'contact' || $post->post_type !== 'packages'
+			|| self::is_availability_forced($post->ID)) {
+			return true;
+		}
+
+		$calendar = Dynamicpackages_WP_JSON::disabled_dates($post);
+		if (isset($calendar['error'])) {
+			dy_errors::add(__('Unable to verify availability. Please reload and try again.', 'dynamicpackages'), 503);
+			return false;
+		}
+
+		$disabled = $calendar['disable'];
+		foreach ([dy_utilities::start_date(), dy_utilities::end_date()] as $date) {
+			if ($date === false) continue;
+
+			// The picker uses zero-based months and ISO weekdays. Its error fallback uses Sunday 0.
+			$day = [(int) date('Y', $date), (int) date('n', $date) - 1, (int) date('j', $date)];
+			$weekday = (int) date('N', $date);
+			$closed = in_array($weekday, $disabled, true) || ($weekday === 7 && in_array(0, $disabled, true));
+			if (in_array($day, $disabled, true) || ($closed && !in_array([...$day, 'inverted'], $disabled, true))) {
+				dy_errors::add(__('The selected dates are no longer available. Please choose another date.', 'dynamicpackages'));
+				return false;
+			}
+		}
+		return true;
+	}
+
 	public static function has_coupon()
 	{
 		$cache_key = 'dy_has_coupon';

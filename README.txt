@@ -1,8 +1,33 @@
-== Package controls and payment links ==
+== Authorized booking links ==
 
-Force availability and Copy payment link require a logged-in user who can
-edit the selected package. Guests can use shared payment links. An editor's
-availability override does not transfer to the guest.
+Only users who can edit the selected package can create links. At checkout,
+choose an action under Create authorized link and select Copy Link.
+
+* Force Availability allows the selected dates and keeps the package's
+  usual payment settings.
+* Force Payment enables online payment with normal availability checks.
+* Force Both allows the selected dates and enables online payment.
+
+To select a restricted date, use Force availability on the package calendar.
+The action you choose at checkout determines what the guest can do.
+
+The HMAC-SHA256 signature covers the mode, site, package, booking details
+and expiration. Links expire 24 hours after the editor loads checkout.
+Copying the link again or retrying with Yappy keeps the original deadline.
+If a coupon expires or the schedule changes, review the updated booking
+and issue a fresh link. Reissue links created with the previous buttons
+after upgrading.
+
+Treat authorized links as private. DynamicPackages skips its Google tags,
+Meta Pixel and Sentry on pages opened with these links. Exclude those URLs
+from any tracking scripts added separately by your theme or other plugins.
+
+Saved booking details and webhooks report the verified mode in `dy_force`
+(`availability`, `payment`, `both`, or an empty string for ordinary bookings).
+The booleans `force_availability` and `enable_payment` indicate overrides.
+Check the payment gateway's confirmation for payment status. Webhooks send
+amounts as numbers. Without an active deposit, `total` is the full quote
+and `outstanding` is zero.
 
 == Page caching ==
 
@@ -13,4 +38,6 @@ If the previous version registered a cache extension, deactivate that version
 while the caching plugin is active to remove the registration and saved routes.
 After upgrading, reactivate DynamicPackages and clear cached package pages.
 
-Run the isolated regression checks with `php tests/package-authorization.php`.
+== Regression tests ==
+
+Run `php tests/package-authorization.php` and `node --test tests/booking.js`.

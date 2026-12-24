@@ -62,12 +62,14 @@ const datePicker = async () => {
 			end_date: null
 		};
 
-		const hasEndDate = formContainer.find('.dy_package_booking_form input.dy_date_picker[name="end_date"]')
-			.length > 0;
-
-		const requests = hasEndDate
-			? ['start_date', 'end_date']
-			: ['start_date'];
+		const forms = formContainer.find('.dy_package_booking_form');
+		const isForced = form => form.find('input[name="force_availability"]').val() === 'true';
+		const requests = [];
+		// An editor can still force a date when the external calendar is unavailable.
+		if (forms.toArray().some(form => !isForced(jQuery(form)))) {
+			requests.push('start_date');
+			if (forms.find('input.dy_date_picker[name="end_date"]').length) requests.push('end_date');
+		}
 
 		await Promise.all(
 			requests.map(async name => {
@@ -96,9 +98,9 @@ const datePicker = async () => {
 		const weekDay = today.getDay();
 		let officeClose = 17;
 
-		formContainer.each(function () {
-			const thisForm = jQuery(this).find('.dy_package_booking_form');
-			const forceAvailability = thisForm.find('input[name="force_availability"]').val() === 'true';
+		forms.each(function () {
+			const thisForm = jQuery(this);
+			const forceAvailability = isForced(thisForm);
 			const fields = thisForm.find('input.dy_date_picker');
 
 			fields.each(function(){

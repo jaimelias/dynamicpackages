@@ -36,9 +36,9 @@ function package_field(string $name, null|int $the_id = null): string
             }
         }
 
-        // Payment links also work for guests. Availability overrides belong to the
-        // requested package, even when its booking window is inherited from a parent.
-        if ($name === 'package_auto_booking' && request_has('enable_payment')) {
+        // Apply the verified mode to the selected package before inheriting parent fields.
+        if ($name === 'package_auto_booking'
+            && in_array(Dynamicpackages_Payment_Link::mode($the_id), ['payment', 'both'], true)) {
             return '1';
         }
 

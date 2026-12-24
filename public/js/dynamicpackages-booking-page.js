@@ -5,7 +5,7 @@ jQuery(() => {
 	selectGateway();
 	addOnsCalc();
 	reValidateDate();
-	copyPaymentLink();
+	bindAuthorizedLink();
 });
 
 const localRegex = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
@@ -16,7 +16,7 @@ const reValidateDate = async () => {
 
 	const thisForm = jQuery('#dy_package_request_form');
 
-	if (thisForm.find('input[name="force_availability"]').val() === 'true')
+	if (thisForm.attr('data-availability-forced') === 'true')
 	{
 		return true;
 	}
@@ -137,7 +137,8 @@ const reValidateDate = async () => {
 
 		const bookingDayOfTheWeek = getDayOfTheWeek(bookingDate)
 		const endDayOfTheWeek = hasValidEndDate ? getDayOfTheWeek(endDate) : undefined
-		const disableDaysOfTheWeek = disable.filter(d => typeof d === 'number' && !isNaN(d))
+		// The picker uses ISO Sunday 7. Date.getDay() and older calendars use 0.
+		const disableDaysOfTheWeek = disable.filter(Number.isInteger).map(day => day === 7 ? 0 : day);
 		const forcedEnabledDates = disable
 			.filter(d => Array.isArray(d) && d.length === 4 && d[3] === 'inverted')
 			.map(([year, month, day]) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')} 00:00:00`);
@@ -294,18 +295,10 @@ const getUpdatedCheckoutArgs = () => {
 		
 	if(defaultCheckoutArgs)
 	{
-		let {amount, regular_amount, deposit, add_ons, pax_num} = defaultCheckoutArgs;
-		let payment_amount = 0;
-		let add_ons_id = [];
-		let outstanding = 0;
-		
-		if(deposit)
-		{
-			deposit = deposit / 100;
-		}
+		const {amount, regular_amount, total, add_ons, pax_num} = defaultCheckoutArgs;
+		const add_ons_id = [];
 
 		const thisForm = jQuery('#dy_package_request_form');
-		jQuery(thisForm).find('[name="add_ons"]').val();
 		
 		jQuery('#dynamic_table').find('select.add_ons').each(function(){
 			const field = jQuery(this);
@@ -318,7 +311,7 @@ const getUpdatedCheckoutArgs = () => {
 		
 		jQuery(thisForm).find('[name="add_ons"]').val(add_ons_id.join(','));
 		
-		let add_ons_price = add_ons_id.map(id => {
+		const add_ons_price = add_ons_id.map(id => {
 			let output = 0;
 			
 			for(let x = 0; x < add_ons.length; x++)
@@ -331,48 +324,15 @@ const getUpdatedCheckoutArgs = () => {
 			return output;
 		});
 		
-		add_ons_price = add_ons_price.reduce((a, b) => a + b, 0);
-		payment_amount = getPaymentAmount({amount, deposit, add_ons_price});
-		outstanding = getOutstandingAmount({amount, deposit});
-		
-		if(add_ons_price > 0)
-		{
-			regular_amount = regular_amount + add_ons_price;
-			amount = amount + add_ons_price;
-		}
-		
-		const newArgs = {
-			outstanding: parseFloat(outstanding.toFixed(2)),
-			total: parseFloat(payment_amount.toFixed(2)),
-			amount: parseFloat(amount.toFixed(2)),
-			regular_amount: parseFloat(regular_amount.toFixed(2))
+		// Add-ons are paid in full, so the server's outstanding balance stays the same.
+		const extra = add_ons_price.reduce((a, b) => a + b, 0);
+		return {
+			...defaultCheckoutArgs,
+			total: Number((total + extra).toFixed(2)),
+			amount: Number((amount + extra).toFixed(2)),
+			regular_amount: Number((regular_amount + extra).toFixed(2)),
 		};
-
-		return {...defaultCheckoutArgs, ...newArgs};
 	}
-
-	
-}
-
-const getPaymentAmount = ({amount, deposit, add_ons_price}) => {
-	
-	let output = amount;
-
-	if(deposit > 0)
-	{
-		output = (output * deposit);
-	}
-	
-	output = output + add_ons_price;
-	
-	return output;
-};
-
-const getOutstandingAmount = ({amount, deposit}) => {
-	
-	let output = (deposit > 0) ? (amount * deposit) : amount;
-
-	return (amount === output) ? amount : amount - output;
 };
 
 const addOnsCalc = () => {
@@ -387,8 +347,7 @@ const addOnsCalc = () => {
 		const form = jQuery('#dy_package_request_form');
 		let status = form.prev('.dy-total-status');
 		if (!status.length) status = jQuery('<p>', {class: 'dy-total-status', role: 'status'}).insertBefore(form);
-		const announcedOutstanding = Math.max(0, Math.round((amount - total) * 100) / 100);
-		status.text((form.attr('data-total-status') || '').replace('%1$s', amount).replace('%2$s', total).replace('%3$s', announcedOutstanding));
+		status.text((form.attr('data-total-status') || '').replace('%1$s', amount).replace('%2$s', total).replace('%3$s', outstanding));
 	});
 };
 
@@ -431,8 +390,10 @@ const checkoutFormSubmit = () => {
 
 	const checkoutArgs = getUpdatedCheckoutArgs();
 	populateCheckoutForm(thisForm);
-	if (typeof fbq !== 'undefined') fbq('track', 'Lead');
-	if (typeof gtag !== 'undefined') {
+	// A theme may also load trackers that collect the current URL.
+	const signed = thisForm.find('input[name="dy_signature"]').length > 0;
+	if (!signed && typeof fbq !== 'undefined') fbq('track', 'Lead');
+	if (!signed && typeof gtag !== 'undefined') {
 		const dyRequestVal = thisForm.find('[name="dy_request"]').val();
 		const excludedPurchase = ['contact', 'estimate_request'];
 		if (!excludedPurchase.includes(dyRequestVal)) {
@@ -521,27 +482,31 @@ const populateCheckoutForm = form => {
 }
 
 
-const copyPaymentLink = () => {
+const bindAuthorizedLink = () => {
+	const controls = document.querySelector('.dy_authorized_link');
+	if (!controls) return;
 
-	if(jQuery('.dy_copy_payment_link').length === 0)
-	{
-		return true;
-	}
+	const select = controls.querySelector('select');
+	const button = controls.querySelector('.dy_copy_link');
+	const status = controls.querySelector('[role="status"]');
 
-    jQuery('.dy_copy_payment_link').on('click', function () {
-        const currentUrl = new URL(window.location.href);
-        currentUrl.searchParams.delete('force_availability');
-        currentUrl.searchParams.set('enable_payment', 'true');
+	const update = () => {
+		const option = select.selectedOptions[0];
+		button.disabled = !option.dataset.url;
+		status.textContent = option.dataset.description || '';
+	};
+	select.addEventListener('change', update);
+	update();
 
-        // Copy the updated URL to the clipboard
-        navigator.clipboard.writeText(currentUrl.href).then(() => {
-            console.log('Payment link copied to clipboard: ' + currentUrl.href);
-        }).catch(err => {
-            console.error('Could not copy text: ', err);
-        });
+	button.addEventListener('click', async () => {
+		const {url} = select.selectedOptions[0].dataset;
+		if (!url) return;
 
-        // Change the dashicon to "dashicons dashicons-media-text"
-        jQuery(this).find('span').attr('class', 'dashicons dashicons-media-text');
-    });
-
-}
+		try {
+			await navigator.clipboard.writeText(url);
+			status.textContent = button.dataset.copied;
+		} catch {
+			status.textContent = button.dataset.error;
+		}
+	});
+};

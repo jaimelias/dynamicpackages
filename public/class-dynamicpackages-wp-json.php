@@ -71,9 +71,9 @@ class Dynamicpackages_WP_JSON
 			);
 		}
 
-		$data = $this->disabled_dates($post);
+		$data = self::disabled_dates($post);
 
-		return $this->rest_response($data);
+		return $this->rest_response($data, isset($data['error']) ? 503 : 200);
 	}
 
 	private function rest_response($data, $status = 200)
@@ -92,17 +92,18 @@ class Dynamicpackages_WP_JSON
 	}
 
 
-	public function disabled_dates($post)
+	public static function disabled_dates(WP_Post $post): array
 	{
 		$the_id = $post->ID;
 		$disable = [];
 		$disable['disable'] = [];
 		$days = dy_get_week_days_abbr();
-		$error_fallback = array(
+		$error_fallback = [
+			'error' => 'calendar_unavailable',
 			'disable' => [0, 1, 2, 3, 4, 5, 6],
 			'min' => true,
-			'max' => 365
-		);
+			'max' => 365,
+		];
 		
 		for($x = 0; $x < count($days); $x++)
 		{
@@ -201,37 +202,23 @@ class Dynamicpackages_WP_JSON
 		
 		if (filter_var($api_disabled_endpoint, FILTER_VALIDATE_URL) !== false)
 		{
-			$api_disabled_dates = wp_remote_get($api_disabled_endpoint);
-			
-			if(is_wp_error($api_disabled_dates) || !is_array($api_disabled_dates) || wp_remote_retrieve_response_code($api_disabled_dates) !== 200)
-			{
+			$response = wp_remote_get($api_disabled_endpoint);
+			if (is_wp_error($response) || !is_array($response) || wp_remote_retrieve_response_code($response) !== 200
+				|| !is_string($response['body'] ?? null)) {
 				return $error_fallback;
 			}
 
-			if(array_key_exists('body', $api_disabled_dates))
-			{
-				$api_disabled_dates = json_decode($api_disabled_dates['body']);
-				
-				if(is_array($api_disabled_dates))
-				{	
-					for($x = 0; $x < count($api_disabled_dates); $x++)
-					{
-						if(is_valid_date($api_disabled_dates[$x]))
-						{
-							$api_date = $api_disabled_dates[$x];
-							$api_date = explode("-", $api_date);
-							$api_date = array_map('intval', $api_date);
-							$api_date = array_map(function($arr, $keys){
-								if($keys == 1)
-								{
-									$arr = $arr - 1;
-								}
-								return $arr;
-							}, $api_date, array_keys($api_date));
-							$disable['disable'][] = $api_date;									
-						}
-					}
+			// An empty list is valid. A partial or malformed list cannot establish availability.
+			$api_disabled_dates = json_decode($response['body']);
+			if (!is_array($api_disabled_dates)) {
+				return $error_fallback;
+			}
+			foreach ($api_disabled_dates as $date) {
+				if (!is_string($date) || str_contains($date, "\0") || !is_valid_date($date)) {
+					return $error_fallback;
 				}
+				[$year, $month, $day] = array_map('intval', explode('-', $date));
+				$disable['disable'][] = [$year, $month - 1, $day];
 			}
 		}
 		

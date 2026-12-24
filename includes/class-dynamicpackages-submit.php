@@ -101,7 +101,7 @@ class Dynamicpackages_Submit
 			$this->queue_conversion_events($tx->dy_request, $tx_id);
 			$tx->confirmation = $this->confirmation_result($tx);
 			// Persist the result before notifications; a failed response must not allow a second charge.
-			if (!$this->store($tx)) {
+			if (!$this->store_result($tx)) {
 				return false;
 			}
 			$notifications = $this->build_notification_snapshot($tx);
@@ -134,6 +134,38 @@ class Dynamicpackages_Submit
 			return true;
 		} finally {
 			$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+		}
+	}
+
+	private function store_result(object $tx): bool
+	{
+		if ($tx->dy_request === 'contact') {
+			return $this->store($tx);
+		}
+
+		$id = (int) $tx->dy_id;
+		$mode = Dynamicpackages_Payment_Link::mode($id);
+		$report = [
+			'dy_force' => $mode ?? '',
+			'force_availability' => dy_validators::is_availability_forced($id),
+			'enable_payment' => in_array($mode, ['payment', 'both'], true),
+		] + Dynamicpackages_Gateways::payment_details();
+
+		// dy_tx rebuilds the stored record from its own field list. Add the same
+		// server-derived fields to that write and the copy used for notifications.
+		$attach = static function (object $record) use ($report): object {
+			foreach ($report as $field => $value) {
+				$record->booking_details->{$field} = $value;
+			}
+			return $record;
+		};
+		$attach($tx);
+		$hook = 'pre_set_transient_tx_id_' . $tx->tx_id;
+		add_filter($hook, $attach);
+		try {
+			return $this->store($tx);
+		} finally {
+			remove_filter($hook, $attach);
 		}
 	}
 
@@ -185,7 +217,9 @@ class Dynamicpackages_Submit
 		$submission_valid = dy_validators::validate_submission_rate_limits();
 		$post_valid = dy_validators::validate_post_id_rate_limits();
 		$gateway_valid = dy_validators::validate_gateway_rate_limits();
-		return self::$submission_valid = $submission_valid && $post_valid && $gateway_valid;
+		// Calendar data may require an external request. Check it after the rate limits.
+		return self::$submission_valid = $submission_valid && $post_valid && $gateway_valid
+			&& dy_validators::validate_booking_calendar();
 	}
 
 	private function build_notification_snapshot(object $tx): array
@@ -199,13 +233,12 @@ class Dynamicpackages_Submit
 		}
 		
 		$data = [];
-		// Match the scalar fields posted by populateCheckoutForm, excluding card credentials.
+		// Payment terms and overrides come from the completed booking below.
 		foreach ([
-			'post_id', 'description', 'coupon_discount', 'coupon_discount_amount', 'total',
+			'post_id', 'description', 'coupon_discount', 'coupon_discount_amount',
 			'duration', 'pax_num', 'package_code', 'title', 'package_type',
 			'package_not_included', 'package_included', 'url', 'currency_name',
-			'currency_symbol', 'outstanding', 'amount', 'regular_amount', 'payment_type',
-			'deposit', 'enable_payment', 'dy_network', 'address', 'city', 'country',
+			'currency_symbol', 'dy_network', 'address', 'city', 'country',
 		] as $field) {
 			if (post_has($field)) {
 				$data[$field] = secure_post($field);

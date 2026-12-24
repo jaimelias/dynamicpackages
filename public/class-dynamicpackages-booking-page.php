@@ -18,6 +18,18 @@ class Dynamicpackages_Booking_Page {
 
 	public function validate_request(): void
 	{
+		if (secure_server('REQUEST_METHOD') === 'GET' && Dynamicpackages_Payment_Link::has_parameters()) {
+			// Page-view and error trackers can read the full URL, including on invalid links.
+			foreach (['dy_gtag_tracking_id', 'dy_google_ads_id', 'dy_facebook_pixel_id', 'dy_sentry_api_key'] as $option) {
+				add_filter('pre_option_' . $option, '__return_empty_string', PHP_INT_MAX);
+			}
+			if (!headers_sent()) {
+				nocache_headers();
+				header('Referrer-Policy: no-referrer');
+				header('X-Robots-Tag: noindex, nofollow');
+			}
+		}
+
 		if (is_booking_page()) {
 			dy_validators::validate_booking_page_request();
 		}
@@ -98,17 +110,14 @@ class Dynamicpackages_Booking_Page {
 
 		
 		$add_ons = (array) apply_filters('dy_get_add_ons', []);
-		$regular_amount = (float) dy_utilities::total('regular');
-		$amount = (float) dy_utilities::total();
-		$payment_amount = (float) dy_utilities::payment_amount();
+		$payment = Dynamicpackages_Gateways::payment_details();
 
-		$data = array(
+		$data = $payment + [
 			'post_id' => (int) $post->ID,
 			'description' => $description,
 			'coupon_code' => $coupon_code,
 			'coupon_discount' => $coupon_discount,
-			'coupon_discount_amount' => ($coupon_discount > 0 ) ? ($regular_amount - $amount) : 0,
-			'total' => $payment_amount,
+			'coupon_discount_amount' => $coupon_discount > 0 ? $payment['regular_amount'] - $payment['amount'] : 0,
 			'start_date' => get_has('start_date') ? dy_tx::request_value('start_date') : null,
 			'additional_time' => get_has('additional_time') ? dy_tx::request_value('additional_time') : null,
 			'start_hour' => esc_html(dy_utilities::start_hour()),
@@ -130,13 +139,8 @@ class Dynamicpackages_Booking_Page {
 			'url' => get_permalink(),
 			'currency_name' => currency_name(),
 			'currency_symbol' => currency_symbol(),
-			'outstanding' => (float) dy_utilities::outstanding_amount(),
-			'amount' => $amount,
-			'regular_amount' => $regular_amount,
-			'payment_type' => dy_utilities::payment_type(),
-			'deposit' => (float) dy_utilities::get_deposit(),
-			'add_ons' => $add_ons
-		);
+			'add_ons' => $add_ons,
+		];
 
 		return 'const defaultCheckoutArgs = '.wp_json_encode($data).';';			
 	}

@@ -66,7 +66,7 @@
         <span class="dashicons dashicons-arrow-left"></span>
         <?php echo esc_html__('Go back', 'dynamicpackages'); ?>
     </a>
-    <?php do_action('dy_copy_payment_link'); ?>
+    <?php do_action('dy_authorized_link_controls'); ?>
 </div>
 <hr/>
 <?php do_action('dy_coupon_confirmation'); ?>

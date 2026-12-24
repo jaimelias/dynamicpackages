@@ -37,6 +37,7 @@ class dynamicpackages {
 		require_once $dir . 'dy-core/loader.php';
 		require_once $dir . 'dy-core/integrations/tabulator.php';
 		require_once $dir . 'includes/class-dynamicpackages-validators.php'; //optimized
+		require_once $dir . 'includes/class-dynamicpackages-payment-link.php';
 		require_once $dir . 'includes/class-dynamicpackages-utilities.php';
 		require_once $dir . 'includes/class-dynamicpackages-package-dates.php';
 		require_once $dir . 'includes/class-dynamicpackages-submit.php';
