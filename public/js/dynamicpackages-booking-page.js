@@ -185,102 +185,57 @@ const reValidateDate = async () => {
 };
 
 
+const setCardFields = active => {
+	const fields = jQuery('.dy_card_form_fields').toggleClass('hidden', !active).find('[name]');
+	fields.toggleClass('required', active);
+	// Hidden controls still participate in formToArray, including disabled inputs.
+	if (!active) fields.val('').removeClass('invalid_field');
+};
+
 const selectGateway = () => {
-	
-	const thisForm = jQuery('#dy_package_request_form');
-	const cardRequiredFields = ['country', 'city', 'address', 'CCNum', 'ExpMonth', 'ExpYear', 'CVV2'];
-
+	const form = jQuery('#dy_package_request_form');
 	const buttons = jQuery('#dy_payment_buttons').find('button');
+	const crypto = jQuery('#dy_crypto_form');
+	const network = crypto.find('select[name="dy_network"]');
+	const networkAlert = jQuery('#dy_crypto_alert').attr('aria-live', 'polite');
+
+	network.on('change', function () {
+		jQuery('#dy_crypto_network_code').text(this.value.toUpperCase());
+		jQuery('#dy_crypto_network_name').text(this.selectedOptions[0]?.text || '');
+		networkAlert.toggleClass('hidden', !this.value);
+	});
+
 	buttons.attr({'aria-controls': 'dy_package_request_form', 'aria-expanded': 'false', 'aria-pressed': 'false'});
-	jQuery('#dy_crypto_alert').attr('aria-live', 'polite');
+	buttons.on('click', function () {
+		if (this.disabled || form.attr('aria-busy') === 'true') return;
 
-	jQuery(buttons).each(function(){
+		const {id, type, branding, networks} = this.dataset;
+		buttons.attr({'aria-expanded': 'false', 'aria-pressed': 'false'});
+		jQuery(this).attr({'aria-expanded': 'true', 'aria-pressed': 'true'});
+		setCardFields(type === 'card-on-site');
+		jQuery('#dy_card_payment_conditions').toggleClass('hidden', !['card-on-site', 'card-off-site'].includes(type));
 
-		jQuery(this).click(function(){
-			if (this.disabled) return;
-
-			const thisButton = jQuery(this);
-			buttons.attr({'aria-expanded': 'false', 'aria-pressed': 'false'});
-			thisButton.attr({'aria-expanded': 'true', 'aria-pressed': 'true'});
-			const id = jQuery(thisButton).attr('data-id');
-			const type = jQuery(thisButton).attr('data-type');
-			const branding = jQuery(thisButton).attr('data-branding');
-			let networks = jQuery(thisButton).attr('data-networks') || '';
-			const cryptoForm = jQuery('#dy_crypto_form');
-			const networkSelect = jQuery(cryptoForm).find('select[name="dy_network"]');
-
-			jQuery(networkSelect).removeClass('required').html('<option value="" selected>--</option>');
-			jQuery('#dy_crypto_alert').addClass('hidden');
-
-			if(type === 'card-on-site')
-			{
-				jQuery('#dy_card_payment_conditions').removeClass('hidden');
-				jQuery('.dy_card_form_fields').removeClass('hidden');
-
-				cardRequiredFields.forEach(name => {
-					jQuery(thisForm).find('[name="'+name+'"]').addClass('required');
-				});
+		const isCrypto = type === 'crypto';
+		network.toggleClass('required', isCrypto).html('<option value="" selected>--</option>');
+		crypto.toggleClass('hidden', !isCrypto);
+		networkAlert.addClass('hidden');
+		if (isCrypto) {
+			for (const [value, item] of Object.entries(JSON.parse(networks || '{}'))) {
+				network.append(jQuery('<option>').val(value).text(item.name));
 			}
-			else
-			{
-				if(type === 'card-off-site')
-				{
-					jQuery('#dy_card_payment_conditions').removeClass('hidden');
-				}
-				else 
-				{
-					jQuery('#dy_card_payment_conditions').addClass('hidden');
-				}
-				
-				jQuery('.dy_card_form_fields').addClass('hidden');
+			setTimeout(() => network.focus(), 200);
+		} else {
+			form.find('input[name="first_name"]').focus();
+		}
 
-				cardRequiredFields.forEach(name => {
-					jQuery(thisForm).find('[name="'+name+'"]').removeClass('required').removeClass('invalid_field');
-				});
-			}
-
-			if(type === 'crypto')
-			{
-				
-				jQuery(networkSelect).addClass('required');
-				jQuery(cryptoForm).removeClass('hidden');
-
-				networks = JSON.parse(networks);
-
-				for (let k in networks) 
-				{
-					const options = jQuery('<option></option>').attr({'value': k}).html(networks[k].name);
-					jQuery(networkSelect).append(options);
-				}
-
-				setTimeout(()=>{
-					jQuery(networkSelect).focus();
-				}, 200)
-
-				jQuery(networkSelect).change(function(){
-					const thisField = jQuery(this);
-					const value = jQuery(thisField).val();
-					const text = jQuery(thisField).find('option:selected').text();
-
-					jQuery('#dy_crypto_network_code').text(value.toUpperCase());
-					jQuery('#dy_crypto_network_name').text(text);
-					jQuery('#dy_crypto_alert').removeClass('hidden');
-				});
-
-			}
-			else
-			{
-				jQuery(thisForm).find('input[name="first_name"]').focus();
-				jQuery('#dy_crypto_form').addClass('hidden');
-			}
-
-			jQuery('#dy_checkout_branding').html(branding);
-			jQuery(thisForm).removeClass('hidden');
-			jQuery(thisForm).find('input[name="dy_request"]').val(id);
-			dyPackageFormFeedback.get(thisForm[0])?.refresh();
-		});
+		jQuery('#dy_checkout_branding').html(branding);
+		form.removeClass('hidden').find('input[name="dy_request"]').val(id);
+		dyPackageFormFeedback.get(form[0])?.refresh();
 	});
 };
+
+// Remove binary noise at half-cent ties, including large group amounts.
+const checkoutCents = amount => Math.round(Number((amount * 100).toPrecision(15)));
 
 const updateGatewayChoices = (total, initial = false) => {
 	const group = document.getElementById('dy_payment_buttons');
@@ -304,6 +259,7 @@ const updateGatewayChoices = (total, initial = false) => {
 
 	// Never silently switch a selected payment method to an estimate or another gateway.
 	if (selected && (selected.disabled || (group.hidden && choices.length > 1))) {
+		if (selected.dataset.type === 'card-on-site') setCardFields(false);
 		selected.setAttribute('aria-pressed', 'false');
 		selected.setAttribute('aria-expanded', 'false');
 		jQuery('#dy_package_request_form').addClass('hidden').find('input[name="dy_request"]').val('');
@@ -316,53 +272,58 @@ const updateGatewayChoices = (total, initial = false) => {
 	}
 };
 
-const getUpdatedCheckoutArgs = () => {
-		
-	if(defaultCheckoutArgs)
-	{
-		const {amount, regular_amount, total, add_ons = [], pax_num} = defaultCheckoutArgs;
-		const add_ons_id = [];
+// Only the selected extras change in the browser. Keep the server's package prices intact.
+const withSelectedAddOns = (pricing, ids) => {
+	const selected = pricing.add_ons.filter(item => ids.includes(Number(item.id)));
+	const extra = selected.reduce((sum, item) => sum + Number(item.price) * pricing.guest_count, 0);
+	// Match PHP's dollar normalization before settling the entire selection.
+	const cents = checkoutCents(Number(extra.toFixed(10)));
+	return {
+		...pricing,
+		selected_add_ons: selected,
+		add_ons_cents: cents,
+		list_total_cents: pricing.list_subtotal_cents + cents,
+		booking_total_cents: pricing.subtotal_cents + cents,
+		due_now_cents: pricing.package_due_cents + cents,
+	};
+};
 
-		const thisForm = jQuery('#dy_package_request_form');
-		
-		jQuery('#dynamic_table').find('select.add_ons').each(function(){
-			const field = jQuery(this);
-			
-			if(parseInt(jQuery(field).val()) === 1)
-			{
-				add_ons_id.push(parseFloat(jQuery(field).attr('data-id')));
-			}
-		});
-		
-		jQuery(thisForm).find('[name="add_ons"]').val(add_ons_id.join(','));
-		
-		// Match PHP: round the combined extras once, then add them in full as cents.
-		const extra = add_ons.reduce((sum, item) =>
-			add_ons_id.includes(Number(item.id)) ? sum + Number(item.price) * pax_num : sum, 0);
-		const cents = Math.round(Number((extra * 100).toFixed(8)));
-		const withExtras = base => (Math.round(base * 100) + cents) / 100;
-		return {
-			...defaultCheckoutArgs,
-			total: withExtras(total),
-			amount: withExtras(amount),
-			regular_amount: withExtras(regular_amount),
-		};
-	}
+// Keep the existing dollar fields at the form and analytics boundary.
+const getUpdatedCheckoutArgs = () => {
+	const {pricing, ...booking} = defaultCheckoutArgs;
+	return {
+		...booking,
+		amount: pricing.booking_total_cents / 100,
+		regular_amount: pricing.list_total_cents / 100,
+		coupon_code: pricing.coupon_code,
+		coupon_discount: pricing.coupon_percent,
+		coupon_discount_amount: pricing.discount_cents / 100,
+		total: pricing.due_now_cents / 100,
+		outstanding: pricing.outstanding_cents / 100,
+		payment_type: pricing.payment_type,
+		deposit: pricing.deposit_percent,
+	};
 };
 
 const addOnsCalc = () => {
 	const fields = jQuery('#dynamic_table').find('select.add_ons');
+	const form = jQuery('#dy_package_request_form');
+	const {pricing} = defaultCheckoutArgs;
 	const update = initial => {
-		const {amount, regular_amount, total, outstanding} = getUpdatedCheckoutArgs();
+		const ids = fields.toArray().filter(field => field.value === '1').map(field => Number(field.dataset.id));
+		form.find('[name="add_ons"]').val(ids.join(','));
+		const quote = ids.length ? withSelectedAddOns(pricing, ids) : pricing;
+		defaultCheckoutArgs.pricing = quote;
+		const total = quote.due_now_cents / 100;
 		updateGatewayChoices(total, initial);
-		if (initial && !fields.toArray().some(field => field.value === '1')) return;
-		const values = {dy_calc_amount: amount, dy_calc_regular: regular_amount, dy_calc_total: total, dy_calc_outstanding: outstanding};
-		jQuery('.dy_calc').each(function () {
-			Object.entries(values).forEach(([klass, value]) => {
-				if (jQuery(this).hasClass(klass)) jQuery(this).text(value);
-			});
-		});
-		const form = jQuery('#dy_package_request_form');
+		if (initial && !ids.length) return;
+
+		const amount = quote.booking_total_cents / 100;
+		const outstanding = quote.outstanding_cents / 100;
+		jQuery('.dy_calc_amount').text(amount);
+		jQuery('.dy_calc_regular').text(quote.list_total_cents / 100);
+		jQuery('.dy_calc_total').text(total);
+		jQuery('.dy_calc_outstanding').text(outstanding);
 		let status = form.prev('.dy-total-status');
 		if (!status.length) status = jQuery('<p>', {class: 'dy-total-status', role: 'status'}).insertBefore(form);
 		status.text((form.attr('data-total-status') || '').replace('%1$s', amount).replace('%2$s', total).replace('%3$s', outstanding));
@@ -373,7 +334,13 @@ const addOnsCalc = () => {
 
 const getPackageCheckoutInvalids = thisForm => {
 	const invalids = [];
+	const yappy = thisForm.find('[name="dy_request"]').val() === 'yappy_v2';
 	formToArray(thisForm).forEach(({name, value}) => {
+		if (yappy && ((name === 'country_calling_code' && !/^\+?507$/.test(value))
+			|| (name === 'phone' && !/^\d{8}$/.test(value)))) {
+			invalids.push(name);
+			return;
+		}
 		if (thisForm.find(`[name="${name}"]`).hasClass('required')
 			&& (!value || !isValidValue({name, value, thisForm}))) invalids.push(name);
 	});
@@ -387,6 +354,9 @@ const bindPackageCheckoutForm = () => {
 	jQuery('<p>', {class: 'dy-total-status', role: 'status'}).insertBefore(form);
 	bindPackageFormFeedback(form, () => getPackageCheckoutInvalids(form), dyPackageBookingArgs.submit_error, control => {
 		if (!control.value || (control.type === 'checkbox' && !control.checked)) return form.attr('data-field-required');
+		if (['country_calling_code', 'phone'].includes(control.name) && form.find('[name="dy_request"]').val() === 'yappy_v2') {
+			return form.attr('data-yappy-phone');
+		}
 		if (control.name === 'repeat_email') return form.attr('data-email-mismatch');
 		if (control.name === 'email') return form.attr('data-email-invalid');
 		return form.attr('data-field-invalid');
@@ -397,19 +367,31 @@ const bindPackageCheckoutForm = () => {
 		checkoutFormSubmit();
 	});
 	form.find('button[type="submit"]').prop('disabled', false);
+	// Returning via browser history can restore a submitted form and its signing lock.
+	window.addEventListener('pageshow', event => {
+		if (event.persisted && form.attr('aria-busy') === 'true') window.location.reload();
+	});
 };
 
-const checkoutFormSubmit = () => {
+const checkoutFormSubmit = async () => {
 	const thisForm = jQuery('#dy_package_request_form');
 	if (thisForm.attr('data-availability-blocked') === 'true' || thisForm.attr('aria-busy') === 'true') return false;
 	const invalids = dyPackageFormFeedback.get(thisForm[0]).report();
 	if (invalids.length > 0) {
-		if (invalids.includes('country') || invalids.includes('country_calling_code')) countryDropdown();
+		if (['country', 'country_calling_code'].some(name => invalids.includes(name) && !thisForm.find('[name="' + name + '"]').val())) {
+			countryDropdown();
+		}
+		return false;
+	}
+
+	const status = thisForm.next('.dy-submit-status');
+	if (typeof hasTurnstileWidgets !== 'function' || !hasTurnstileWidgets()) {
+		status.text(thisForm.attr('data-verification-error'));
 		return false;
 	}
 
 	const checkoutArgs = getUpdatedCheckoutArgs();
-	populateCheckoutForm(thisForm);
+	populateCheckoutForm(thisForm, checkoutArgs);
 	// A theme may also load trackers that collect the current URL.
 	const signed = thisForm.find('input[name="dy_signature"]').length > 0;
 	if (!signed && typeof fbq !== 'undefined') fbq('track', 'Lead');
@@ -417,24 +399,25 @@ const checkoutFormSubmit = () => {
 		const dyRequestVal = thisForm.find('[name="dy_request"]').val();
 		const excludedPurchase = ['contact', 'estimate_request'];
 		if (!excludedPurchase.includes(dyRequestVal)) {
-			const checkoutEventArgs = getCheckoutEventArgs({...checkoutArgs});
+			const checkoutEventArgs = getCheckoutEventArgs(checkoutArgs);
 			sendGa4Event('begin_checkout', checkoutEventArgs);
 			sendGa4Event('add_payment_info', {...checkoutEventArgs, payment_type: dyRequestVal});
 		}
 	}
+	// Only restore controls that were eligible when signing started.
+	const choices = jQuery('#dy_payment_buttons button:enabled, #dynamic_table select.add_ons:enabled');
+	choices.prop('disabled', true);
 	thisForm.attr('aria-busy', 'true');
-	let status = thisForm.next('.dy-submit-status');
-	if (!status.length) status = jQuery('<p>', {class: 'dy-submit-status', role: 'status'}).insertAfter(thisForm);
 	status.text(thisForm.attr('data-submitting'));
-	Promise.resolve(createFormSubmit(thisForm)).then(result => {
-		if (result === false) { thisForm.removeAttr('aria-busy'); status.text(''); }
-	}).catch(error => {
-		thisForm.removeAttr('aria-busy');
-		thisForm.find('button').prop('disabled', false);
-		status.text(thisForm.attr('data-submit-error'));
+	try {
+		if (await createFormSubmit(thisForm) !== false) return;
+	} catch (error) {
 		console.error('Unable to submit booking form:', error);
-	});
-	return false;
+	}
+	choices.prop('disabled', false);
+	thisForm.removeAttr('aria-busy');
+	thisForm.find('button[type="submit"]').prop('disabled', thisForm.attr('data-availability-blocked') === 'true');
+	status.text(thisForm.attr('data-submit-error'));
 };
 
 const getCheckoutEventArgs = checkoutArgs => {
@@ -469,7 +452,7 @@ const getCheckoutEventArgs = checkoutArgs => {
 
 	let output = {
 		value : amount,
-		currency: 'USD',
+		currency: checkoutArgs.currency_name,
 		items: [item1],
 	};
 
@@ -483,24 +466,15 @@ const getCheckoutEventArgs = checkoutArgs => {
 	return output;
 };
 
-const populateCheckoutForm = form => {
-	
-	const checkoutArgs = getUpdatedCheckoutArgs();
-
-	for(let key in checkoutArgs)
-	{
-		if(checkoutArgs.hasOwnProperty(key))
-		{
-			const value = checkoutArgs[key];
-
-			if(typeof value === 'string' || typeof value === 'number' || value === null)
-			{
-				jQuery(form).append(jQuery('<input>').attr({'type': 'hidden', 'name': key, 'value': value}));						
-			}
+const populateCheckoutForm = (form, checkoutArgs) => {
+	// Replace the generated fields if the user retries after a failed submission.
+	form.find('.dy-checkout-field').remove();
+	for (const [name, value] of Object.entries(checkoutArgs)) {
+		if (typeof value === 'string' || typeof value === 'number' || value === null) {
+			form.append(jQuery('<input>').attr({type: 'hidden', class: 'dy-checkout-field', name, value}));
 		}
-	}		
-}
-
+	}
+};
 
 const bindAuthorizedLink = () => {
 	const controls = document.querySelector('.dy_authorized_link');

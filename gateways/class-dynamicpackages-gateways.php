@@ -76,9 +76,7 @@ class Dynamicpackages_Gateways
 		}
 
 		$package_max_persons = absint(package_field('package_max_persons'));
-		$pax_sum = (get_has('pax_regular') ? dy_tx::request_value('pax_regular') : 1)
-			+ dy_tx::request_value('pax_discount')
-			+ dy_tx::request_value('pax_free');
+		$pax_sum = Dynamicpackages_Pricing::current()->guest_count;
 
 		if($pax_sum > $package_max_persons)
 		{
@@ -100,15 +98,33 @@ class Dynamicpackages_Gateways
 		return $content;
 	}
 
-	// Keep below-minimum options available to the checkout script only. POST checks the final amount.
-	public static function can_offer_with_add_ons(float $min, float $max, int $show): bool
+	private static function supports_payment_type(int $show): bool
 	{
-		if (!is_booking_page() || $max < $min || dy_utilities::payment_amount() >= $min
-			|| !apply_filters('dy_has_add_ons', false)) {
-			return false;
+		return dy_validators::has_deposit() || ($show === 0 && (int) package_field('package_payment') === 0);
+	}
+
+	/** Use the same payment mode and final amount when displaying and submitting a gateway. */
+	public static function payment_allowed(
+		float $min, float $max, int $show, float $fee = 0.0, bool $round_estimate = false
+	): bool {
+		if (is_booking_page() || Dynamicpackages_Submit::is_submission()) {
+			$amount = dy_utilities::payment_amount($fee);
+		} else {
+			$amount = (float) dy_utilities::starting_at();
+			if ((int) package_field('package_fixed_price') === 0) {
+				$amount *= (int) package_field('package_max_persons');
+			}
+			if ($round_estimate) $amount = round($amount, 2);
 		}
 
-		return dy_validators::has_deposit() || ($show === 0 && (int) package_field('package_payment') === 0);
+		return $amount >= $min && $amount <= $max && self::supports_payment_type($show);
+	}
+
+	// Keep below-minimum options available to the checkout script only. POST checks the final amount.
+	public static function can_offer_with_add_ons(float $min, float $max, int $show, float $fee = 0.0): bool
+	{
+		return is_booking_page() && $max >= $min && dy_utilities::payment_amount($fee) < $min
+			&& self::supports_payment_type($show) && apply_filters('dy_has_add_ons', false);
 	}
 
 	public function gateway_buttons()
@@ -123,8 +139,9 @@ class Dynamicpackages_Gateways
 			$networks_atr = (empty($networks)) ? '' : sprintf('data-networks="%s"', esc_attr($networks));
 			$limits = !empty($obj['fallback']) ? 'data-fallback="1" hidden disabled' : '';
 			if (isset($obj['min'], $obj['max'])) {
-				$limits = sprintf('data-min="%s" data-max="%s"', esc_attr($obj['min']), esc_attr($obj['max']));
-				if ($due < $obj['min'] || $due > $obj['max']) $limits .= ' hidden disabled';
+				[$min, $max] = Dynamicpackages_Pricing::base_limits($obj['min'], $obj['max'], $obj['service_fee'] ?? 0);
+				$limits = sprintf('data-min="%s" data-max="%s"', esc_attr($min), esc_attr($max));
+				if ($due < $min || $due > $max) $limits .= ' hidden disabled';
 			}
 
 			$buttons[] = sprintf(
@@ -152,10 +169,9 @@ class Dynamicpackages_Gateways
             return self::$cache[$cache_key];
         }
 		
-		if(dy_validators::validate_coupon())
-		{
-			$coupon_params = dy_utilities::get_active_coupon_params();
-			$coupon_code = $coupon_params->code;
+		$coupon_code = is_booking_page() || Dynamicpackages_Submit::is_submission()
+			? Dynamicpackages_Pricing::current()->coupon_code : '';
+		if ($coupon_code !== '') {
 
 			$coupon_gateways = array_filter($gateways, function ($obj) use ($coupon_code) {
 				return strcasecmp($obj['gateway_coupon'], $coupon_code) === 0;
@@ -195,28 +211,11 @@ class Dynamicpackages_Gateways
 	/** Use the same payment terms for checkout, saved bookings and notifications. */
 	public static function payment_details(): array
 	{
-		$has_deposit = dy_validators::has_deposit();
-		$amount = round((float) dy_utilities::total(), 2);
-		$regular = round((float) dy_utilities::total('regular'), 2);
-		$coupon = dy_validators::validate_coupon() ? dy_utilities::get_active_coupon_params() : null;
-
-		return [
-			'amount' => $amount,
-			'regular_amount' => $regular,
-			'coupon_code' => $coupon->code ?? '',
-			'coupon_discount' => (float) ($coupon->discount ?? 0),
-			'coupon_discount_amount' => $coupon ? round($regular - $amount, 2) : 0.0,
-			'total' => round(dy_utilities::payment_amount(), 2),
-			'outstanding' => dy_utilities::outstanding_amount(),
-			'payment_type' => $has_deposit ? dy_utilities::payment_type() : 'full',
-			'deposit' => $has_deposit ? (float) dy_utilities::get_deposit() : 0.0,
-		];
+		return Dynamicpackages_Pricing::current()->payment_details();
 	}
 
 	public function has_gateway()
 	{
-		$output = false;
-
 		$cache_key = 'dy_has_gateway_' . ((string) get_dy_id());
 
         if (array_key_exists($cache_key, self::$cache)) {
@@ -224,23 +223,10 @@ class Dynamicpackages_Gateways
         }
 
 		$gateways = (array) apply_filters('dy_list_gateways', []);
-		$total = (float) dy_utilities::total();
-		$pax_num = (int) dy_utilities::pax_num();
-		$max_persons = (int) package_field('package_max_persons');
-		$auto_booking = (int) package_field('package_auto_booking');
-
-		if(!is_array($gateways) || count($gateways) === 0) {
-			$output = false;
-		}
-		else if($pax_num > $max_persons || $auto_booking === 0 || $total == 0.0) {
-			$output = false;
-		} else {
-			$output = true;
-		}
-
-		self::$cache[$cache_key] = $output;
-		
-		return $output;
+		return self::$cache[$cache_key] = !empty($gateways)
+			&& (int) package_field('package_auto_booking') === 1
+			&& dy_utilities::pax_num() <= (int) package_field('package_max_persons')
+			&& dy_utilities::total() > 0;
 	}
 
 	public function get_brands_as_array() {
@@ -325,26 +311,17 @@ class Dynamicpackages_Gateways
 		
 		$output = '<h3>'.esc_html(__('Terms & Conditions', 'dynamicpackages')).'</h3><p>';
 		
-		for($x = 0; $x < count($terms_conditions); $x++ )
-		{
-			$term = $terms_conditions[$x];
-			$id = $term->term_taxonomy_id;
-			$url = get_term_link($id);
-
-			if (is_wp_error($url)) {
-				continue;
+		foreach ($terms_conditions as $term) {
+			$url = get_term_link($term);
+			$label = esc_html($term->name);
+			if (!is_wp_error($url)) {
+				$label = sprintf('<a href="%s" target="_blank">%s</a>', esc_url($url), $label);
 			}
-
-			$name = $term->name;
-
-			
 			$output .= sprintf(
-				'<label for="terms_conditions_%1$s" class="checkmark-container"><input type="checkbox" name="terms_conditions_%1$s" id="terms_conditions_%1$s" class="required" /><span class="checkmark"></span> <a href="%2$s" target="_blank">%3$s</a></label>',
-				esc_attr( $id ),
-				esc_url( $url ),
-				esc_html( $name )
+				'<label for="terms_conditions_%1$s" class="checkmark-container"><input type="checkbox" name="terms_conditions_%1$s" id="terms_conditions_%1$s" class="required" /><span class="checkmark"></span> %2$s</label>',
+				esc_attr($term->term_taxonomy_id),
+				$label
 			);
-
 		}
 
 		$output .= '</p><hr/>';
@@ -369,24 +346,24 @@ class Dynamicpackages_Gateways
 			return;
 		}
 
-		if (!dy_validators::validate_coupon()) {
+		$pricing = Dynamicpackages_Pricing::current();
+		if ($pricing->coupon_code === '') {
 			echo '<p class="minimal_alert">' . esc_html__('Invalid or expired coupon', 'dynamicpackages') . '</p>';
 			return;
 		}
-
-		$coupon_params = dy_utilities::get_active_coupon_params();
 
 		printf(
 			'<p class="minimal_success strong">%s</p>',
 			esc_html(sprintf(
 				__('Coupon %s activated. %s off applied on the rate.', 'dynamicpackages'),
-				$coupon_params->code,
-				$coupon_params->discount . '%'
+				$pricing->coupon_code,
+				$pricing->coupon_percent . '%'
 			))
 		);
 
-		if (!empty($coupon_params->expiration)) {
-			$expiration_formatted = date_i18n(get_option('date_format'), strtotime($coupon_params->expiration));
+		$expiration = dy_utilities::get_active_coupon_params()->expiration ?? '';
+		if ($expiration !== '') {
+			$expiration_formatted = date_i18n(dy_get_option('date_format'), strtotime($expiration));
 
 			printf(
 				'<p class="minimal_alert strong">%s</p>',

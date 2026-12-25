@@ -31,6 +31,8 @@
 	data-availability-retry="<?php echo esc_attr__('Reload availability', 'dynamicpackages'); ?>"
 	data-availability-change="<?php echo esc_attr__('Choose another date', 'dynamicpackages'); ?>"
 	data-submitting="<?php echo esc_attr__('Submitting your request…', 'dynamicpackages'); ?>"
+	data-verification-error="<?php echo esc_attr__('Verification is unavailable. Please reload the page and try again.', 'dynamicpackages'); ?>"
+	data-yappy-phone="<?php echo esc_attr__('Yappy requires a Panamanian phone number with eight digits.', 'dynamicpackages'); ?>"
 	data-submit-error="<?php echo esc_attr__('Unable to submit your request. Please try again.', 'dynamicpackages'); ?>"
 	data-field-required="<?php echo esc_attr__('Please complete this field.', 'dynamicpackages'); ?>"
 	data-field-invalid="<?php echo esc_attr__('Please check this value.', 'dynamicpackages'); ?>"
@@ -174,6 +176,8 @@
 		
 		<?php if($has_gateway) : ?>
 			<?php do_action('dy_cc_form'); ?>
+		<?php endif; ?>
+		<?php if (dy_validators::requires_terms()) : ?>
 			<?php do_action('dy_terms_conditions'); ?>
 		<?php endif; ?>
 		
@@ -194,6 +198,8 @@
 					<?php echo esc_html(__($submit_form)); ?>
 				</button>
 			</div>
-<?php endif; ?>
+	<?php else: ?>
+		<p role="alert"><?php echo esc_html__('Verification is unavailable. Please contact us to complete your request.', 'dynamicpackages'); ?></p>
+	<?php endif; ?>
 <noscript><p><?php echo esc_html__('JavaScript is required to submit this request securely.', 'dynamicpackages'); ?></p></noscript>
 </form>

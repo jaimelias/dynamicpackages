@@ -33,11 +33,13 @@ class dy_utilities
 	}
 	public static function get_min_nights(): int { return 1; }
 	public static function get_date_range(string $from, string $to, bool $inclusive): array { return [$from]; }
-	public static function payment_amount(): float
+	public static function get_price_regular(?string $regular = null, ?string $type = null): float
 	{
-		return dy_validators::has_deposit() ? round(self::total() * self::get_deposit() / 100, 2) : self::total();
+		$amount = self::total($regular);
+		return $type === 'total' ? $amount : $amount / max(1, (int) dy_tx::request_value('pax_regular'));
 	}
-	public static function outstanding_amount(): float { return round(self::total() - self::payment_amount(), 2); }
+	public static function get_price_discount(?string $regular = null, ?string $type = null): float { return 0.0; }
+	public static function round_amount(float $amount): float { return round($amount, 2); }
 	public static function get_deposit(): int { return (int) package_field('package_deposit'); }
 	public static function payment_type(): string { return 'deposit'; }
 	public static function show_duration(): string { return '1'; }

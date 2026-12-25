@@ -76,10 +76,8 @@ class dy_validators
 			&& $post->post_status === 'publish';
 	}
 	
-	public static function validate_quote()
+	public static function validate_quote(): bool
 	{
-
-		$output = false;
 		$the_id = get_dy_id();
 		$cache_key = 'dy_validate_quote_' . $the_id;
 
@@ -92,45 +90,15 @@ class dy_validators
 			return self::$cache[$cache_key] = false;
 		}
 
-		$total        = (float) dy_utilities::total();
-		$min_persons  = (int) package_field('package_min_persons', $the_id);
-		$max_persons  = (int) package_field('package_max_persons', $the_id);
-		$pax_regular  = dy_tx::request_value('pax_regular');
-		$pax_discount = dy_tx::request_value('pax_discount');
-		$pax_free     = dy_tx::request_value('pax_free');
+		$pricing = Dynamicpackages_Pricing::current();
+		$min = (int) package_field('package_min_persons', $the_id);
+		$max = (int) package_field('package_max_persons', $the_id);
 
-		// Enforce documented constraints on package config
-		if ($min_persons <= 0 || $max_persons <= 0 || $max_persons <= $min_persons) {
-			return self::$cache[$cache_key] = false;
-		}
-
-		// Enforce documented constraint: pax_regular must be > 0
-		if ($pax_regular <= 0) {
-			return self::$cache[$cache_key] = false;
-		}
-
-		$sum_people = $pax_regular;
-
-		if ($pax_discount > 0) {
-			$sum_people += $pax_discount;
-		}
-		if ($pax_free > 0) {
-			$sum_people += $pax_free;
-		}
-
-		if (
-			$total > 0
-			&& $pax_regular >= $min_persons
-			&& $sum_people <= $max_persons
-		) {
-			$output = true;
-		}
-
-		self::$cache[$cache_key] = $output;
-
-		return $output;
+		return self::$cache[$cache_key] = $pricing->booking_total_cents > 0
+			&& $pricing->regular['quantity'] > 0
+			&& $min > 0 && $pricing->guest_count >= $min && $pricing->guest_count <= $max;
 	}
-	
+
 	public static function validate_start_date(?int $the_id = null): bool
 	{
 		$cache_key = 'dy_validate_start_date_' . $the_id;
@@ -295,9 +263,7 @@ class dy_validators
 			return self::$cache[$cache_key] = false;
 		}
 
-		$pax_discount = dy_tx::request_value('pax_discount');
-		$pax_free = dy_tx::request_value('pax_free');
-		$pax_sum = $pax_regular + $pax_discount + $pax_free;
+		$pax_sum = dy_utilities::pax_num();
 
 		$package_min_persons = (int) package_field('package_min_persons');
 		$package_max_persons = (int) package_field('package_max_persons');
@@ -811,42 +777,32 @@ class dy_validators
 	}
 	
 	
-	public static function validate_terms_conditions()
+	public static function requires_terms(): bool
 	{
-		$output = true;
-		$cache_key = 'dy_validate_terms_conditions';
-
-		if (array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
+		if (!is_singular('packages') || (int) package_field('package_auto_booking') !== 1) return false;
+		if (is_booking_page() || secure_post('dy_request') === 'estimate_request') {
+			// Quote-only requests outside the bookable range have no payment form.
+			$pricing = Dynamicpackages_Pricing::current();
+			return $pricing->subtotal_cents > 0 && $pricing->guest_count <= (int) package_field('package_max_persons');
 		}
+		return true;
+	}
 
-		$auto_booking = (int) package_field('package_auto_booking');
+	public static function validate_terms_conditions(): bool
+	{
+		if (!self::requires_terms()) return true;
 
-		if ($auto_booking === 1) {
-			$terms = (array) dy_get_taxonomies('package_terms_conditions');
-
-			if (!empty($terms)) {
-
-				foreach ($terms as $term) {
-					$term_name = 'terms_conditions_' . $term->term_id;
-					$accepted = secure_post($term_name, false);
-
-					if (filter_var($accepted, FILTER_VALIDATE_BOOLEAN) === false) {
-						$output = false;
-						break;
-					}
-				}
-				
+		foreach ((array) dy_get_taxonomies('package_terms_conditions') as $term) {
+			$accepted = secure_post('terms_conditions_' . $term->term_taxonomy_id, false);
+			if (!filter_var($accepted, FILTER_VALIDATE_BOOLEAN)) {
+				dy_errors::add(__('Please you must accept our Terms & Conditions before booking', 'dynamicpackages'));
+				return false;
 			}
 		}
 
-		if ($output === false) {
-			dy_errors::add(__('Please you must accept our Terms & Conditions before booking', 'dynamicpackages'));
-		}
-
-		return self::$cache[$cache_key] = $output;
+		return true;
 	}
-	
+
 	private static function validate_package_hour(string $type, string $request_hour): bool
 	{
 		return Dynamicpackages_Schedule::resolve($type, $request_hour) !== null;
@@ -904,7 +860,7 @@ class dy_validators
 		if(empty(secure_post('duration'))) {
 			$invalids[] = __('Invalid duration.', 'dynamicpackages');
 		}
-		if(empty(secure_post('pax_num', 0, 'absint'))) {
+		if (!dy_utilities::pax_num()) {
 			$invalids[] = __('Invalid pax_num.', 'dynamicpackages');
 		}
 		if(!self::validate_terms_conditions()) {
@@ -1144,27 +1100,19 @@ class dy_validators
 		return $output;
 	}
 	
-	public static function has_deposit()
+	public static function deposit_enabled(): bool
 	{
-		$output = false;
-		$cache_key = 'dy_has_deposit';
+		return package_field('package_auto_booking')
+			&& package_field('package_payment') == 1
+			&& package_field('package_deposit') > 0;
+	}
 
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if(package_field('package_auto_booking'))
-		{
-			if(package_field('package_payment') == 1 && package_field('package_deposit') > 0 && dy_utilities::total() > 0)
-			{
-				$output = true;
-			}			
+	public static function has_deposit(): bool
+	{
+		if (is_booking_page() || Dynamicpackages_Submit::is_submission()) {
+			return Dynamicpackages_Pricing::current()->deposit_percent > 0;
 		}
-
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-		
-		return $output;
+		return self::deposit_enabled() && dy_utilities::total() > 0;
 	}
 	
 	public static function is_child($the_id = null)

@@ -112,6 +112,7 @@
 				const data = await request(config.checkUrl);
 				if (data.retryUrl) config.retryUrl = data.retryUrl;
 				if (data.expiresAt) startTimer(data.expiresAt);
+				if (finished) return;
 
 				if (data.paymentStatus === 'expired') {
 					showExpired();
@@ -129,6 +130,10 @@
 				if (['creating', 'uncertain'].includes(data.paymentStatus)) {
 					if (button) button.hidden = true;
 					if (message) message.textContent = config.uncertain;
+				} else if (data.paymentStatus === 'ready' && button?.hidden) {
+					// A poll can observe "creating" while the same order is being prepared.
+					button.hidden = false;
+					if (message) message.textContent = '';
 				}
 			} catch (error) {
 				if (message) message.textContent = error.message;

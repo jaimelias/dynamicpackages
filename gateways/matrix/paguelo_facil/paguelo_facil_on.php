@@ -38,8 +38,11 @@ class paguelo_facil_on{
 		$this->cards_accepted = implode_last($this->brands, __('or', 'dynamicpackages'));
 		$this->cclw = (string) get_option($this->id, '');
 		$this->show = (int) get_option($this->id . '_show', 0);
-		$this->min = (float) get_option($this->id . '_min', 0.0);
-		$this->max = (float) get_option($this->id . '_max', 0.0);
+		$min = (float) dy_get_option($this->id . '_min', '0');
+		$max = (float) dy_get_option($this->id . '_max', '0');
+		$this->valid_limits = $min > 0 && $max >= $min;
+		$this->min = round($min, 2);
+		$this->max = round($max, 2);
 
 		$this->color = '#fff';
 		$this->background_color = '#262626';
@@ -245,8 +248,8 @@ class paguelo_facil_on{
 		if (!Dynamicpackages_Submit::is_submission() || secure_post('dy_request') !== $this->id) {
 			return;
 		}
-		if (!$this->is_payment_amount_allowed((float) dy_utilities::payment_amount())) {
-			dy_errors::add(__('Payment amount is outside the limits allowed by the selected gateway.', 'dynamicpackages'));
+		if (!$this->show()) {
+			dy_errors::add(__('This payment method is unavailable for this booking.', 'dynamicpackages'));
 			return;
 		}
 		$submission_context->accepted = $this->validate_card();
@@ -383,47 +386,16 @@ class paguelo_facil_on{
 		return $output;
 	}	
 
-	public function is_active()
+	public function is_active(): bool
 	{
-		$output = false;
-		$cache_key = $this->id . '_is_active';
-		
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if(!empty($this->cclw))
-		{
-			$output = true;
-		}
-
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-
-		return $output;
+		return !empty($this->cclw) && $this->valid_limits;
 	}
-	public function show()
+
+	public function show(): bool
 	{
-		$output = false;
-		$cache_key = $this->id . '_show';
-
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-		
-		if(is_singular('packages') && $this->is_active())
-		{
-			if($this->is_valid())
-			{
-				$output = true;
-			}
-		}
-		
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-
-		return $output;
+		return is_singular('packages') && $this->is_valid();
 	}
+
 	public function is_request_submitted(): bool
 	{
 		return Dynamicpackages_Submit::is_submission()
@@ -525,55 +497,10 @@ class paguelo_facil_on{
 
 	
 
-	public function is_valid()
+	public function is_valid(): bool
 	{
-		$output = false;
-		$cache_key = $this->id . '_is_valid';
-		
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if($this->is_active() )
-		{
-			$payment = (int) package_field('package_payment');
-			
-			if(is_booking_page() || Dynamicpackages_Submit::is_submission())
-			{
-				$total = (float) dy_utilities::payment_amount();
-			}
-			else
-			{
-				$total = (float) dy_utilities::starting_at();
-				$fixed_price = (int) package_field('package_fixed_price');
-				$max_persons = (int) package_field('package_max_persons');
-				
-				if($fixed_price === 0)
-				{
-					$total = $total * $max_persons;
-				}
-			}
-			
-			if($this->is_payment_amount_allowed($total))
-			{
-				if($payment === $this->show && $payment === 0)
-				{
-					$output = true;
-				}
-				else
-				{
-					if(dy_validators::has_deposit())
-					{
-						$output = true;
-					}
-				}
-			}
-		}
-		
-		//store output in $cache
-		self::$cache[$cache_key] = $output;
-
-		return $output;
+		return self::$cache[$this->id . '_is_valid'] ??= $this->is_active()
+			&& Dynamicpackages_Gateways::payment_allowed($this->min, $this->max, $this->show, round_estimate: true);
 	}
 
 	public function settings_init()
@@ -692,9 +619,9 @@ class paguelo_facil_on{
 		
 		$add = false;
 
-		$min = round($this->min, 2);
-		$max = round($this->max, 2);
-		if ($this->show() || ($this->is_active() && $this->has_valid_limits()
+		$min = $this->min;
+		$max = $this->max;
+		if ($this->show() || ($this->is_active()
 			&& Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show)))
 		{
 			if(is_singular('packages'))
@@ -778,7 +705,7 @@ class paguelo_facil_on{
 		return [
 			'CCLW'       => $this->cclw,
 			'txType'     => 'SALE',
-			'CMTN'       => round(dy_utilities::payment_amount(), 2),
+			'CMTN'       => dy_utilities::payment_amount(),
 			'CDSC'       => substr(apply_filters('dy_description', ''), 0, 150),
 			'CCNum'      => $CCNum,
 			'ExpMonth'   => $ExpMonth,
@@ -919,27 +846,4 @@ class paguelo_facil_on{
 		$output .= '<p class="large text-muted">'.sprintf(__('Pay with %s thanks to %s', 'dynamicpackages'), $this->cards_accepted, $this->short_name).'</p>';
 		return $output;
 	}
-
-	private function has_valid_limits()
-	{
-		return (
-			$this->min > 0.0
-			&& $this->max > 0.0
-			&& $this->max >= $this->min
-		);
-	}
-
-	private function is_payment_amount_allowed($amount) {
-
-		if (!$this->has_valid_limits()) {
-			return false;
-		}
-
-		$amount = round((float) $amount, 2);
-		$min    = round((float) $this->min, 2);
-		$max    = round((float) $this->max, 2);
-
-		return $amount >= $min && $amount <= $max;
-	}
-	
 }

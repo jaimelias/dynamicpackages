@@ -92,47 +92,14 @@ class cuanto{
 	}
 	
 	
-	public function is_active()
+	public function is_active(): bool
 	{
-		$output = false;
-		$cache_key = $this->id.'_is_active';
-		
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if(!empty($this->username))
-		{
-			$output = true;
-		}
-
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-
-		return $output;
+		return !empty($this->username);
 	}
-	public function show()
+
+	public function show(): bool
 	{
-		$output = false;
-		$cache_key = $this->id.'_show';
-		
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-
-		if(is_singular('packages') && $this->is_active())
-		{
-			if($this->is_valid())
-			{
-				$output = true;
-			}
-		}
-		
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-
-		return $output;
+		return is_singular('packages') && $this->is_valid();
 	}
 
 	public function is_request_submitted()
@@ -159,55 +126,10 @@ class cuanto{
 		return $output;
 	}
 	
-	public function is_valid()
+	public function is_valid(): bool
 	{
-		$output = false;
-		$cache_key = $this->id . '_is_valid';
-		
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if($this->is_active() )
-		{
-			$max = floatval($this->max);
-			$show = intval($this->show);
-			$payment = package_field('package_payment');
-			
-			if(is_booking_page() || Dynamicpackages_Submit::is_submission())
-			{
-				$total = dy_utilities::payment_amount();
-			}
-			else
-			{
-				$total = floatval(dy_utilities::starting_at());
-				
-				if(package_field('package_fixed_price') == 0)
-				{
-					$total = $total * intval(package_field('package_max_persons'));
-				}
-			}
-			
-			if ($total >= 1 && $total <= $max)
-			{
-				if($payment == $show && $payment == 0)
-				{
-					$output = true;
-				}
-				else
-				{
-					if(dy_validators::has_deposit())
-					{
-						$output = true;
-					}
-				}
-			}
-		}
-		
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-
-		return $output;
+		return self::$cache[$this->id . '_is_valid'] ??= $this->is_active()
+			&& Dynamicpackages_Gateways::payment_allowed(1, $this->max, $this->show);
 	}
 
 	public function settings_init()
@@ -338,10 +260,9 @@ class cuanto{
 	}
 	
 	public function message(string $message = '') : string {
-		$payment_amount = dy_utilities::payment_amount();
-		$amount_cents = (int) round($payment_amount * 100);
+		$amount_cents = Dynamicpackages_Pricing::current()->due_now_cents;
 		$url = 'https://'.$this->domain.'/'.$this->username.'/c/'.$amount_cents;
-		$amount = wrap_money_full($payment_amount);
+		$amount = wrap_money_full($amount_cents / 100);
 		
 		$label = __('full payment of', 'dynamicpackages');
 		

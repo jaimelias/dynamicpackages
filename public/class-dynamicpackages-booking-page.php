@@ -90,22 +90,22 @@ class Dynamicpackages_Booking_Page {
 	{
 		global $post;
 
-		$add_ons = (array) apply_filters('dy_get_add_ons', []);
-		$payment = Dynamicpackages_Gateways::payment_details();
+		$pricing = Dynamicpackages_Pricing::current();
 
-		$data = $payment + [
+		$data = [
+			'pricing' => $pricing,
 			'post_id' => (int) $post->ID,
-			'description' => self::get_description($payment),
+			'description' => self::get_description($pricing->payment_details()),
 			'start_date' => get_has('start_date') ? dy_tx::request_value('start_date') : null,
 			'additional_time' => get_has('additional_time') ? dy_tx::request_value('additional_time') : null,
 			'start_hour' => esc_html(dy_utilities::start_hour()),
 			'end_date' => get_has('end_date') ? dy_tx::request_value('end_date') : null,
 			'end_hour' => (string) dy_utilities::end_hour(),
 			'duration' => (string) dy_utilities::show_duration(),
-			'pax_num' => (int) dy_utilities::pax_num(),
-			'pax_regular' => dy_tx::request_value('pax_regular'),
-			'pax_discount' => dy_tx::request_value('pax_discount'),
-			'pax_free' => dy_tx::request_value('pax_free'),
+			'pax_num' => $pricing->guest_count,
+			'pax_regular' => $pricing->regular['quantity'],
+			'pax_discount' => $pricing->discount['quantity'],
+			'pax_free' => $pricing->free_quantity,
 			'package_code' => (string) package_field('package_trip_code'),
 			'title' => (string) $post->post_title,
 			'package_type' => (string) dy_utilities::get_package_type($post->ID),
@@ -115,9 +115,8 @@ class Dynamicpackages_Booking_Page {
 			'package_included' => (string) dy_implode_taxo_names('package_included', __('and', 'dynamicpackages'), '✅'),
 			'TERMS_CONDITIONS' => (array) $this->accept(),
 			'url' => get_permalink(),
-			'currency_name' => currency_name(),
+			'currency_name' => $pricing->currency,
 			'currency_symbol' => currency_symbol(),
-			'add_ons' => $add_ons,
 		];
 
 		return 'const defaultCheckoutArgs = '.wp_json_encode($data).';';			
@@ -164,7 +163,7 @@ class Dynamicpackages_Booking_Page {
 			return [
 				'term_taxonomy_id' => $term->term_taxonomy_id,
 				'name'             => $term->name,
-				'url'              => get_term_link($term->term_taxonomy_id),
+				'url'              => get_term_link($term),
 			];
 		}, $terms);
 	}

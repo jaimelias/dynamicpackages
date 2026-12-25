@@ -1,55 +1,29 @@
 <?php
     if ( !defined( 'WPINC' ) ) exit;
     $add_to_calendar   = apply_filters('dy_add_to_calendar', null);
-    $discount          = 0;
-    $pax_discount      = 0;
-    $free              = 0;
-    $pax_free          = 0;
-    $start_free        = 0;
-    $start_discount    = 0;
-    $price_regular     = dy_utilities::get_price_regular();
-    $price_discount    = dy_utilities::get_price_discount();
-    $payment           = Dynamicpackages_Gateways::payment_details();
-    $pax_regular       = intval(sanitize_text_field($_GET['pax_regular']));
-    $participants      = $pax_regular;
-    $deposit_label     = '';
+    $pricing           = Dynamicpackages_Pricing::current();
+    $pax_regular       = $pricing->regular['quantity'];
+    $pax_discount      = $pricing->discount['quantity'];
+    $pax_free          = $pricing->free_quantity;
+    $discount          = (int) package_field('package_discount');
+    $free              = (int) package_field('package_free');
+    $start_discount    = $free > 0 ? (get_has('pax_free') ? $free : 0) + 1 : 0;
 
-    if (package_field('package_free') > 0 && isset($_GET['pax_free'])) {
-        $pax_free = intval(sanitize_text_field($_GET['pax_free']));
-        $free     = package_field('package_free');
-    }
-
-    if (package_field('package_discount') > 0 && isset($_GET['pax_discount'])) {
-        $pax_discount   = intval(sanitize_text_field($_GET['pax_discount']));
-        $discount       = package_field('package_discount');
-        if (package_field('package_free') > 0) {
-            $start_discount = $free + 1;
-        }
-    }
-
-    if ($pax_free > 0) {
-        $participants += $pax_free;
-    }
-
-    if ($pax_discount > 0) {
-        $participants += $pax_discount;
-    }
-
-    if ($payment['deposit'] > 0) {
+    if ($pricing->deposit_percent > 0) {
         $outstanding_label = sprintf(
             '%s %s<span class="dy_calc dy_calc_outstanding">%s</span> %s',
             esc_html__('Outstanding Balance', 'dynamicpackages'),
             currency_symbol(),
-            money($payment['outstanding']),
-            currency_name()
+            money($pricing->outstanding_cents / 100),
+            $pricing->currency
         );
 
         $deposit_label = sprintf(
             '%s $<span class="dy_calc dy_calc_total">%s</span> %s (%s%%)',
             esc_html__('Deposit', 'dynamicpackages'),
-            money($payment['total']),
-            currency_name(),
-            esc_html($payment['deposit'])
+            money($pricing->due_now_cents / 100),
+            $pricing->currency,
+            esc_html($pricing->deposit_percent)
         );
     }
 
@@ -78,7 +52,7 @@
     </div>
 
     <div class="pure-u-1 pure-u-md-2-3">
-        <?php if ($payment['amount'] > 0) : ?>
+        <?php if ($pricing->booking_total_cents > 0) : ?>
             <?php
                 // Determine whether to show the "Prices Per Person" column
                 $show_price_col = ! wp_is_mobile();
@@ -99,21 +73,14 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <?php if ($price_discount == 0) : ?>
-                            <td>
-                                <?php echo esc_html__('Participants', 'dynamicpackages'); ?>:
-                                <strong><?php echo esc_html($pax_regular); ?></strong>
-                            </td>
-                        <?php else : ?>
-                            <td>
-                                <?php echo esc_html__('Adults', 'dynamicpackages'); ?>:
-                                <strong><?php echo esc_html($pax_regular); ?></strong>
-                            </td>
-                        <?php endif; ?>
+                        <td>
+                            <?php echo $pax_discount ? esc_html__('Adults', 'dynamicpackages') : esc_html__('Participants', 'dynamicpackages'); ?>:
+                            <strong><?php echo esc_html($pax_regular); ?></strong>
+                        </td>
                         <?php if ($show_price_col) : ?>
-                            <td>$<?php echo money(dy_utilities::round_amount($price_regular)); ?></td>
+                            <td>$<?php echo money($pricing->regular['unit_cents'] / 100); ?></td>
                         <?php endif; ?>
-                        <td>$<?php echo money(dy_utilities::round_amount($price_regular * $pax_regular)); ?></td>
+                        <td>$<?php echo money($pricing->regular['subtotal_cents'] / 100); ?></td>
                     </tr>
 
                     <?php if ($free > 0 && $pax_free > 0) : ?>
@@ -121,7 +88,7 @@
                             <td>
                                 <?php
                                     echo esc_html__('Children', 'dynamicpackages')
-                                        . ' ' . esc_html($start_free . ' - ' . $free)
+                                        . ' ' . esc_html('0 - ' . $free)
                                         . ' ' . esc_html__('years old', 'dynamicpackages');
                                 ?>:
                                 <strong><?php echo esc_html($pax_free); ?></strong>
@@ -144,9 +111,9 @@
                                 <strong><?php echo esc_html($pax_discount); ?></strong>
                             </td>
                             <?php if ($show_price_col) : ?>
-                                <td>$<?php echo money(dy_utilities::round_amount($price_discount)); ?></td>
+                                <td>$<?php echo money($pricing->discount['unit_cents'] / 100); ?></td>
                             <?php endif; ?>
-                            <td>$<?php echo money(dy_utilities::round_amount($price_discount * $pax_discount)); ?></td>
+                            <td>$<?php echo money($pricing->discount['subtotal_cents'] / 100); ?></td>
                         </tr>
                     <?php endif; ?>
 
@@ -183,7 +150,7 @@
                 <tfoot class="text-center strong">
                     <tr>
                         <td colspan="<?php echo $colspan; ?>">
-                            <?php if (dy_validators::validate_coupon()) : ?>
+                            <?php if ($pricing->coupon_percent > 0) : ?>
                                 <s class="small light text-muted">
                                     <?php
                                         echo sprintf(
@@ -192,16 +159,16 @@
                                         );
                                     ?>
                                     <span class="dy_calc dy_calc_regular">
-                                        <?php echo esc_html(money($payment['regular_amount'])); ?>
-                                    </span> <?php echo esc_html(currency_name()); ?>
+                                        <?php echo esc_html(money($pricing->list_total_cents / 100)); ?>
+                                    </span> <?php echo esc_html($pricing->currency); ?>
                                 </s><br/>
                             <?php endif; ?>
 
                             <?php echo esc_html__('Total', 'dynamicpackages'); ?>
-                            <?php echo esc_html(currency_symbol()); ?><span class="dy_calc dy_calc_amount"><?php echo money($payment['amount']); ?></span> <?php echo esc_html(currency_name()); ?>
+                            <?php echo esc_html(currency_symbol()); ?><span class="dy_calc dy_calc_amount"><?php echo money($pricing->booking_total_cents / 100); ?></span> <?php echo esc_html($pricing->currency); ?>
                         </td>
                     </tr>
-                    <?php if ($payment['deposit'] > 0) : ?>
+                    <?php if ($pricing->deposit_percent > 0) : ?>
                         <tr>
                             <td colspan="<?php echo $colspan; ?>"><?php echo $deposit_label; ?></td>
                         </tr>
@@ -209,7 +176,7 @@
                 </tfoot>
             </table>
 
-            <?php if ($payment['deposit'] > 0) : ?>
+            <?php if ($pricing->deposit_percent > 0) : ?>
                 <div class="text-muted large strong text-center bottom-20">
                     <?php echo $outstanding_label; ?>
                 </div>

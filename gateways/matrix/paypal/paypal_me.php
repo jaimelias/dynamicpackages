@@ -31,8 +31,8 @@ class paypal_me {
 		$this->type = 'alt';	
 		$this->username    = (string) get_option($this->id, '');
 		$this->show = (int) get_option($this->id . '_show', 0);
-		$this->min = (float) get_option($this->id . '_min', 0.0);
-		$this->max  = (float) get_option($this->id . '_max', 0.0);
+		$this->min = max(1, (float) dy_get_option($this->id . '_min', '0'));
+		$this->max = (float) dy_get_option($this->id . '_max', '0');
 		$this->color = '#000';
 		$this->background_color = '#FFD700';
 		$this->plugin_dir_url = plugin_dir_url(__DIR__);
@@ -40,7 +40,7 @@ class paypal_me {
 		$this->gateway_coupon = 'PAYPAL';
 
 		//service fee
-		$this->service_fee = (float) get_option($this->id . '_service_fee', 0.0);
+		$this->service_fee = max(0, (float) dy_get_option($this->id . '_service_fee', '0'));
 		$has_service_fee = $this->service_fee > 0.0;
 
 		$this->percent_symbol = '%';
@@ -116,48 +116,16 @@ class paypal_me {
 	}
 	
 	
-	public function is_active()
+	public function is_active(): bool
 	{
-		$output = false;
-		$cache_key = $this->id.'_is_active';
-		
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if(!empty($this->username))
-		{
-			$output = true;
-		}
-
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-
-		return $output;
+		return !empty($this->username);
 	}
-	
-	public function show()
+
+	public function show(): bool
 	{
-		$output = false;
-		$cache_key = $this->id.'_show';
-		
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if(is_singular('packages') && $this->is_active())
-		{
-			if($this->is_valid())
-			{
-				$output = true;
-			}
-		}		
-		
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-
-		return $output;
+		return is_singular('packages') && $this->is_valid();
 	}
+
 	public function is_request_submitted()
 	{
 		$output = false;
@@ -182,56 +150,10 @@ class paypal_me {
 		return $output;
 	}
 	
-	public function is_valid()
+	public function is_valid(): bool
 	{
-		$output = false;
-		$cache_key = $this->id . '_is_valid';
-
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if($this->is_active() )
-		{
-			$max = floatval($this->max);
-			$min = max(1, (float) ($this->min ?? 0));
-			$show = intval($this->show);
-			$payment = package_field('package_payment');
-			
-			if(is_booking_page() || Dynamicpackages_Submit::is_submission())
-			{
-				$total = dy_utilities::payment_amount();
-			}
-			else
-			{
-				$total = floatval(dy_utilities::starting_at());
-				
-				if(package_field('package_fixed_price') == 0)
-				{
-					$total = $total * intval(package_field('package_max_persons'));
-				}
-			}
-			
-			if($total >= $min && $total <= $max)
-			{
-				if($payment == $show && $payment == 0)
-				{
-					$output = true;
-				}
-				else
-				{
-					if(dy_validators::has_deposit())
-					{
-						$output = true;
-					}
-				}
-			}
-		}
-
-		//store output in $cache
-		self::$cache[$cache_key] = $output;
-		
-		return $output;
+		return self::$cache[$this->id . '_is_valid'] ??= $this->is_active()
+			&& Dynamicpackages_Gateways::payment_allowed($this->min, $this->max, $this->show, $this->service_fee);
 	}
 
 	public function settings_init()
@@ -343,9 +265,9 @@ class paypal_me {
 		
 		$add = false;
 
-		$min = max(1, $this->min);
+		$min = $this->min;
 		$max = $this->max;
-		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show)))
+		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show, $this->service_fee)))
 		{
 			if(is_singular('packages'))
 			{
@@ -375,6 +297,7 @@ class paypal_me {
 				'icon' => $this->icon,
 				'min' => $min,
 				'max' => $max,
+				'service_fee' => $this->service_fee,
 				'gateway_coupon' => $this->gateway_coupon
             );
 		}
@@ -393,9 +316,9 @@ class paypal_me {
 	}
 	
 	public function message(string $message = '') : string {
-		$amount = money(dy_utilities::payment_amount($this->service_fee));
-		$url = 'https://'.$this->domain.'/'.$this->username.'/'.$amount;
-		$amount = wrap_money_full($amount);
+		$payment = dy_utilities::payment_amount($this->service_fee);
+		$url = 'https://'.$this->domain.'/'.$this->username.'/'.money($payment, '.', '');
+		$amount = wrap_money_full($payment);
 		
 		$label = __('full payment of', 'dynamicpackages');
 		

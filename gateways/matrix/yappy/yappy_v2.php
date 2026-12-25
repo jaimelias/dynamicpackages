@@ -56,8 +56,10 @@ class yappy_v2
 		$this->merchant_id = trim((string) dy_get_option($this->id . '_merchant_id', ''));
 		$this->domain = $this->https_domain_url();
 		$this->secret = trim((string) dy_get_option($this->id . '_secret', ''));
-		$this->min = max(0.01, (float) dy_get_option($this->id . '_min', '0.01'));
-		$this->max = max(0.0, (float) dy_get_option($this->id . '_max', '9999'));
+		$min = max(0.01, (float) dy_get_option($this->id . '_min', '0.01'));
+		$max = (float) dy_get_option($this->id . '_max', '9999');
+		$this->min = round($min, 2);
+		$this->max = $max >= $min ? round($max, 2) : 0.0;
 		$this->show = (int) dy_get_option($this->id . '_show', '0');
 
 		$decoded = base64_decode($this->secret, true);
@@ -96,7 +98,7 @@ class yappy_v2
 	{
 		if (!$this->is_current_submission()) return;
 
-		if (!$this->is_active()) {
+		if (!$this->show()) {
 			dy_errors::add(__('Yappy is temporarily unavailable. Please choose another payment method.', 'dynamicpackages'));
 			return;
 		}
@@ -106,23 +108,6 @@ class yappy_v2
 
 		if ($calling_code !== '507' || preg_match('/^[0-9]{8}$/D', $phone) !== 1) {
 			dy_errors::add(__('Yappy requires a Panamanian phone number with eight digits.', 'dynamicpackages'));
-			return;
-		}
-
-		$amount = round((float) dy_utilities::payment_amount(), 2);
-		if (!$this->is_payment_amount_allowed($amount)) {
-			dy_errors::add(__('Payment amount is outside the limits allowed by Yappy.', 'dynamicpackages'));
-			return;
-		}
-
-		if (!in_array(strtoupper(currency_name()), ['USD', 'PAB'], true)) {
-			dy_errors::add(__('Yappy only supports payments in USD or PAB.', 'dynamicpackages'));
-			return;
-		}
-
-		if (!str_starts_with($this->domain, 'https://')
-			|| !str_starts_with(rest_url('dy-core/yappy-v2/webhook'), 'https://')) {
-			dy_errors::add(__('Yappy requires an HTTPS website and webhook URL.', 'dynamicpackages'));
 			return;
 		}
 
@@ -152,7 +137,7 @@ class yappy_v2
 			'domain' => $this->domain,
 			'credentials' => $private,
 			'phone' => (string) dy_tx::request_value('phone'),
-			'amount' => $this->amount_string((float) dy_utilities::payment_amount()),
+			'amount' => $this->amount_string(dy_utilities::payment_amount()),
 			'expires_at' => 0,
 			'launch' => '',
 			'notification' => '',
@@ -375,6 +360,8 @@ class yappy_v2
 			&& $this->signing_key !== ''
 			&& filter_var($this->domain, FILTER_VALIDATE_URL) !== false
 			&& str_starts_with($this->domain, 'https://')
+			&& str_starts_with(rest_url('dy-core/yappy-v2/webhook'), 'https://')
+			&& in_array(strtoupper(currency_name()), ['USD', 'PAB'], true)
 			&& $this->max >= $this->min;
 	}
 
@@ -385,41 +372,13 @@ class yappy_v2
 
 		return self::$cache[$cache_key] = is_singular('packages')
 			&& $this->is_active()
-			&& $this->is_valid();
-	}
-
-	private function is_valid(): bool
-	{
-		$payment = (int) package_field('package_payment');
-		$total = is_booking_page() || Dynamicpackages_Submit::is_submission()
-			? (float) dy_utilities::payment_amount()
-			: (float) dy_utilities::starting_at();
-
-		if (!is_booking_page()
-			&& !Dynamicpackages_Submit::is_submission()
-			&& (int) package_field('package_fixed_price') === 0) {
-			$total *= (int) package_field('package_max_persons');
-		}
-
-		if (!$this->is_payment_amount_allowed($total)) return false;
-
-		return ($payment === $this->show && $payment === 0)
-			|| dy_validators::has_deposit();
-	}
-
-	private function is_payment_amount_allowed(float $amount): bool
-	{
-		$amount = round($amount, 2);
-
-		return $this->max >= $this->min
-			&& $amount >= round($this->min, 2)
-			&& $amount <= round($this->max, 2);
+			&& Dynamicpackages_Gateways::payment_allowed($this->min, $this->max, $this->show, round_estimate: true);
 	}
 
 	public function add_gateway(array $gateways): array
 	{
-		$min = round($this->min, 2);
-		$max = round($this->max, 2);
+		$min = $this->min;
+		$max = $this->max;
 		if (!$this->show() && (!$this->is_active()
 			|| !Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show))) {
 			return $gateways;
@@ -891,7 +850,7 @@ class yappy_v2
 
 	private function amount_string(float $amount): string
 	{
-		return number_format(round($amount, 2), 2, '.', '');
+		return number_format($amount, 2, '.', '');
 	}
 
 	private function rest_response(array $data, int $status = 200): WP_REST_Response

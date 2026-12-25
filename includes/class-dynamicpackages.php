@@ -39,6 +39,7 @@ class dynamicpackages {
 		require_once $dir . 'includes/class-dynamicpackages-validators.php'; //optimized
 		require_once $dir . 'includes/class-dynamicpackages-payment-link.php';
 		require_once $dir . 'includes/class-dynamicpackages-utilities.php';
+		require_once $dir . 'includes/class-dynamicpackages-pricing.php';
 		require_once $dir . 'includes/class-dynamicpackages-package-dates.php';
 		require_once $dir . 'includes/class-dynamicpackages-submit.php';
 		require_once $dir . 'includes/class-dynamicpackages-resolver.php';

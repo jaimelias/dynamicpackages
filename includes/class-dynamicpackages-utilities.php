@@ -132,9 +132,9 @@ class dy_utilities {
 		return strtotime("+ {$date_to} days", strtotime('today midnight'));		
 	}
 	
-	public static function pax_num()
+	public static function pax_num(): int
 	{
-		return dy_tx::request_value('pax_regular')
+		return self::$cache['pax_num'] ??= dy_tx::request_value('pax_regular')
 			+ dy_tx::request_value('pax_discount')
 			+ dy_tx::request_value('pax_free');
 	}
@@ -259,27 +259,12 @@ class dy_utilities {
 
 	public static function total($regular = null)
 	{
-		$the_id = get_dy_id();
-		$cache_key = 'dy_total_'.$regular.'_'.$the_id;
-		$total = 0;
-		
-		if (array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
+		if (!is_booking_page() && !Dynamicpackages_Submit::is_submission()) {
+			return self::starting_at();
 		}
 
-		if(is_booking_page() || Dynamicpackages_Submit::is_submission())
-		{	
-			$total = round(self::subtotal($regular, $the_id) + self::get_add_ons_total(), 2);
-		}
-		else
-		{
-			$total = self::starting_at();
-		}
-					
-		//store output in $cache
-		self::$cache[$cache_key] = $total;
-		
-		return $total;
+		$pricing = Dynamicpackages_Pricing::current();
+		return ($regular === null ? $pricing->booking_total_cents : $pricing->list_total_cents) / 100.0;
 	}
 
 	public static function round_amount(float $amount): float
@@ -288,32 +273,10 @@ class dy_utilities {
 		return round(round($amount, 10), 2);
 	}
 
-	public static function subtotal($regular = null, $the_id = 0)
+	public static function subtotal($regular = null, $the_id = 0): float
 	{
-		$cache_key = 'dy_subtotal_'.$regular.'_'.$the_id;
-		$subtotal = 0;
-		
-		if (array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
-		}
-
-		$subtotal = 0;
-		//sums regular price
-		$subtotal += self::get_price_regular($regular, 'total');
-
-		//sums discount price
-		$discount = self::get_price_discount($regular, 'total');
-
-		$pax_discount = dy_tx::request_value('pax_discount');
-
-		if ($pax_discount > 0) {
-			$subtotal = $discount > 0
-				? $subtotal + $discount
-				: 0;
-		}
-		
-		// Settle the package price in cents before adding extras or calculating a deposit.
-		return self::$cache[$cache_key] = self::round_amount($subtotal);
+		$pricing = Dynamicpackages_Pricing::current();
+		return ($regular === null ? $pricing->subtotal_cents : $pricing->list_subtotal_cents) / 100.0;
 	}
 
 	/**
@@ -761,7 +724,7 @@ class dy_utilities {
 				$seasons = $seasons['seasons_chart'];
 
 				if(!is_array($seasons) || count($seasons) === 0) {
-					return $duration;
+					return self::$cache[$cache_key] = $duration;
 				}
 				
 				for($s = 0; $s < count($seasons); $s++)
@@ -875,196 +838,93 @@ class dy_utilities {
 
 	public static function get_price_occupancy($type = null)
 	{
-		if (!request_has('start_date')) {
-			// Preserve original behavior: no return if start_date isn't present.
-			return;
-		}
+		if (!request_has('start_date')) return null;
 
-		$sum = 0.0;
-
-		// Fetch once
-		$occupancy_chart = self::get_package_hot_chart('package_occupancy_chart'); // base occupancy rates
-		$duration        = self::get_min_nights() ?? 1;                             // min nights required
-		$seasons         = self::get_package_hot_chart('package_seasons_chart');    // seasons matrix (not used directly but kept)
-		$start_date    = dy_tx::request_value('start_date');          // selected date
-		$start_date_to = date('Y-m-d', strtotime($start_date . " +{$duration} days"));
-
-		// Precompute ranges/surcharges once
-		$start_dates_range     = self::get_date_range($start_date, $start_date_to, false);
-		$start_dates_surcharges = self::get_range_week_day_surcharges($start_dates_range);
-
-		// Validate arrays (mirror original intent but remove duplicates)
-		if (!is_array($occupancy_chart) || !is_array($seasons) || !is_array($start_dates_range)) {
-			return $sum;
-		}
-
-		// Must match exact number of days
-		if ($duration != count($start_dates_range)) {
-			return $sum;
-		}
-
-		// Build occupancy keys for each day (season -> chart key)
-		$seasons_array = [];
-		for ($d = 0; $d < $duration; $d++) {
-			$season = self::get_season($start_dates_range[$d]);
-			$seasons_array[] = ($season === 'price_chart') ? 'occupancy_chart' : ('occupancy_chart' . $season);
-		}
-
-		$pax_regular_param  = dy_tx::request_value('pax_regular');
-		$pax_discount_param = dy_tx::request_value('pax_discount');
-
-		// Iterate seasons; keep indices to align with surcharges
-		$should_break = false;
-		$count_seasons = count($seasons_array);
-		for ($s = 0; $s < $count_seasons; $s++) {
-
-			if($should_break) {
-				$sum = 0.0;
-				break;
-			}
-
-			// Guard: occupancy chart must have the computed key
-			$key = $seasons_array[$s];
-			if (empty($occupancy_chart) || !array_key_exists($key, $occupancy_chart)) {
-				continue;
-			}
-
-			// Surcharge factor
-			$occupancy_surcharge         = (float) ($start_dates_surcharges[$s] ?? 0);
-			$occupancy_surcharge_percent = ($occupancy_surcharge > 0) ? ($occupancy_surcharge + 100) / 100 : 1.0;
-
-			$price_row = $occupancy_chart[$key];
-			if (!is_array($price_row)) {
-				continue;
-			}
-
-			// Scan the row to the column matching pax count (index a = pax-1)
-			$count_price_row = count($price_row);
-			for ($a = 0; $a < $count_price_row; $a++) {
-				if ($pax_regular_param !== ($a + 1)) {
-					continue;
-				}
-
-				// Column values
-				$pax_regular_price  = isset($price_row[$a][0]) ? (float) $price_row[$a][0] : 0.0;
-				$pax_discount_price = isset($price_row[$a][1]) ? (float) $price_row[$a][1] : 0.0;
-
-				// If base price is 0 => zero out sum and break inner loop (preserve behavior)
-				if ($pax_regular_price == 0) {
-					$sum = 0.0;
-					$should_break = true;
-					break;
-				}
-
-				// Regular total
-				if ($type === 'regular') {
-					$sum += $pax_regular_price * $occupancy_surcharge_percent;
-				}
-
-				if ($pax_discount_param > 0 && $type === 'discount') {
-					if ($pax_discount_price == 0) {
-						$sum = 0.0;
-						$should_break = true;
-						break;
-					}
-					$sum += $pax_discount_price * $occupancy_surcharge_percent;
-				}
-			}
-			// Note: intentionally *not* breaking the outer loop (matches original logic)
-		}
-
-		return $sum;
+		$key = 'occupancy_rates_' . get_dy_id();
+		$rates = self::$cache[$key] ??= self::occupancy_rates();
+		return $rates[$type] ?? 0.0;
 	}
 
+	/** Both rates use the same nights, seasons and regular-guest row. */
+	private static function occupancy_rates(): array
+	{
+		$chart = self::get_package_hot_chart('package_occupancy_chart');
+		$duration = self::get_min_nights() ?? 1;
+		$start = dy_tx::request_value('start_date');
+		$end = date('Y-m-d', strtotime($start . " +{$duration} days"));
+		$days = self::get_date_range($start, $end, false);
+		if (!is_array($chart) || !is_array(self::get_package_hot_chart('package_seasons_chart'))
+			|| !is_array($days) || count($days) != $duration) {
+			return [];
+		}
+
+		$surcharges = self::get_range_week_day_surcharges($days);
+		$row = dy_tx::request_value('pax_regular') - 1;
+		$has_discount = dy_tx::request_value('pax_discount') > 0;
+		$regular = $discount = 0.0;
+		foreach ($days as $index => $day) {
+			$season = self::get_season($day);
+			$key = $season === 'price_chart' ? 'occupancy_chart' : 'occupancy_chart' . $season;
+			$rows = $chart[$key] ?? null;
+			if (!is_array($rows) || $row < 0 || $row >= count($rows)) continue;
+
+			$rate = (float) ($rows[$row][0] ?? 0);
+			if ($rate == 0) return [];
+
+			$surcharge = (float) ($surcharges[$index] ?? 0);
+			$factor = $surcharge > 0 ? ($surcharge + 100) / 100 : 1.0;
+			$regular += $rate * $factor;
+			if ($has_discount) {
+				$child = (float) ($rows[$row][1] ?? 0);
+				// One missing night invalidates the discounted rate only.
+				$has_discount = $child != 0;
+				$discount += $child * $factor;
+			}
+		}
+
+		return ['regular' => $regular, 'discount' => $has_discount ? $discount : 0.0];
+	}
 
 	public static function get_price_regular($regular = null, $type = null)
 	{
-		$sum = 0;
-		
-		if(is_booking_page() || Dynamicpackages_Submit::is_submission())
-		{
-
-			$pax_regular = dy_tx::request_value('pax_regular');
-
-			if ($pax_regular === 0) {
-				return 0;
-			}
-
-			$price_chart = self::get_price_chart();
-			
-
-			if(!is_array($price_chart)) {
-				return 0;
-			}
-
-			$row = $price_chart[$pax_regular - 1] ?? [];
-
-			$base_price = (is_array($row) && !empty($row[0]))
-				? (float) $row[0]
-				: 0.0;
-			
-			$sum = self::get_price_calc($base_price, $regular, 'regular');
-			
-			if($type === 'total' && $pax_regular > 0)
-			{
-				$sum = $sum * $pax_regular;
-			}
-		}
-		return $sum;
-	}	
-
-
-	public static function get_price_discount(
-		$regular = null,
-		$type = null
-	) {
-		if (!is_booking_page() && !Dynamicpackages_Submit::is_submission()) {
-			return 0;
-		}
-
-		$pax_discount = secure_request(
-			'pax_discount',
-			0,
-			'absint'
-		);
-
-		if ($pax_discount === 0) {
-			return 0;
-		}
-
-		$price_chart = self::get_price_chart();
-
-		if (!is_array($price_chart)) {
-			return 0;
-		}
-
-		$row = $price_chart[$pax_discount - 1] ?? [];
-
-		$base_price = (is_array($row) && !empty($row[1]))
-			? (float) $row[1]
-			: 0.0;
-
-		$sum = self::get_price_calc(
-			$base_price,
-			$regular,
-			'discount'
-		);
-
-		return $type === 'total'
-			? $sum * $pax_discount
-			: $sum;
+		return self::guest_price('regular', $regular, $type === 'total');
 	}
-	
+
+	public static function get_price_discount($regular = null, $type = null)
+	{
+		return self::guest_price('discount', $regular, $type === 'total');
+	}
+
+	private static function guest_price(string $group, mixed $regular, bool $total): float
+	{
+		if (!is_booking_page() && !Dynamicpackages_Submit::is_submission()) return 0.0;
+
+		$quantity = (int) dy_tx::request_value('pax_' . $group);
+		if (!$quantity) return 0.0;
+
+		$chart = self::get_price_chart();
+		$row = $chart[$quantity - 1] ?? [];
+		$column = $group === 'regular' ? 0 : 1;
+		$rate = is_array($row) ? (float) ($row[$column] ?? 0) : 0.0;
+		$price = self::get_price_calc($rate, $regular, $group);
+		return $total ? $price * $quantity : $price;
+	}
+
 	public static function get_price_calc($sum, $regular, $type)
 	{
+		$price = self::package_rate($sum, $type);
+		if ($regular === null && dy_validators::validate_coupon()) {
+			$price *= (100 - self::get_active_coupon_params()->discount) / 100;
+		}
+		return $price;
+	}
 
-		$cache_key ='get_price_calc_'.$sum.'_'.$regular.'_'.$type.'_'.get_dy_id();
+	// The coupon and list prices share the same occupancy, duration and surcharge calculation.
+	private static function package_rate(float $sum, string $type): float
+	{
+		$cache_key = 'package_rate_' . $sum . '_' . $type . '_' . get_dy_id();
+		if (isset(self::$cache[$cache_key])) return self::$cache[$cache_key];
 
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		
 		$package_type = self::get_package_type();
 		$occupancy_price = ($package_type === 'multi-day') ? self::get_price_occupancy($type) : 0;
 		$sum = $sum + $occupancy_price;
@@ -1136,20 +996,8 @@ class dy_utilities {
 			}
 		}
 		
-		if(dy_validators::validate_coupon() && $regular === null)
-		{
-			$coupon_params = self::get_active_coupon_params();
-			
-			$sum = $sum * ((100 - $coupon_params->discount) /100);
-		}
-
-        //store output in $cache
-        self::$cache[$cache_key] = $sum;
-
-
-		return $sum;
+		return self::$cache[$cache_key] = $sum;
 	}
-
 
 	public static function get_deposit()
 	{
@@ -1166,30 +1014,17 @@ class dy_utilities {
 		
 		$deposit = floatval(package_field('package_deposit'));
 
-		return ($deposit > 0 && $deposit <= 100) ? $deposit : 25;
+		return self::$cache[$cache_key] = ($deposit > 0 && $deposit <= 100) ? $deposit : 25;
 	}
 
-	public static function payment_type()
+	public static function payment_type(): string
 	{
-		global $dy_payment_type;
-		$output = 'full';
-		
-		if(isset($dy_payment_type))
-		{
-			$output = $dy_payment_type;
+		if (is_booking_page() || Dynamicpackages_Submit::is_submission()) {
+			return Dynamicpackages_Pricing::current()->payment_type;
 		}
-		else
-		{
-			$deposit = floatval(package_field('package_deposit'));
-			
-			if(package_field('package_payment' ) == 1 && $deposit > 0)
-			{
-				$output = 'deposit';
-			}
-			
-			$GLOBALS['dy_payment_type'] = $dy_payment_type;
-		}
-		return $output;
+
+		return $GLOBALS['dy_payment_type'] ?? (package_field('package_payment') == 1
+			&& package_field('package_deposit') > 0 ? 'deposit' : 'full');
 	}
 
 	public static function get_week_days_list($the_id, bool $stored = false): array {
@@ -1317,69 +1152,21 @@ class dy_utilities {
 		}
 	}
 	
-	public static function get_add_ons_total() {
-		$total = 0;
-		$pax_num = self::pax_num();
-
-		$add_ons_post = secure_post('add_ons');
-
-		if (!apply_filters('dy_has_add_ons', null) || $add_ons_post === '') {
-			return 0;
-		}
-
-		$add_ons = (array) apply_filters('dy_get_add_ons', []);
-		$included_ids = array_map('absint', explode(',', $add_ons_post));
-
-		foreach ($add_ons as $add_on) {
-			$add_on_id = absint($add_on['id'] ?? 0);
-
-			if (in_array($add_on_id, $included_ids, true)) {
-				$total += $pax_num * (float) ($add_on['price'] ?? 0);
-			}
-		}
-		
-		return self::round_amount($total);
-	}
-	
-	public static function payment_amount(float $service_fee = 0.0) : float {
-		$the_id = get_dy_id();
-
-		$cache_key = 'dy_payment_amount_' . $the_id . '_' . $service_fee;
-
-		if(array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
-		}
-
-		$total = (float) self::subtotal(null, $the_id);
-		
-		if (dy_validators::has_deposit()) {
-			// Apply the decimal rate to whole cents, then round the deposit once.
-			$cents = (int) round($total * 100);
-			$rate = self::get_deposit();
-			$parts = explode('e', strtolower((string) $rate));
-			$decimals = strlen(explode('.', $parts[0])[1] ?? '') - (int) ($parts[1] ?? 0);
-			$scale = 10 ** $decimals;
-			$total = round($cents * round($rate * $scale) / (100 * $scale)) / 100;
-		}
-
-		$total += self::get_add_ons_total();
-
-		$service_fee = (float) $service_fee;
-
-
-		if($service_fee > 0.0)
-		{
-			$total = $total * (1 + ($service_fee / 100));
-		}
-				
-		return self::$cache[$cache_key] = round($total, 2);
+	public static function get_add_ons_total(): float
+	{
+		return Dynamicpackages_Pricing::current()->add_ons_cents / 100.0;
 	}
 
-	public static function outstanding_amount() : float {
-		$amount = round((float) self::total(), 2);
-		$due = round(self::payment_amount(), 2);
-		return round($amount - $due, 2);
+	public static function payment_amount(float $service_fee = 0.0): float
+	{
+		return Dynamicpackages_Pricing::current()->payment_amount($service_fee);
 	}
+
+	public static function outstanding_amount(): float
+	{
+		return Dynamicpackages_Pricing::current()->outstanding_cents / 100.0;
+	}
+
 	public static function format_date($date) : string {
 		return date_i18n(get_option('date_format'), $date);
 	}

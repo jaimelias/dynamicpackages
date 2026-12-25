@@ -52,14 +52,24 @@ test('the copy button requires a selection and copies each server-issued URL unc
 	assert.equal(status.textContent, '');
 });
 
-test('checkout keeps the server balance and charges selected add-ons in full', () => {
-	const option = {val: () => '1', attr: () => '7'};
-	let selected = false;
-	const form = {
-		find() { return this; },
-		val() {},
-		each(callback) { if (selected) callback.call(option); },
+const pricingFixture = (subtotal, due, savings = 0, deposit = 0) => ({
+	subtotal_cents: subtotal, list_subtotal_cents: subtotal + savings, package_due_cents: due,
+	booking_total_cents: subtotal, list_total_cents: subtotal + savings, due_now_cents: due,
+	outstanding_cents: subtotal - due, deposit_percent: deposit, payment_type: deposit ? 'deposit' : 'full',
+	discount_cents: savings, guest_count: 1, add_ons_cents: 0, add_ons: [{id: 7, price: 10}],
+});
+
+const checkoutWithExtras = (pricing, guests = 1) => {
+	const args = {pricing, pax_num: guests};
+	const {withSelectedAddOns, getUpdatedCheckoutArgs} = runInNewContext(
+		script + '\n({withSelectedAddOns, getUpdatedCheckoutArgs})', {defaultCheckoutArgs: args, jQuery() {}});
+	return ids => {
+		args.pricing = withSelectedAddOns({...pricing, guest_count: guests}, ids);
+		return getUpdatedCheckoutArgs();
 	};
+};
+
+test('checkout keeps the server balance and charges selected add-ons in full', () => {
 	for (const [amount, deposit, total, outstanding, withExtra, savings, guests] of [
 		[180, 0, 180, 0, 200, 20, 2],
 		[180, 25, 45, 135, 65, 20, 2],
@@ -68,51 +78,38 @@ test('checkout keeps the server balance and charges selected add-ons in full', (
 		[25.01, 25, 6.25, 18.76, 16.25, 25, 1],
 	]) {
 		const regular = Number((amount + savings).toFixed(2));
-		const checkout = runInNewContext(script + '\ngetUpdatedCheckoutArgs', {
-			defaultCheckoutArgs: {
-				amount, regular_amount: regular, deposit, total, outstanding,
-				coupon_discount_amount: savings, pax_num: guests, add_ons: [{id: 7, price: 10}],
-			},
-			jQuery: element => element === option ? option : form,
-		});
-		for (selected of [false, true, false]) {
-			const args = checkout();
+		const pricing = pricingFixture(Math.round(amount * 100), Math.round(total * 100), savings * 100, deposit);
+		const checkout = checkoutWithExtras(pricing, guests);
+		for (const selected of [false, true, false]) {
+			const args = checkout(selected ? [7] : []);
 			const extra = selected ? 10 * guests : 0;
 			assert.equal(args.amount, Number((amount + extra).toFixed(2)));
 			assert.equal(args.regular_amount, Number((regular + extra).toFixed(2)));
 			assert.equal(args.coupon_discount_amount, savings);
 			assert.equal(args.total, selected ? withExtra : total);
 			assert.equal(args.outstanding, outstanding);
+			assert.equal(args.deposit, deposit);
+			assert.equal(args.payment_type, deposit ? 'deposit' : 'full');
 		}
 	}
 });
 
 test('fractional add-ons round once before adding to a full payment or deposit', () => {
-	const selected = new Set();
-	const form = {
-		find() { return this; }, val() {},
-		each(callback) { for (const id of selected) callback.call({val: () => '1', attr: () => id}); },
-	};
-	const args = {
-		amount: 25, regular_amount: 50, total: 25, outstanding: 0, coupon_discount_amount: 25, pax_num: 1,
-		add_ons: [{id: 7, price: 7.145}, {id: 8, price: 1.005}],
-	};
-	const checkout = runInNewContext(script + '\ngetUpdatedCheckoutArgs', {
-		defaultCheckoutArgs: args, jQuery: item => typeof item === 'string' ? form : item,
-	});
-	selected.add(7);
-	assert.equal(checkout().total, 32.15);
-	assert.equal(checkout().amount, 32.15);
-	assert.equal(checkout().regular_amount, 57.15);
-	assert.equal(checkout().coupon_discount_amount, 25);
-	args.total = 6.25;
-	args.outstanding = 18.75;
-	assert.equal(checkout().total, 13.40);
-	selected.add(8);
-	assert.equal(checkout().total, 14.40);
-	assert.equal(checkout().outstanding, 18.75);
-	selected.clear();
-	assert.equal(checkout().total, 6.25);
+	const add_ons = [{id: 7, price: 7.145}, {id: 8, price: 1.005}];
+	const full = checkoutWithExtras({...pricingFixture(2500, 2500, 2500), add_ons})([7]);
+	assert.equal(full.total, 32.15);
+	assert.equal(full.amount, 32.15);
+	assert.equal(full.regular_amount, 57.15);
+	assert.equal(full.coupon_discount_amount, 25);
+	const checkout = checkoutWithExtras({...pricingFixture(2500, 625, 2500, 25), add_ons});
+	assert.equal(checkout([7]).total, 13.40);
+	assert.equal(checkout([7, 8]).total, 14.40);
+	assert.equal(checkout([7, 8]).outstanding, 18.75);
+	assert.equal(checkout([]).total, 6.25);
+	for (const [guests, price, expected] of [[5, 67108.915, 335544.58], [11, 50878.755, 559666.31]]) {
+		const quote = checkoutWithExtras({...pricingFixture(500, 500), add_ons: [{id: 7, price}]}, guests)([7]);
+		assert.equal(quote.total, expected + 5);
+	}
 });
 
 test('changing add-ons updates limits and clears an ineligible selection without switching methods', () => {
@@ -127,39 +124,41 @@ test('changing add-ons updates limits and clears an ineligible selection without
 	const group = {querySelectorAll: () => [pay, quote]};
 	const nodes = {dy_payment_buttons: group, dy_payment_prompt: {}, dy_quote_prompt: {}};
 	let request, change;
-	const option = {value: '1', val() { return this.value; }, attr: () => '7'};
+	const option = {value: '1', dataset: {id: '7'}};
 	const form = {
 		length: 1, addClass() { return this; }, prev() { return this; }, text() {}, attr: () => '',
 		find(selector) {
 			return selector === 'input[name="dy_request"]' ? {val: value => request = value} : this;
 		},
 		on(event, handler) { change = handler; }, toArray: () => [option], val() {},
-		each(callback) { callback.call(option); },
 	};
-	const args = {amount: 100, regular_amount: 100, total: 25, pax_num: 1, add_ons: [{id: 7, price: 10}]};
+	const base = pricingFixture(10000, 2500, 0, 25);
+	const args = {pricing: base, pax_num: 1};
 	const bind = runInNewContext(script + '\naddOnsCalc', {
 		defaultCheckoutArgs: args, document: {getElementById: id => nodes[id]},
-		jQuery: item => item === '.dy_calc' ? {each() {}} : item === option ? option : form,
+		jQuery: () => form,
 	});
 	bind(); // Restored selection makes the initial total $35.
+	assert.equal(args.pricing.due_now_cents, 3500);
 	assert.ok(pay.disabled && pay.hidden);
 	assert.equal(request, 'estimate_request');
 	option.value = '0';
 	change();
+	assert.equal(args.pricing.due_now_cents, 2500);
 	assert.ok(!pay.disabled && !group.hidden);
 	assert.equal(request, '');
 	pay.click();
-	args.total = 20;
+	base.package_due_cents = base.due_now_cents = 2000;
 	option.value = '1';
 	change();
 	assert.equal(request, 'cuanto'); // Exactly at the maximum.
-	args.total = 25;
+	base.package_due_cents = base.due_now_cents = 2500;
 	change();
 	assert.ok(pay.disabled && pay.hidden && !quote.hidden);
 	assert.equal(request, '');
 	assert.equal(pay['aria-pressed'], 'false');
 	assert.equal(nodes.dy_payment_prompt.hidden, true);
-	args.total = 0.99;
+	base.package_due_cents = base.due_now_cents = 99;
 	option.value = '0';
 	change();
 	assert.ok(pay.disabled);
@@ -168,18 +167,18 @@ test('changing add-ons updates limits and clears an ineligible selection without
 	assert.ok(!pay.disabled && !pay.hidden);
 	assert.equal(nodes.dy_quote_prompt.hidden, true);
 	quote.dataset.fallback = '1';
-	args.total = 1;
+	base.package_due_cents = base.due_now_cents = 100;
 	option.value = '0';
 	change();
 	assert.ok(!pay.disabled && quote.hidden);
-	args.total = 0.99;
+	base.package_due_cents = base.due_now_cents = 99;
 	change();
 	assert.ok(pay.disabled && !quote.hidden);
 
 	delete quote.dataset.fallback;
 	const other = button({id: 'paypal_me', min: '5', max: '50'});
 	group.querySelectorAll = () => [pay, other, quote];
-	args.total = 25;
+	base.package_due_cents = base.due_now_cents = 2500;
 	change();
 	pay.click();
 	option.value = '1';
@@ -187,6 +186,65 @@ test('changing add-ons updates limits and clears an ineligible selection without
 	assert.equal(request, '');
 	assert.ok(pay.disabled && !other.disabled && !quote.hidden && !group.hidden);
 	assert.equal(nodes.dy_payment_prompt.hidden, false);
+
+	other.dataset.max = '34.99';
+	change();
+	assert.ok(other.disabled, 'PayPal total including its fee exceeds the maximum');
+	other.dataset.max = '35';
+	change();
+	assert.ok(!other.disabled, 'PayPal total including its fee equals the maximum');
+});
+
+test('the rendered prices, form and analytics use the same current quote on retries', () => {
+	const pricing = {
+		...pricingFixture(1359, 340, 151, 25), guest_count: 3, coupon_code: 'special rate', coupon_percent: 10,
+		add_ons: [{id: 7, price: 7.145}, {id: 8, price: 1.005}],
+	};
+	const fields = pricing.add_ons.map(({id}) => ({value: '1', dataset: {id: String(id)}}));
+	const hidden = [];
+	const display = {};
+	let change, ids;
+	const form = {
+		length: 1,
+		find(selector) {
+			if (selector === '[name="add_ons"]') return {val: value => ids = value};
+			if (selector === '.dy-checkout-field') return {remove: () => hidden.splice(0)};
+			return this;
+		},
+		append: input => hidden.push(input),
+		toArray: () => fields,
+		on: (event, callback) => change = callback,
+		prev() { return this; }, attr: () => '', text() {},
+	};
+	const api = runInNewContext(script + '\n({addOnsCalc, getUpdatedCheckoutArgs, populateCheckoutForm, getCheckoutEventArgs})', {
+		defaultCheckoutArgs: {pricing, pax_num: 3, currency_name: 'USD'},
+		document: {getElementById: () => null},
+		jQuery(selector) {
+			if (selector === '<input>') return {attr: input => input};
+			if (String(selector).startsWith('.dy_calc_')) return {text: value => display[selector] = value};
+			return form;
+		},
+	});
+	api.addOnsCalc();
+	for (const selected of [true, false, true]) {
+		for (const field of fields) field.value = selected ? '1' : '0';
+		change();
+		const args = api.getUpdatedCheckoutArgs();
+		api.populateCheckoutForm(form, args);
+		const event = api.getCheckoutEventArgs(args);
+		const values = Object.fromEntries(hidden.map(({name, value}) => [name, value]));
+		assert.equal(hidden.length, Object.keys(values).length);
+		assert.equal(ids, selected ? '7,8' : '');
+		assert.equal(values.amount, selected ? 38.04 : 13.59);
+		assert.equal(values.total, selected ? 27.85 : 3.4);
+		assert.equal(values.outstanding, 10.19);
+		assert.equal(values.coupon_code, 'special rate');
+		assert.equal(display['.dy_calc_amount'], values.amount);
+		assert.equal(display['.dy_calc_total'], values.total);
+		assert.equal(event.value, values.amount);
+		assert.equal(event.coupon, values.coupon_code);
+		assert.equal(event.currency, 'USD');
+	}
 });
 
 test('checkout skips the calendar only when the server confirms forced availability', async () => {
@@ -296,7 +354,9 @@ test('signed forms submit without calling tracking functions supplied by the pag
 		find: selector => selector.includes('dy_signature') ? {length: Number(signed)} : form,
 		val: () => 'test',
 		attr: () => form,
+		prop() {},
 		next: () => form,
+		remove() {},
 		each() {},
 		append() {},
 		text() {},
@@ -304,10 +364,11 @@ test('signed forms submit without calling tracking functions supplied by the pag
 	const submit = runInNewContext(script + '\ncheckoutFormSubmit', {
 		jQuery: () => form,
 		dyPackageFormFeedback: {get: () => ({report: () => []})},
-		defaultCheckoutArgs: {amount: 50, regular_amount: 50, pax_num: 1},
+		defaultCheckoutArgs: {pricing: pricingFixture(5000, 5000), pax_num: 1},
 		fbq: (action, event) => events.push(event),
 		gtag() {},
 		sendGa4Event: event => events.push(event),
+		hasTurnstileWidgets: () => true,
 		createFormSubmit: () => { submissions++; },
 	});
 	submit();
@@ -316,4 +377,131 @@ test('signed forms submit without calling tracking functions supplied by the pag
 	submit();
 	assert.deepEqual(events, ['Lead', 'begin_checkout', 'add_payment_info']);
 	assert.equal(submissions, 2);
+});
+
+test('checkout waits for verification and locks the quote until signing fails or navigation starts', async () => {
+	const attrs = {'data-verification-error': 'Reload', 'data-submit-error': 'Retry'};
+	let ready = false, finish, submissions = 0, disabled = false, notice;
+	const form = {
+		length: 1,
+		attr(name, value) { if (value !== undefined) attrs[name] = value; return attrs[name]; },
+		removeAttr(name) { delete attrs[name]; },
+		next() { return this; },
+		find() { return this; },
+		remove() {}, append() {}, prop() {},
+		text(value) { notice = value; },
+	};
+	const choices = {prop(name, value) { assert.equal(name, 'disabled'); disabled = value; }};
+	const submit = runInNewContext(script + '\ncheckoutFormSubmit', {
+		jQuery: selector => selector === '#dy_payment_buttons button:enabled, #dynamic_table select.add_ons:enabled'
+			? choices : form,
+		dyPackageFormFeedback: {get: () => ({report: () => []})},
+		defaultCheckoutArgs: {pricing: pricingFixture(5000, 5000)},
+		hasTurnstileWidgets: () => ready,
+		createFormSubmit() { submissions++; return new Promise(resolve => { finish = resolve; }); },
+	});
+	await submit();
+	assert.equal(submissions, 0);
+	assert.equal(notice, 'Reload');
+	ready = true;
+	const pending = submit();
+	assert.ok(disabled);
+	await submit();
+	assert.equal(submissions, 1);
+	finish(false);
+	await pending;
+	assert.ok(!disabled && !attrs['aria-busy']);
+	assert.equal(notice, 'Retry');
+	const retry = submit();
+	finish();
+	await retry;
+	assert.equal(submissions, 2);
+	assert.ok(disabled && attrs['aria-busy'] === 'true');
+});
+
+test('switching gateways clears card details and replaces crypto network choices', () => {
+	const handlers = {};
+	const fields = {
+		toggleClass(name, active) { this[name] = active; return this; },
+		val(value) { this.value = value; return this; },
+		removeClass() {}, focus() {},
+	};
+	const network = {
+		...fields, html() { this.options = []; return this; },
+		append(option) { this.options.push(option.value); },
+		on(event, callback) { handlers[event] = callback; },
+	};
+	const request = {...fields};
+	const element = {
+		...fields, ...network,
+		attr() { return this; }, removeClass() { return this; }, addClass() {}, text() { return this; },
+		find(selector) {
+			if (selector === '[name]') return fields;
+			if (selector.includes('dy_request')) return request;
+			if (selector.includes('dy_network')) return network;
+			return this;
+		},
+	};
+	const bind = runInNewContext(script + '\nselectGateway', {
+		jQuery: selector => selector === '<option>' ? {...element} : element,
+		dyPackageFormFeedback: new WeakMap(), setTimeout() {},
+	});
+	bind();
+	const choose = (id, type, networks) => handlers.click.call({dataset: {id, type, networks: JSON.stringify(networks)}});
+	choose('paguelo_facil_on', 'card-on-site');
+	assert.ok(fields.required);
+	fields.val('test');
+	choose('usdt', 'crypto', {trx: {name: 'Tron'}, eth: {name: 'Ethereum'}});
+	assert.equal(fields.value, '');
+	assert.ok(!fields.required && network.required);
+	assert.deepEqual(network.options, ['trx', 'eth']);
+	choose('usdc', 'crypto', {eth: {name: 'Ethereum'}});
+	assert.deepEqual(network.options, ['eth']);
+	assert.equal(request.value, 'usdc');
+	choose('cuanto', 'card-off-site');
+	assert.ok(!network.required);
+	assert.deepEqual(network.options, []);
+});
+
+test('only Yappy V2 requires a Panamanian phone number with eight digits', () => {
+	let gateway = 'yappy_v2';
+	const data = {country_calling_code: '1', phone: '1234567'};
+	const form = {find: () => ({val: () => gateway, hasClass: () => true})};
+	const invalids = runInNewContext(script + '\ngetPackageCheckoutInvalids', {
+		jQuery() {}, isValidValue: () => true,
+		formToArray: () => Object.entries(data).map(([name, value]) => ({name, value})),
+	});
+	assert.deepEqual([...invalids(form)], ['country_calling_code', 'phone']);
+	gateway = 'yappy_direct';
+	assert.equal(invalids(form).length, 0);
+	gateway = 'yappy_v2';
+	data.country_calling_code = '+507';
+	data.phone = '60000000';
+	assert.equal(invalids(form).length, 0);
+});
+
+test('Yappy restores the same payment button when a pending order becomes ready', async () => {
+	const source = readFileSync(join(__dirname, '../gateways/matrix/yappy/yappy-v2.js'), 'utf8');
+	const button = {hidden: false, addEventListener() {}};
+	const message = {};
+	const root = {querySelector: selector => ({'btn-yappy': button, '[role="status"]': message})[selector]};
+	const states = ['creating', 'uncertain', 'ready'];
+	let poll;
+	runInNewContext(source, {
+		URL, document: {readyState: 'complete', querySelector: () => root},
+		window: {
+			dyYappyV2: {txId: 'test', checkUrl: '/check', uncertain: 'Waiting'},
+			location: {origin: 'https://example.invalid'},
+			customElements: {get: () => true, whenDefined: async () => {}},
+		},
+		fetch: async () => ({ok: true, json: async () => ({success: true, status: 'processing', paymentStatus: states.shift()})}),
+		clearTimeout() {}, setTimeout(callback) { poll = callback; },
+	});
+	await new Promise(resolve => setImmediate(resolve));
+	assert.ok(button.hidden);
+	await poll();
+	assert.ok(button.hidden);
+	await poll();
+	assert.ok(!button.hidden);
+	assert.equal(message.textContent, '');
 });

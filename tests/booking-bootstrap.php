@@ -100,11 +100,13 @@ function wp_remote_retrieve_response_code(array $response): int { return $respon
 function wp_json_encode(mixed $value): string { return json_encode($value, JSON_THROW_ON_ERROR); }
 function dy_get_taxo_names(string $name, int $id): array { return []; }
 function dy_implode_taxo_names(string $name, string $separator, string $icon): string { return ''; }
-function currency_name(): string { return 'USD'; }
+function currency_name(): string { return $GLOBALS['test_currency'] ?? 'USD'; }
 function currency_symbol(): string { return '$'; }
 function dy_get_week_days_abbr(): array { return ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']; }
 function dy_strtotime(string $date): int { return strtotime($date, strtotime('2030-01-01')); }
-function dy_get_taxonomies(string $name): array { return []; }
+function dy_get_taxonomies(string $name): array { return $GLOBALS['test_terms'][$name] ?? []; }
+function get_term_link(object $term): string { return home_url() . '/term/' . $term->term_id; }
+function wp_date(string $format): string { return date($format); }
 function get_locale(): string { return 'en_US'; }
 function is_singular(string $type): bool { return $type === 'packages'; }
 function is_admin(): bool { return false; }
@@ -115,6 +117,7 @@ function add_action(string $hook, callable $callback): void {}
 function add_shortcode(string $name, callable $callback): void {}
 function do_action(string $hook, mixed ...$args): void
 {
+	if ($hook === 'dy_terms_conditions') $GLOBALS['gateway']->terms_conditions();
 	if ($hook === 'dy_prepare_gateway_submission_yappy_v2') $args[0]->accepted = true;
 	if ($hook === 'dy_process_gateway_submission_yappy_v2') $args[0]->status = 'processing';
 }
@@ -159,7 +162,7 @@ function apply_filters(string $hook, mixed $value, mixed ...$args): mixed
 	};
 }
 function home_url(): string { return 'https://example.org'; }
-function rest_url(string $path): string { return home_url() . '/wp-json/' . $path; }
+function rest_url(string $path): string { return ($GLOBALS['test_rest_url'] ?? home_url()) . '/wp-json/' . $path; }
 function get_permalink(): string { return 'https://example.org/room/'; }
 function get_the_permalink(): string { return get_permalink(); }
 function wp_enqueue_script(string $handle, string $url): void { $GLOBALS['scripts'][$handle] = $url; }
@@ -220,6 +223,7 @@ require_once __DIR__ . '/../dy-core/helpers/functions.php';
 require_once __DIR__ . '/../dy-core/helpers/fields.php';
 require_once __DIR__ . '/../dy-core/public/template-parts.php';
 require_once __DIR__ . '/../includes/class-dynamicpackages-fields.php';
+require_once __DIR__ . '/../includes/class-dynamicpackages-pricing.php';
 require_once __DIR__ . '/../includes/class-dynamicpackages-validators.php';
 require_once __DIR__ . '/../includes/class-dynamicpackages-payment-link.php';
 require_once __DIR__ . '/../includes/class-dynamicpackages-resolver.php';
@@ -269,6 +273,7 @@ function start_request(string $method, array $fields): void
 		(new ReflectionProperty(dy_utilities::class, 'cache'))->setValue(null, []);
 	}
 	(new ReflectionProperty(Dynamicpackages_Resolver::class, 'state'))->setValue(null, null);
+	(new ReflectionProperty(Dynamicpackages_Pricing::class, 'cache'))->setValue(null, []);
 	(new ReflectionProperty(Dynamicpackages_Gateways::class, 'cache'))->setValue(null, []);
 	(new ReflectionProperty(Dynamicpackages_Payment_Link::class, 'verified'))->setValue(null, []);
 	(new ReflectionProperty(Dynamicpackages_Submit::class, 'submission_valid'))->setValue(null, null);
@@ -293,7 +298,10 @@ function checkout_fields(): array
 	$page = (new ReflectionClass(Dynamicpackages_Booking_Page::class))->newInstanceWithoutConstructor();
 	$script = $page->checkout_args();
 	$args = json_decode(substr($script, strlen('const defaultCheckoutArgs = '), -1), true, 512, JSON_THROW_ON_ERROR);
-	$fields = array_map('strval', array_filter($args, 'is_scalar'));
+	// JavaScript exports the same scalar payment fields as the transaction adapter.
+	$pricing = Dynamicpackages_Pricing::current();
+	check($args['pricing'] === json_decode(wp_json_encode($pricing), true), 'Checkout pricing differs from the server');
+	$fields = array_map('strval', array_filter($args, 'is_scalar') + $pricing->payment_details());
 	preg_match_all('/type="hidden" name="([^"]+)" value="([^"]*)"/', checkout_form(), $matches);
 	return array_combine($matches[1], $matches[2]) + $fields;
 }

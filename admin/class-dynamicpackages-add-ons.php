@@ -193,7 +193,7 @@ class Dynamicpackages_Taxonomy_Add_Ons
 		if(is_booking_page())
 		{
 			$output = '';
-			$terms = $this->get_add_ons();
+			$terms = Dynamicpackages_Pricing::current()->add_ons;
 			$add_ons_arr = [];
 			$addon_colspan = (!wp_is_mobile()) ? 2 : 1;
 
@@ -392,33 +392,11 @@ class Dynamicpackages_Taxonomy_Add_Ons
 
 
 	public function included_add_ons_arr($output = []) : array {
-		$add_ons_post = secure_post('add_ons');
+		if (!post_has('add_ons')) return $output;
 
-		if (!$this->has_add_ons() || empty($add_ons_post)) {
-			return $output;
-		}
-
-		$add_ons = $this->get_add_ons();
-
-		if (!is_array($add_ons)) {
-			return $output;
-		}
-
-
-		$add_ons_included = array_map(
-			'absint',
-			explode(',', $add_ons_post)
-		);
-
-		foreach ($add_ons as $add_on) {
-			if (in_array($add_on['id'], $add_ons_included, true)) {
-				$output[] = $add_on;
-			}
-		}
-
-		return $output;
+		return array_merge($output, Dynamicpackages_Pricing::current()->selected_add_ons);
 	}
-	
+
 	public function included_add_ons_list(string $separator = '') : string {
 		$included_add_ons = $this->included_add_ons_arr();
 

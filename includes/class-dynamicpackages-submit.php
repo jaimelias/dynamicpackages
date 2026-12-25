@@ -255,6 +255,9 @@ class Dynamicpackages_Submit
 		$data['dy_id'] = $the_id;
 		$data = array_merge($data, $this->flatten_transaction_payload($tx));
 		if ($tx->dy_request !== 'contact') {
+			$pricing = Dynamicpackages_Pricing::current();
+			$data['pax_num'] = $pricing->guest_count;
+			$data['currency_name'] = $pricing->currency;
 			$data['description'] = Dynamicpackages_Booking_Page::get_description($data);
 		}
 
@@ -409,7 +412,7 @@ class Dynamicpackages_Submit
 			$item = dy_gtag_build_item(
 				secure_post('dy_id', 0, 'absint'),
 				secure_post('title'),
-				secure_post('pax_num', 1, 'absint'),
+				max(1, Dynamicpackages_Pricing::current()->guest_count),
 				$value
 			);
 
