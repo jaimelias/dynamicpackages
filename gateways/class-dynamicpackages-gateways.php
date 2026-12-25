@@ -8,6 +8,18 @@ class Dynamicpackages_Gateways
 
 	private static $cache = [];
 
+	// Coupon ownership must survive filtering out an unavailable gateway.
+	public const COUPONS = [
+		'cuanto' => 'CUANTO', 'paypal_me' => 'PAYPAL', 'paguelo_facil_on' => 'PAGUELOFACIL',
+		'yappy_direct' => 'YAPPY', 'yappy_v2' => 'YAPPYV2', 'usdt' => 'USDT', 'usdc' => 'USDC',
+	];
+
+	public static function coupon_gateway(string $code): ?string
+	{
+		$id = array_search(strtoupper($code), self::COUPONS, true);
+		return $id === false ? null : $id;
+	}
+
 	function __construct(string $plugin_id, string|int $version)
 	{
 		$this->plugin_id = $plugin_id;
@@ -98,33 +110,41 @@ class Dynamicpackages_Gateways
 		return $content;
 	}
 
-	private static function supports_payment_type(int $show): bool
+	private static function supports_payment_type(string $id, int $show): bool
 	{
-		return dy_validators::has_deposit() || ($show === 0 && (int) package_field('package_payment') === 0);
+		if (dy_validators::has_deposit()) return true;
+		if ($show !== 0) return false;
+
+		$mode = package_field('package_payment');
+		// Only these two gateways historically defaulted an unset mode to full payment.
+		return $mode === '0' || ($mode === '' && in_array($id, ['paguelo_facil_on', 'yappy_v2'], true));
 	}
 
 	/** Use the same payment mode and final amount when displaying and submitting a gateway. */
 	public static function payment_allowed(
-		float $min, float $max, int $show, float $fee = 0.0, bool $round_estimate = false
+		string $id, float $min, float $max, int $show, float $fee = 0.0
 	): bool {
-		if (is_booking_page() || Dynamicpackages_Submit::is_submission()) {
+		if (!self::supports_payment_type($id, $show)) return false;
+		$submission = Dynamicpackages_Submit::is_submission();
+		if ($submission || is_booking_page()) {
+			if ($submission && !dy_validators::validate_payment_quote()) return false;
 			$amount = dy_utilities::payment_amount($fee);
 		} else {
 			$amount = (float) dy_utilities::starting_at();
 			if ((int) package_field('package_fixed_price') === 0) {
 				$amount *= (int) package_field('package_max_persons');
 			}
-			if ($round_estimate) $amount = round($amount, 2);
+			if (in_array($id, ['paguelo_facil_on', 'yappy_v2'], true)) $amount = round($amount, 2);
 		}
 
-		return $amount >= $min && $amount <= $max && self::supports_payment_type($show);
+		return $amount >= $min && $amount <= $max;
 	}
 
 	// Keep below-minimum options available to the checkout script only. POST checks the final amount.
-	public static function can_offer_with_add_ons(float $min, float $max, int $show, float $fee = 0.0): bool
+	public static function can_offer_with_add_ons(string $id, float $min, float $max, int $show, float $fee = 0.0): bool
 	{
 		return is_booking_page() && $max >= $min && dy_utilities::payment_amount($fee) < $min
-			&& self::supports_payment_type($show) && apply_filters('dy_has_add_ons', false);
+			&& self::supports_payment_type($id, $show) && apply_filters('dy_has_add_ons', false);
 	}
 
 	public function gateway_buttons()
@@ -141,6 +161,7 @@ class Dynamicpackages_Gateways
 			if (isset($obj['min'], $obj['max'])) {
 				[$min, $max] = Dynamicpackages_Pricing::base_limits($obj['min'], $obj['max'], $obj['service_fee'] ?? 0);
 				$limits = sprintf('data-min="%s" data-max="%s"', esc_attr($min), esc_attr($max));
+				if (!empty($obj['service_fee'])) $limits .= ' data-fee="' . esc_attr($obj['service_fee']) . '"';
 				if ($due < $min || $due > $max) $limits .= ' hidden disabled';
 			}
 
@@ -171,18 +192,20 @@ class Dynamicpackages_Gateways
 		
 		$coupon_code = is_booking_page() || Dynamicpackages_Submit::is_submission()
 			? Dynamicpackages_Pricing::current()->coupon_code : '';
-		if ($coupon_code !== '') {
-
-			$coupon_gateways = array_filter($gateways, function ($obj) use ($coupon_code) {
-				return strcasecmp($obj['gateway_coupon'], $coupon_code) === 0;
-			});
-
-			if(is_array($coupon_gateways) && count($coupon_gateways) === 1)
-			{
-				if (isset($gateways['estimate_request']) && is_booking_page() && apply_filters('dy_has_add_ons', false)) {
-					$coupon_gateways['estimate_request'] = $gateways['estimate_request'] + ['fallback' => true];
-				}
-				$gateways = $coupon_gateways;
+		$id = self::coupon_gateway($coupon_code);
+		if ($id === null && $coupon_code !== '') {
+			// Retain support for additional gateways registered by filters.
+			$matches = array_filter($gateways, static fn(array $item): bool =>
+				strcasecmp($item['gateway_coupon'] ?? '', $coupon_code) === 0);
+			if (count($matches) === 1) $id = array_key_first($matches);
+		}
+		if ($id !== null) {
+			$estimate = $gateways['estimate_request'] ?? null;
+			$gateways = isset($gateways[$id]) ? [$id => $gateways[$id]] : [];
+			if ($estimate && !$gateways) {
+				$gateways['estimate_request'] = $estimate;
+			} elseif ($estimate && is_booking_page() && apply_filters('dy_has_add_ons', false)) {
+				$gateways['estimate_request'] = $estimate + ['fallback' => true];
 			}
 		}
 
@@ -208,6 +231,15 @@ class Dynamicpackages_Gateways
 	}
 	
 	
+	public static function payment_subject(string $gateway, float $fee = 0.0): string
+	{
+		return sprintf(
+			__('%s, %s sent you a payment request for %s using %s - %s', 'dynamicpackages'),
+			dy_tx::request_value('first_name'), get_bloginfo('name'),
+			wrap_money_full(dy_utilities::payment_amount($fee)), sanitize_text_field($gateway), secure_post('title')
+		);
+	}
+
 	/** Use the same payment terms for checkout, saved bookings and notifications. */
 	public static function payment_details(): array
 	{
@@ -223,9 +255,13 @@ class Dynamicpackages_Gateways
         }
 
 		$gateways = (array) apply_filters('dy_list_gateways', []);
-		return self::$cache[$cache_key] = !empty($gateways)
-			&& (int) package_field('package_auto_booking') === 1
-			&& dy_utilities::pax_num() <= (int) package_field('package_max_persons')
+		if (!$gateways || (int) package_field('package_auto_booking') !== 1) {
+			return self::$cache[$cache_key] = false;
+		}
+		if (is_booking_page() || Dynamicpackages_Submit::is_submission()) {
+			return self::$cache[$cache_key] = Dynamicpackages_Pricing::current()->is_bookable();
+		}
+		return self::$cache[$cache_key] = dy_utilities::pax_num() <= (int) package_field('package_max_persons')
 			&& dy_utilities::total() > 0;
 	}
 

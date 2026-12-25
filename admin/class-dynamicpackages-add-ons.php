@@ -194,26 +194,11 @@ class Dynamicpackages_Taxonomy_Add_Ons
 		{
 			$output = '';
 			$terms = Dynamicpackages_Pricing::current()->add_ons;
-			$add_ons_arr = [];
+			$add_ons_arr = explode(',', (string) secure_cookie('dy_add_ons_' . get_dy_id()));
 			$addon_colspan = (!wp_is_mobile()) ? 2 : 1;
 
 			if(is_array($terms))
 			{
-				$add_ons_package_id = sprintf(
-					'dy_add_ons_%s',
-					get_dy_id()
-				);
-
-				if(isset($_COOKIE[$add_ons_package_id]))
-				{
-					$add_ons_value = $_COOKIE[$add_ons_package_id];
-
-					if($add_ons_value)
-					{
-						$add_ons_arr = explode(',', $add_ons_value);
-					}
-				}
-
 				$terms_count = count($terms);
 
 				for($x = 0; $x < $terms_count; $x++)
@@ -287,7 +272,16 @@ class Dynamicpackages_Taxonomy_Add_Ons
 		$package_type = dy_utilities::get_package_type($post->ID);
 		$parent_terms = [];
 
-		$pax_idx = max(0, absint(dy_utilities::pax_num()) - 1);
+		$pax_idx = max(0, dy_utilities::pax_num() - 1);
+		$duration = null;
+		$legs = 1;
+		if ($package_type === 'transport') {
+			$end = dy_utilities::end_date();
+			$legs = $end ? 2 : 1;
+			$duration = 1 + dy_utilities::get_multi_day_duration(dy_utilities::start_date(), $end);
+		} elseif (in_array($package_type, ['multi-day', 'rental-per-day'], true)) {
+			$duration = max(1, absint(dy_utilities::get_min_nights()));
+		}
 		
 		$default_language = function_exists('pll_default_language')
 			? pll_default_language()
@@ -340,42 +334,12 @@ class Dynamicpackages_Taxonomy_Add_Ons
 				$price = (float) $add_ons_price['tax_add_ons_c'][$pax_idx][0];
 			}
 			
-			if($add_on_type > 0)
-			{
-				//multi-day or rental per day
-				if($package_type === 'multi-day' || $package_type === 'rental-per-day')
-				{
-					
-					$package_duration = max(1, absint(dy_utilities::get_min_nights()));
-					
-					if($add_on_type === 2)
-					{
-						$package_duration = $package_duration + 1;
-					}
-					
-					$price = $price * $package_duration;
-				}
-				else if($package_type === 'transport')
-				{
-					$package_duration = 1;
-					$start_date = dy_utilities::start_date();
-					$end_date = dy_utilities::end_date();
-					$additional_duration = (int) dy_utilities::get_multi_day_duration($start_date, $end_date);
-					$package_duration = $package_duration + $additional_duration;
-
-					if($add_on_type === 2)
-					{
-						$package_duration = $package_duration + 1;
-					}
-					else if($add_on_type === 3 && !empty($end_date))
-					{
-						$package_duration = 2; //charged each way
-					}
-
-					$price = $price * $package_duration;
-				}
+			if ($add_on_type === 3 && $package_type === 'transport') {
+				$price *= $legs;
+			} elseif ($add_on_type > 0 && $duration !== null) {
+				$price *= $duration + ($add_on_type === 2 ? 1 : 0);
 			}
-			
+
 			if($price > 0)
 			{
 				$output[] = [

@@ -9,14 +9,6 @@
 	$header_form = (is_singular('packages')) ? __('Send Your Request', 'dynamicpackages') : __('Contact Us', 'dynamicpackages');
 	$request_form = (is_singular('packages')) ? 'estimate_request' : 'contact';
 
-	$add_ons_value = '';
-	$add_ons_package_id = 'dy_add_ons_' . get_dy_id();
-	
-	if(isset($_COOKIE[$add_ons_package_id]))
-	{
-		$add_ons_value = $_COOKIE[$add_ons_package_id];
-	}
-
 	$autocomplete_scope = $has_gateway
 		? 'section-payment billing'
 		: 'section-contact';
@@ -59,7 +51,8 @@
 		<!-- Config -->
 		<input type="hidden" name="tx_id" value="" />
 		<input type="hidden" name="dy_request" value="<?php echo esc_attr($request_form); ?>" />
-		<input type="hidden" name="add_ons" value="<?php echo esc_attr($add_ons_value); ?>"/>
+		<input type="hidden" name="add_ons" value=""/>
+		<input type="hidden" name="gateway_fee" value="0"/>
 		<input type="hidden" name="dy_id" value="<?php echo esc_attr(get_dy_id()); ?>"/>
 
 		<?php foreach (['route', 'transport_type'] as $field): ?>

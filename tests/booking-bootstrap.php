@@ -86,6 +86,7 @@ function secure_post(string $key, mixed $default = '', string $sanitize = ''): m
 	if (!post_has($key)) return $default;
 	return $sanitize === 'absint' ? absint($GLOBALS['input'][$key]) : $GLOBALS['input'][$key];
 }
+function secure_cookie(string $key, string $default = ''): string { return $GLOBALS['cookies'][$key] ?? $default; }
 function get_current_blog_id(): int { return $GLOBALS['site_id']; }
 function wp_salt(string $scheme): string { return 'test-only-' . $scheme; }
 function add_query_arg(array $args, string $url): string
@@ -107,6 +108,7 @@ function dy_strtotime(string $date): int { return strtotime($date, strtotime('20
 function dy_get_taxonomies(string $name): array { return $GLOBALS['test_terms'][$name] ?? []; }
 function get_term_link(object $term): string { return home_url() . '/term/' . $term->term_id; }
 function wp_date(string $format): string { return date($format); }
+function current_time(string $format, bool $utc): string { return gmdate('Y-m-d H:i:s'); }
 function get_locale(): string { return 'en_US'; }
 function is_singular(string $type): bool { return $type === 'packages'; }
 function is_admin(): bool { return false; }
@@ -206,8 +208,16 @@ function dy_get_option(string $key, string $default = ''): string { return $GLOB
 function dy_gtag_queue_server_event(mixed ...$args): void {}
 $wpdb = new class {
 	public string $prefix = 'test_';
+	public int $inserts = 0;
+	public ?string $order = null;
 	public function prepare(string $sql, string $name): string { return $sql; }
-	public function get_var(string $sql): string { return '1'; }
+	public function get_var(string $sql): ?string { return str_starts_with($sql, 'SELECT record') ? $this->order : '1'; }
+	public function insert(string $table, array $data): int|false
+	{
+		if (++$this->inserts === 1) return false;
+		$this->order = $data['record'];
+		return 1;
+	}
 };
 
 class Dy_Confirmation_Page { public static function is_confirmation_page(): bool { return false; } }
@@ -301,7 +311,11 @@ function checkout_fields(): array
 	// JavaScript exports the same scalar payment fields as the transaction adapter.
 	$pricing = Dynamicpackages_Pricing::current();
 	check($args['pricing'] === json_decode(wp_json_encode($pricing), true), 'Checkout pricing differs from the server');
-	$fields = array_map('strval', array_filter($args, 'is_scalar') + $pricing->payment_details());
+	$fields = array_map('strval', array_filter($args, 'is_scalar') + $pricing->payment_details() + [
+		'pax_num' => $pricing->guest_count, 'pax_regular' => $pricing->regular['quantity'],
+		'pax_discount' => $pricing->discount['quantity'], 'pax_free' => $pricing->free_quantity,
+		'currency_name' => $pricing->currency,
+	]);
 	preg_match_all('/type="hidden" name="([^"]+)" value="([^"]*)"/', checkout_form(), $matches);
 	return array_combine($matches[1], $matches[2]) + $fields;
 }
@@ -321,7 +335,10 @@ function check_booking_report(string $case, array $form, bool $payment, array $e
 		'tx_id' => 'test-order', 'dy_request' => $payment ? 'yappy_v2' : 'estimate_request',
 		'email' => 'guest@example.org', 'repeat_email' => 'guest@example.org',
 		'first_name' => 'Guest', 'lastname' => 'Test', 'phone' => '60000000', 'country_calling_code' => '507',
-	] + array_fill_keys(['amount', 'regular_amount', 'total', 'outstanding', 'deposit', 'payment_type'], '999') + $form;
+	] + array_fill_keys(['regular_amount', 'outstanding', 'deposit'], '999') + $form;
+	if (!$payment) {
+		$fields['amount'] = $fields['total'] = $fields['payment_type'] = '999';
+	}
 	$transients = $webhook = [];
 	start_request('POST', $fields);
 	check(dy_tx::create('test-order', $fields), "$case transaction creation failed");

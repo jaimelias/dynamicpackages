@@ -364,7 +364,7 @@ class Dynamicpackages_Forms
 
 							if($expiration >= strtotime('today 00:00') || $expiration === 0)
 							{
-								if(!in_array($coupon_code, $gateway_coupon))
+								if (Dynamicpackages_Gateways::coupon_gateway($coupon_code) === null && !in_array($coupon_code, $gateway_coupon, true))
 								{
 									$get_coupon = $coupon_code;
 									break;

@@ -230,12 +230,16 @@ const selectGateway = () => {
 
 		jQuery('#dy_checkout_branding').html(branding);
 		form.removeClass('hidden').find('input[name="dy_request"]').val(id);
+		form.find('input[name="gateway_fee"]').val(this.dataset.fee || '0');
 		dyPackageFormFeedback.get(form[0])?.refresh();
 	});
 };
 
-// Remove binary noise at half-cent ties, including large group amounts.
-const checkoutCents = amount => Math.round(Number((amount * 100).toPrecision(15)));
+// Match add_on_cents in PHP, including ten-decimal precision at half-cent ties.
+const checkoutCents = amount => {
+	const scaled = Math.round(Number((amount * 1e10).toPrecision(15)));
+	return Math.round(scaled / 1e8);
+};
 
 const updateGatewayChoices = (total, initial = false) => {
 	const group = document.getElementById('dy_payment_buttons');
@@ -276,8 +280,7 @@ const updateGatewayChoices = (total, initial = false) => {
 const withSelectedAddOns = (pricing, ids) => {
 	const selected = pricing.add_ons.filter(item => ids.includes(Number(item.id)));
 	const extra = selected.reduce((sum, item) => sum + Number(item.price) * pricing.guest_count, 0);
-	// Match PHP's dollar normalization before settling the entire selection.
-	const cents = checkoutCents(Number(extra.toFixed(10)));
+	const cents = checkoutCents(extra);
 	return {
 		...pricing,
 		selected_add_ons: selected,
@@ -293,6 +296,11 @@ const getUpdatedCheckoutArgs = () => {
 	const {pricing, ...booking} = defaultCheckoutArgs;
 	return {
 		...booking,
+		pax_num: pricing.guest_count,
+		pax_regular: pricing.regular.quantity,
+		pax_discount: pricing.discount.quantity,
+		pax_free: pricing.free_quantity,
+		currency_name: pricing.currency,
 		amount: pricing.booking_total_cents / 100,
 		regular_amount: pricing.list_total_cents / 100,
 		coupon_code: pricing.coupon_code,

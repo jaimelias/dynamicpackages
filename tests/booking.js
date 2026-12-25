@@ -57,6 +57,7 @@ const pricingFixture = (subtotal, due, savings = 0, deposit = 0) => ({
 	booking_total_cents: subtotal, list_total_cents: subtotal + savings, due_now_cents: due,
 	outstanding_cents: subtotal - due, deposit_percent: deposit, payment_type: deposit ? 'deposit' : 'full',
 	discount_cents: savings, guest_count: 1, add_ons_cents: 0, add_ons: [{id: 7, price: 10}],
+	regular: {quantity: 1}, discount: {quantity: 0}, free_quantity: 0, currency: 'USD',
 });
 
 const checkoutWithExtras = (pricing, guests = 1) => {
@@ -95,6 +96,10 @@ test('checkout keeps the server balance and charges selected add-ons in full', (
 });
 
 test('fractional add-ons round once before adding to a full payment or deposit', () => {
+	const precise = checkoutWithExtras({...pricingFixture(300, 300), add_ons: [{id: 7, price: 1.00499999995}]});
+	assert.equal(precise([7]).total, 4.01);
+	const large = checkoutWithExtras({...pricingFixture(300, 300), add_ons: [{id: 7, price: 28415.66499999995}]});
+	assert.equal(large([7]).total, 28418.67);
 	const add_ons = [{id: 7, price: 7.145}, {id: 8, price: 1.005}];
 	const full = checkoutWithExtras({...pricingFixture(2500, 2500, 2500), add_ons})([7]);
 	assert.equal(full.total, 32.15);
@@ -197,7 +202,7 @@ test('changing add-ons updates limits and clears an ineligible selection without
 
 test('the rendered prices, form and analytics use the same current quote on retries', () => {
 	const pricing = {
-		...pricingFixture(1359, 340, 151, 25), guest_count: 3, coupon_code: 'special rate', coupon_percent: 10,
+		...pricingFixture(1359, 340, 151, 25), guest_count: 3, discount: {quantity: 1}, free_quantity: 1, coupon_code: 'special rate', coupon_percent: 10,
 		add_ons: [{id: 7, price: 7.145}, {id: 8, price: 1.005}],
 	};
 	const fields = pricing.add_ons.map(({id}) => ({value: '1', dataset: {id: String(id)}}));
@@ -217,7 +222,7 @@ test('the rendered prices, form and analytics use the same current quote on retr
 		prev() { return this; }, attr: () => '', text() {},
 	};
 	const api = runInNewContext(script + '\n({addOnsCalc, getUpdatedCheckoutArgs, populateCheckoutForm, getCheckoutEventArgs})', {
-		defaultCheckoutArgs: {pricing, pax_num: 3, currency_name: 'USD'},
+		defaultCheckoutArgs: {pricing},
 		document: {getElementById: () => null},
 		jQuery(selector) {
 			if (selector === '<input>') return {attr: input => input};
@@ -239,6 +244,7 @@ test('the rendered prices, form and analytics use the same current quote on retr
 		assert.equal(values.total, selected ? 27.85 : 3.4);
 		assert.equal(values.outstanding, 10.19);
 		assert.equal(values.coupon_code, 'special rate');
+		assert.deepEqual([values.pax_regular, values.pax_discount, values.pax_free, values.pax_num], [1, 1, 1, 3]);
 		assert.equal(display['.dy_calc_amount'], values.amount);
 		assert.equal(display['.dy_calc_total'], values.total);
 		assert.equal(event.value, values.amount);
@@ -432,12 +438,14 @@ test('switching gateways clears card details and replaces crypto network choices
 		on(event, callback) { handlers[event] = callback; },
 	};
 	const request = {...fields};
+	const fee = {...fields};
 	const element = {
 		...fields, ...network,
 		attr() { return this; }, removeClass() { return this; }, addClass() {}, text() { return this; },
 		find(selector) {
 			if (selector === '[name]') return fields;
 			if (selector.includes('dy_request')) return request;
+			if (selector.includes('gateway_fee')) return fee;
 			if (selector.includes('dy_network')) return network;
 			return this;
 		},
@@ -461,6 +469,10 @@ test('switching gateways clears card details and replaces crypto network choices
 	choose('cuanto', 'card-off-site');
 	assert.ok(!network.required);
 	assert.deepEqual(network.options, []);
+	handlers.click.call({dataset: {id: 'paypal_me', type: 'alt', fee: '3.5'}});
+	assert.equal(fee.value, '3.5');
+	choose('cuanto', 'card-off-site');
+	assert.equal(fee.value, '0');
 });
 
 test('only Yappy V2 requires a Panamanian phone number with eight digits', () => {
@@ -504,4 +516,36 @@ test('Yappy restores the same payment button when a pending order becomes ready'
 	await poll();
 	assert.ok(!button.hidden);
 	assert.equal(message.textContent, '');
+});
+
+test('Yappy checks the server at zero and only offers a retry on confirmed expiry', async () => {
+	const source = readFileSync(join(__dirname, '../gateways/matrix/yappy/yappy-v2.js'), 'utf8');
+	for (const paymentStatus of ['approved', 'uncertain', 'expired']) {
+		const button = {addEventListener() {}};
+		const timer = {};
+		const root = {querySelector: selector => ({'btn-yappy': button, '#dy-yappy-v2-timer-text': timer})[selector]};
+		const expiresAt = Math.floor(Date.now() / 1000) - 1;
+		let checks = 0, retries = 0, reloads = 0, poll;
+		runInNewContext(source, {
+			URL, document: {readyState: 'complete', querySelector: () => root},
+			window: {
+				dyYappyV2: {txId: 'test', checkUrl: '/check', expiresAt, paymentStatus: 'ready'},
+				location: {origin: 'https://example.invalid', reload() { reloads++; }},
+				customElements: {get: () => true, whenDefined: async () => {}},
+			},
+			fetch: async () => {
+				checks++;
+				const status = paymentStatus === 'approved' ? 'success' : 'processing';
+				return {ok: true, json: async () => ({success: true, status, paymentStatus, expiresAt})};
+			},
+			dyAlert() { retries++; }, setInterval() {}, clearInterval() {},
+			clearTimeout() {}, setTimeout(callback) { poll = callback; },
+		});
+		await new Promise(resolve => setImmediate(resolve));
+		assert.equal(timer.textContent, '00:00');
+		assert.equal(checks, 1);
+		assert.equal(reloads, paymentStatus === 'approved' ? 1 : 0);
+		assert.equal(retries, paymentStatus === 'expired' ? 1 : 0);
+		assert.equal(Boolean(poll), paymentStatus === 'uncertain');
+	}
 });

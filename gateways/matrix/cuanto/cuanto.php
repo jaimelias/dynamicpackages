@@ -36,7 +36,7 @@ class cuanto{
 		$this->background_color = '#8CD0C5';
 		$this->plugin_dir_url = plugin_dir_url(__DIR__);
 		$this->icon = '<span class="dashicons dashicons-cart"></span>';
-		$this->gateway_coupon = 'CUANTO';
+		$this->gateway_coupon = Dynamicpackages_Gateways::COUPONS[$this->id];
 	}
 
 	public function register_dy_request_type (array $request_types): array {
@@ -65,17 +65,11 @@ class cuanto{
 		});
 	}
 
-	public function subject()
+	public function subject(): string
 	{
-		$cache_key = $this->id . '_subject_' . secure_post('tx_id');
-		
-		if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-        
-		return self::$cache[$cache_key] = sprintf(__('%s, %s sent you a payment request for %s using %s - %s', 'dynamicpackages'), dy_tx::request_value('first_name'), get_bloginfo('name'), wrap_money_full(dy_utilities::total()), sanitize_text_field($this->name), secure_post('title'));
+		return Dynamicpackages_Gateways::payment_subject($this->name);
 	}
-	
+
 	public function label_notes()
 	{
 		return sprintf(__('%s Payment Instructions', 'dynamicpackages'), $this->name);
@@ -129,7 +123,7 @@ class cuanto{
 	public function is_valid(): bool
 	{
 		return self::$cache[$this->id . '_is_valid'] ??= $this->is_active()
-			&& Dynamicpackages_Gateways::payment_allowed(1, $this->max, $this->show);
+			&& Dynamicpackages_Gateways::payment_allowed($this->id, 1, $this->max, $this->show);
 	}
 
 	public function settings_init()
@@ -215,7 +209,7 @@ class cuanto{
 
 		$min = 1;
 		$max = $this->max;
-		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show)))
+		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($this->id, $min, $max, $this->show)))
 		{
 			if(is_singular('packages'))
 			{

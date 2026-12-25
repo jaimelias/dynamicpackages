@@ -16,6 +16,11 @@ function get_bloginfo(string $name): string { return 'Test'; }
 function wp_parse_url(string $url, int $component): string { return parse_url($url, $component); }
 function wp_is_mobile(): bool { return false; }
 function the_permalink(): void { echo get_permalink(); }
+function get_the_terms(int $id, string $name): array { return $GLOBALS['test_terms'][$name] ?? []; }
+function get_term_meta(int $id, string $key, bool $single): string
+{
+	return $key === 'tax_add_ons_type' ? (string) $id : wp_json_encode(['tax_add_ons_c' => [[10]]]);
+}
 
 function checkout_page(): string
 {
@@ -102,6 +107,7 @@ function check_gateway_submission(string $case, array $form, float $payment, boo
 		if ($allowed) {
 			$message = $channel->message();
 			check(str_contains($message, wrap_money_full($payment)), "$case incorrect $id message");
+			check(str_contains($channel->subject(), wrap_money_full($payment)), "$case incorrect $id payment subject");
 			if ($id === 'paypal_me') {
 				check(str_contains($message, '/merchant/' . number_format($payment, 2, '.', '') . '"'), "$case incorrect PayPal link");
 			}
@@ -173,6 +179,8 @@ foreach ([
 		foreach ([0, $name === 'fractional add-on' ? 7.15 : 10 * $pax] as $extra) {
 			$form['add_ons'] = $extra ? '7' : '';
 			$payment = round($due + $extra, 2);
+			$form['amount'] = (string) round($amount + $extra, 2);
+			$form['total'] = (string) $payment;
 			check_gateway_submission("$case with $extra extras", $form, $payment, $payment >= 1 && $payment <= $maximum);
 			check_booking_report("$case with $extra extras", $form, true, [
 				'dy_force' => $mode, 'enable_payment' => $force_payment,
@@ -234,7 +242,8 @@ start_request('GET', ['start_date' => '2030-01-01', 'pax_regular' => '1', 'pax_d
 $quote = Dynamicpackages_Pricing::current();
 check($quote->regular['unit_cents'] === 6300 && $quote->discount['unit_cents'] === 3150, 'Incorrect nightly rates');
 
-foreach ([[5, 67108.915, 33554458], [11, 50878.755, 55966631]] as [$guests, $price, $expected]) {
+foreach ([[5, 67108.915, 33554458], [11, 50878.755, 55966631], [1, 1.00499999995, 101],
+	[1, 28415.66499999995, 2841567]] as [$guests, $price, $expected]) {
 	$add_ons = [['id' => 7, 'price' => $price]];
 	start_request('POST', ['dy_request' => 'cuanto', 'start_date' => $start, 'pax_regular' => $guests, 'add_ons' => '7']);
 	check(Dynamicpackages_Pricing::current()->add_ons_cents === $expected, 'Large half-cent add-on rounded down');
@@ -282,20 +291,29 @@ foreach (['100', '103.50'] as $limit) {
 	check($paypal->show() === $allowed, 'PayPal limits ignored the service fee');
 	if ($allowed) {
 		add_filter('dy_list_gateways', static fn(): array => $paypal->add_gateway([]));
-		check(str_contains($gateway->gateway_buttons(), 'data-max="100"'), 'Incorrect PayPal limit on button');
+		$buttons = $gateway->gateway_buttons();
+		check(str_contains($buttons, 'data-max="100"') && str_contains($buttons, 'data-fee="3.5"'), 'Incorrect PayPal limit or fee on button');
 	}
-	start_request('POST', ['dy_request' => 'paypal_me'] + $form);
+	start_request('POST', ['dy_request' => 'paypal_me', 'gateway_fee' => '3.5'] + $form);
 	(new ReflectionProperty($paypal, 'cache'))->setValue(null, []);
 	$context = (object) ['accepted' => false];
 	$paypal->prepare_submission($context);
 	check($context->accepted === $allowed && dy_utilities::payment_amount() === 100.0, 'Incorrect PayPal submission');
-	if ($allowed) check(str_contains($paypal->message(), '/103.50'), 'Incorrect fee-inclusive payment link');
+	if ($allowed) {
+		check(str_contains($paypal->message(), '/103.50'), 'Incorrect fee-inclusive payment link');
+		check(str_contains($paypal->subject(), wrap_money_full(103.50)), 'Incorrect fee-inclusive PayPal subject');
+		start_request('POST', ['dy_request' => 'paypal_me'] + $form);
+		(new ReflectionProperty($paypal, 'cache'))->setValue(null, []);
+		$context = (object) ['accepted' => false];
+		$paypal->prepare_submission($context);
+		check(!$context->accepted && dy_errors::$status === 409, 'Changed PayPal fee accepted');
+	}
 }
 foreach ([36.22, 36.23, 103.50] as $limit) {
 	[$low, $high] = Dynamicpackages_Pricing::base_limits($limit, $limit, 3.5);
 	foreach ([$low - 0.01, $low, $high, $high + 0.01] as $value) {
 		$value = round($value, 2);
-		check(($value >= $low && $value <= $high) === (round($value * 1.035, 2) === $limit),
+		check(($value >= $low && $value <= $high) === (round($value + round($value * 0.035, 2), 2) === $limit),
 			'Browser limits differ from the final PayPal amount');
 	}
 }
@@ -316,5 +334,104 @@ start_request('POST', ['dy_request' => 'yappy_v2', 'country_calling_code' => '1'
 $context = (object) ['accepted' => false];
 $yappy->prepare_submission($context);
 check(!$context->accepted && dy_errors::has_errors(), 'Yappy accepted a non-Panamanian phone number');
+
+// Use separate package IDs for each price chart to simulate independent requests.
+$base = [
+	'package_type' => '0', 'package_duration' => '1', 'package_auto_booking' => '1', 'package_payment' => '0',
+	'package_day_sun' => '', 'package_day_mon' => '', 'package_disabled_dates_api' => '',
+];
+foreach ($channels as $id => $channel) {
+	$options[$id . '_show'] = '0';
+	$options[$id . '_max'] = '250';
+	$channel->init();
+}
+$add_ons = [['id' => 7, 'price' => 10]];
+foreach ([90, 0] as $rate) {
+	$packages[++$post->ID] = $base + ['package_price_chart' => wp_json_encode(['price_chart' => [[100, $rate]]])];
+	start_request('GET', $booking + ['pax_discount' => '1']);
+	$fields = ['amount' => '170', 'total' => '170', 'add_ons' => '7'] + checkout_fields();
+	foreach ($channels as $id => $channel) {
+		start_request('POST', ['dy_request' => $id] + $fields);
+		(new ReflectionProperty($channel, 'cache'))->setValue(null, []);
+		check(dy_utilities::payment_amount() === ($rate ? 210.0 : 20.0), "Unexpected $id revised price");
+		check(!dy_validators::validate_booking_details() && dy_errors::$status === 409 && !$channel->show(),
+			"$id accepted a stale checkout");
+	}
+	if (!$rate) {
+		start_request('POST', ['dy_request' => 'cuanto', 'amount' => '20', 'total' => '20'] + $fields);
+		check(!dy_validators::validate_quote() && !dy_validators::validate_booking_details(), 'Extras made a missing rate payable');
+	}
+}
+
+$add_ons = [];
+$packages[++$post->ID] = $base + [
+	'package_price_chart' => wp_json_encode(['price_chart' => [[200]]]),
+	'package_coupons' => wp_json_encode(['coupons' => [['paypal', 50]]]),
+];
+$options['paypal_me_max'] = '100';
+$paypal->init();
+start_request('GET', $booking + ['coupon_code' => 'PAYPAL']);
+$choices = [];
+foreach ($channels as $channel) {
+	(new ReflectionProperty($channel, 'cache'))->setValue(null, []);
+	$choices = $channel->add_gateway($choices);
+}
+check(isset($choices['cuanto']) && !isset($choices['paypal_me']), 'Expected a PayPal fee above the limit');
+check(array_keys($gateway->list_gateways($gateway->estimate->add_gateway($choices))) === ['estimate_request'],
+	'Unavailable PayPal coupon offered another payment method');
+$fields = checkout_fields();
+start_request('POST', ['dy_request' => 'cuanto'] + $fields);
+check(!dy_validators::validate_booking_details() && dy_errors::$status === 409, 'PayPal coupon accepted by Cuanto');
+start_request('POST', ['dy_request' => 'estimate_request'] + $fields);
+check(dy_validators::validate_booking_details(), 'Coupon prevented a quote request');
+
+$three_dollars = $base + ['package_price_chart' => wp_json_encode(['price_chart' => [[3]]])];
+$packages[++$post->ID] = $three_dollars;
+start_request('GET', $booking);
+check(dy_utilities::payment_amount(3.5) === 3.11, 'PayPal fee lost a half cent');
+check(Dynamicpackages_Pricing::base_limits(1, 3.10, 3.5)[1] === 2.99, 'Fee-inclusive limit rounded down');
+$packages[++$post->ID] = ['package_payment' => ''] + $three_dollars;
+start_request('GET', $booking);
+foreach ($channels as $id => $channel) {
+	(new ReflectionProperty($channel, 'cache'))->setValue(null, []);
+	check($channel->show() === in_array($id, ['yappy_v2', 'paguelo_facil_on'], true), "$id changed the unset payment mode");
+}
+
+check(dy_utilities::get_multi_day_duration(strtotime('2030-01-01'), strtotime('2030-01-04')) === 3,
+	'Transport duration ignored the return date');
+check(dy_utilities::get_multi_day_duration(strtotime('2030-01-01'), false) === 0, 'One-way transport gained extra days');
+$test_terms['package_add_ons'] = array_map(static fn(int $type): object =>
+	(object) ['term_id' => $type, 'name' => 'Transport extra', 'description' => ''], [1, 2, 3]);
+foreach (['' => [10, 20, 10], '2030-01-04' => [40, 50, 20]] as $return => $prices) {
+	$packages[++$post->ID] = ['package_type' => '4'] + $base;
+	start_request('GET', ['start_date' => '2030-01-01', 'end_date' => $return, 'pax_regular' => '1']);
+	$extras = new Dynamicpackages_Taxonomy_Add_Ons();
+	check(array_column($extras->get_add_ons(), 'price') === array_map('floatval', $prices), 'Incorrect duration or per-leg charge');
+}
+unset($test_terms);
+
+// Fail the first in-memory order write and retry the same unlaunched Yappy checkout.
+$packages[++$post->ID] = $three_dollars;
+start_request('GET', $booking);
+$fields = [
+	'dy_request' => 'yappy_v2', 'tx_id' => 'pending-order',
+	'email' => 'guest@example.org', 'repeat_email' => 'guest@example.org',
+	'first_name' => 'Guest', 'lastname' => 'Test', 'phone' => '60000000', 'country_calling_code' => '507',
+] + checkout_fields();
+$transients = [];
+$submit = new Dynamicpackages_Submit();
+foreach ([false, true, true] as $attempt => $expected) {
+	start_request('POST', $fields);
+	if (!$attempt) check(dy_tx::create('pending-order', $fields), 'Could not create pending order');
+	(new ReflectionProperty(dy_validators::class, 'cache'))->setValue(null, ['dy_validate_quote_' . get_dy_id() => false]);
+	add_filter('dy_store_deferred_notifications', [$yappy, 'store_deferred_notifications']);
+	check($submit->send_data() === $expected, 'Unexpected Yappy preparation result');
+	check(dy_tx::get_stored_tx('pending-order')->status === ($expected ? 'processing' : 'started'),
+		'Incomplete Yappy payment became launchable');
+}
+$order = Dy_Yappy_V2_Store::find_by_tx_id('pending-order');
+check($wpdb->inserts === 2 && $order['state'] === 'new' && $order['amount'] === '3.00'
+	&& $order['notifications']['webhook']['payload']['total'] === 3
+	&& $order['notifications']['email']['to'] === 'guest@example.org', 'Yappy retry lost or repeated order preparation');
 
 echo "Booking pricing checks passed.\n";

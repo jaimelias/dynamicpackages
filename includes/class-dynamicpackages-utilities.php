@@ -90,20 +90,15 @@ class dy_utilities {
 		return self::$cache[$cache_key] =  strtotime($end_date.' 00:00:00');
 	}
 
-	public static function get_multi_day_duration($strtotime_start, $strtotime_end)
+	public static function get_multi_day_duration(int|false $start, int|false $end): int
 	{
-		// No end date or end < start → 0 days
-		if ($strtotime_end === false || !$strtotime_start === false || $strtotime_end < $strtotime_start) {
-			return 0;
-		}
+		if ($start === false || $end === false || $end <= $start) return 0;
 
-		$secondsPerDay = 24 * 60 * 60;
-		// Exclusive difference in full days
-		$dayDiff = floor(($strtotime_end - $strtotime_start) / $secondsPerDay);
-
-		return (int) max(0, $dayDiff);
+		// Calendar days can be shorter or longer than 24 hours.
+		$from = new DateTimeImmutable(date('Y-m-d', $start));
+		$to = new DateTimeImmutable(date('Y-m-d', $end));
+		return (int) $from->diff($to)->days;
 	}
-
 
 	public static function min_range($the_id = null)
 	{
@@ -710,78 +705,30 @@ class dy_utilities {
 			$duration = min($additional_time, $duration_max);
 		}
 
-		$start_date = dy_tx::request_value('start_date');
-		$start_date_to = date('Y-m-d', strtotime($start_date . " +$duration days"));
-		$start_dates_range = self::get_date_range($start_date, $start_date_to, false); //clientes from and to array of dates e.g. ["2026-12-03"] or ["2026-12-03", "2026-12-04"]
-		$seasons = self::get_package_hot_chart('package_seasons_chart');
-		$duration_arr = [];
+		$seasons = self::get_package_hot_chart('package_seasons_chart')['seasons_chart'] ?? [];
+		$minimum = $duration;
+		foreach ((array) $seasons as $season) {
+			if (!is_array($season) || !isset($season[1], $season[2], $season[3])
+				|| (int) $season[3] <= $minimum || !is_valid_date($season[1]) || !is_valid_date($season[2])) {
+				continue;
+			}
 
-		
-		if(is_array($seasons))
-		{
-			if(array_key_exists('seasons_chart', $seasons))
-			{
-				$seasons = $seasons['seasons_chart'];
-
-				if(!is_array($seasons) || count($seasons) === 0) {
-					return self::$cache[$cache_key] = $duration;
-				}
-				
-				for($s = 0; $s < count($seasons); $s++)
-				{
-					if(
-						!is_array($seasons[$s]) ||
-						!isset($seasons[$s][1]) ||
-						!isset($seasons[$s][2]) ||
-						!isset($seasons[$s][3])
-					) continue;
-
-					$from_season = $seasons[$s][1];
-					$to_season = $seasons[$s][2];
-
-					if(!is_valid_date($from_season) || !is_valid_date($to_season)) {
-						continue;
-					}
-
-					$duration_season = (int) $seasons[$s][3];
-
-					if($duration_season < $duration) {
-						continue;
-					}
-
-					$seasons_dates_range = self::get_date_range($from_season, $to_season, false);
-					
-					if(!is_array($seasons_dates_range) || count($seasons_dates_range) === 0)
-					{
-						continue;
-					}
-
-					foreach($start_dates_range as $date)
-					{
-						if(in_array($date, $seasons_dates_range))
-						{
-							$duration_arr[] = $duration_season;
-							break;
-						}
-					}
-				}
+			// Only the dates originally requested determine the seasonal minimum.
+			$days = self::booking_days($duration);
+			if (array_intersect($days, self::get_date_range($season[1], $season[2], false))) {
+				$minimum = (int) $season[3];
 			}
 		}
-		
-		//seasonal duration must override max_duration and additional_time
-		if(count($duration_arr) > 0)
-		{
-			$max_duration = max($duration_arr);
-			
-			if($max_duration > $duration)
-			{
-				$duration = $max_duration;
-			}					
-		}
-		
-		return self::$cache[$cache_key] = $duration;
+
+		return self::$cache[$cache_key] = $minimum;
 	}
 
+	private static function booking_days(int $duration): array
+	{
+		$start = dy_tx::request_value('start_date');
+		$key = 'booking_days_' . $start . '_' . $duration;
+		return self::$cache[$key] ??= self::get_date_range($start, date('Y-m-d', strtotime($start . " +$duration days")), false);
+	}
 
 	public static function get_season($start_date)
 	{
@@ -816,25 +763,20 @@ class dy_utilities {
 		}
 	}
 	
-	public static function get_range_week_day_surcharges($days) {
-		
-		$output = [];
+	public static function get_range_week_day_surcharges($days): array
+	{
+		if (!is_array($days) || !$days) return [];
+
+		$key = 'weekday_surcharges_' . get_dy_id() . '_' . implode(',', $days);
+		if (isset(self::$cache[$key])) return self::$cache[$key];
+
 		$surcharges = self::get_week_day_surcharges();
-
-		if(is_array($days))
-		{
-			$count_days = count($days);
-			
-			for($x = 0; $x < $count_days; $x++)
-			{
-				$week_day = intval(date('w', strtotime($days[$x])));
-				$week_day = ($week_day === 0) ?  6 : $week_day - 1;
-				$output[] = $surcharges[$week_day];
-			}
+		$output = [];
+		foreach ($days as $day) {
+			$output[] = $surcharges[(int) date('N', strtotime($day)) - 1];
 		}
-
-		return $output;
-	}	
+		return self::$cache[$key] = $output;
+	}
 
 	public static function get_price_occupancy($type = null)
 	{
@@ -850,9 +792,7 @@ class dy_utilities {
 	{
 		$chart = self::get_package_hot_chart('package_occupancy_chart');
 		$duration = self::get_min_nights() ?? 1;
-		$start = dy_tx::request_value('start_date');
-		$end = date('Y-m-d', strtotime($start . " +{$duration} days"));
-		$days = self::get_date_range($start, $end, false);
+		$days = self::booking_days($duration);
 		if (!is_array($chart) || !is_array(self::get_package_hot_chart('package_seasons_chart'))
 			|| !is_array($days) || count($days) != $duration) {
 			return [];
@@ -914,7 +854,7 @@ class dy_utilities {
 	{
 		$price = self::package_rate($sum, $type);
 		if ($regular === null && dy_validators::validate_coupon()) {
-			$price *= (100 - self::get_active_coupon_params()->discount) / 100;
+			$price *= Dynamicpackages_Pricing::coupon_factor(self::get_active_coupon_params()->discount);
 		}
 		return $price;
 	}
@@ -926,77 +866,30 @@ class dy_utilities {
 		if (isset(self::$cache[$cache_key])) return self::$cache[$cache_key];
 
 		$package_type = self::get_package_type();
-		$occupancy_price = ($package_type === 'multi-day') ? self::get_price_occupancy($type) : 0;
-		$sum = $sum + $occupancy_price;
-		$start_date = dy_tx::request_value('start_date');
-		$week_days_to_surcharge = array($start_date);
-		$one_way_surcharge = (float) package_field('package_one_way_surcharge');
-
-		if($package_type === 'transport')
-		{
-			$sum_arr = [$sum];
-
-			$end_date = dy_tx::request_value('end_date');
-
-			if(is_valid_date($start_date))
-			{
-				if(is_valid_date($end_date))
-				{
-					$sum_arr[] = $sum;
-					$week_days_to_surcharge[] = $end_date;
-				}
-
-				$surcharges_arr = self::get_range_week_day_surcharges($week_days_to_surcharge);
-
-				if(is_array($surcharges_arr))
-				{
-					if(count($surcharges_arr) > 0)
-					{
-						for($x = 0; $x < count($surcharges_arr); $x++)
-						{
-							$surcharges = (floatval($surcharges_arr[$x]) > 0) ? floatval($surcharges_arr[$x]) : 0;
-							$surcharge_percentage = ($surcharges > 0) ? (($surcharges_arr[$x]/100) * $sum_arr[$x]) : 0;
-							$sum_arr[$x] =  $sum_arr[$x] + $surcharge_percentage;
-						}
-
-						$sum = array_sum($sum_arr);
-					}
-				}
-
-				if(!is_valid_date($end_date) && $one_way_surcharge > 0.0)
-				{
-					$one_way_surcharge = ($one_way_surcharge / 100) * $sum;
-					$sum += $one_way_surcharge;
-				}
-			}
+		if ($package_type === 'multi-day') {
+			return self::$cache[$cache_key] = $sum + self::get_price_occupancy($type);
 		}
-		else
-		{
-			if(($package_type === 'rental-per-hour' || $package_type === 'rental-per-day'))
-			{
 
-				$effective_duration = max(1, absint(self::get_min_nights()) );
-
-				$sum = $sum * $effective_duration;
-			}
-
-			if($package_type !== 'multi-day')
-			{
-				$surcharges_arr = self::get_range_week_day_surcharges($week_days_to_surcharge);
-
-				if(is_array($surcharges_arr))
-				{
-					if(count($surcharges_arr) === 1)
-					{
-						$surcharge = floatval($surcharges_arr[0]);
-						$surcharge_percentage = ($surcharge > 0) ? (($surcharge/100) * $sum) : 0;
-						$sum = $sum + $surcharge_percentage;
-					}
-				}
-			}
+		$start = dy_tx::request_value('start_date');
+		$days = [$start];
+		if ($package_type === 'transport') {
+			if (!is_valid_date($start)) return self::$cache[$cache_key] = $sum;
+			$end = dy_tx::request_value('end_date');
+			if (is_valid_date($end)) $days[] = $end;
+		} elseif (in_array($package_type, ['rental-per-hour', 'rental-per-day'], true)) {
+			$sum *= max(1, absint(self::get_min_nights()));
 		}
-		
-		return self::$cache[$cache_key] = $sum;
+
+		$total = 0.0;
+		foreach (self::get_range_week_day_surcharges($days) as $surcharge) {
+			$total += $sum + (max(0, $surcharge) / 100) * $sum;
+		}
+		if ($package_type === 'transport' && count($days) === 1) {
+			$one_way = max(0, (float) package_field('package_one_way_surcharge'));
+			$total += ($one_way / 100) * $total;
+		}
+
+		return self::$cache[$cache_key] = $total;
 	}
 
 	public static function get_deposit()

@@ -49,7 +49,7 @@ final class Dynamicpackages_Pricing
 		// Apply the coupon to raw unit rates before multiplying by each group's size.
 		$list_regular = dy_utilities::get_price_regular('regular');
 		$list_discount = $children ? dy_utilities::get_price_discount('regular') : 0.0;
-		$factor = (100 - $this->coupon_percent) / 100;
+		$factor = self::coupon_factor($this->coupon_percent);
 		$regular = $list_regular * $factor;
 		$discount = $list_discount * $factor;
 		$regular_total = $regular * $adults;
@@ -81,9 +81,7 @@ final class Dynamicpackages_Pricing
 			$sum += $this->guest_count * (float) ($item['price'] ?? 0);
 		}
 		$this->selected_add_ons = $items;
-		// At large half-cent ties PHP versions disagree on the last binary digit.
-		// Keep 15 significant digits, matching checkoutCents in the browser.
-		$this->add_ons_cents = $items ? self::cents((float) sprintf('%.15H', $sum)) : 0;
+		$this->add_ons_cents = $items ? self::add_on_cents($sum) : 0;
 		$this->booking_total_cents = is_booking_page() || Dynamicpackages_Submit::is_submission()
 			? $this->subtotal_cents + $this->add_ons_cents
 			: self::cents(dy_utilities::starting_at());
@@ -93,7 +91,7 @@ final class Dynamicpackages_Pricing
 		$this->deposit_percent = $deposit ? dy_utilities::get_deposit() : 0.0;
 		$this->payment_type = $deposit ? ($GLOBALS['dy_payment_type'] ?? 'deposit') : 'full';
 		$this->package_due_cents = $deposit && $this->deposit_percent < 100
-			? $this->deposit_cents() : $this->subtotal_cents;
+			? self::percentage_cents($this->subtotal_cents, $this->deposit_percent) : $this->subtotal_cents;
 		$this->due_now_cents = $this->package_due_cents + $this->add_ons_cents;
 		$this->outstanding_cents = $this->booking_total_cents - $this->due_now_cents;
 	}
@@ -102,6 +100,14 @@ final class Dynamicpackages_Pricing
 	{
 		// Settle in dollars first. Scaling before rounding changes some large half-cent ties.
 		return (int) round(dy_utilities::round_amount($amount) * 100);
+	}
+
+	private static function add_on_cents(float $amount): int
+	{
+		// Match checkoutCents. Normalize the sum to ten decimal places before
+		// settling it in cents. Fifteen significant digits remove binary noise.
+		$scaled = round((float) sprintf('%.15H', $amount * 1e10));
+		return (int) round($scaled / 1e8);
 	}
 
 	private static function line(int $quantity, float $unit, float $total): array
@@ -120,27 +126,49 @@ final class Dynamicpackages_Pricing
 		return $children && $discount <= 0 ? 0 : self::cents($regular + $discount);
 	}
 
-	private function deposit_cents(): int
+	public static function coupon_factor(float $percent): float
 	{
-		// Apply the decimal percentage to settled package cents without losing half-cent ties.
-		$parts = explode('e', strtolower((string) $this->deposit_percent));
+		return (100 - $percent) / 100;
+	}
+
+	public function is_bookable(): bool
+	{
+		$min = (int) package_field('package_min_persons');
+		return $this->subtotal_cents > 0 && $this->regular['quantity'] > 0 && $this->regular['subtotal_cents'] > 0
+			&& $min > 0 && $this->guest_count >= $min && $this->guest_count <= (int) package_field('package_max_persons');
+	}
+
+	/** Only compare the displayed quote. All amounts used for payment come from this object. */
+	public function matches_checkout(): bool
+	{
+		$amount = secure_post('amount');
+		$due = secure_post('total');
+		return is_numeric($amount) && (float) $amount === $this->booking_total_cents / 100.0
+			&& is_numeric($due) && (float) $due === $this->payment_amount()
+			&& secure_post('currency_name') === $this->currency
+			&& secure_post('payment_type') === $this->payment_type;
+	}
+
+	/** Apply a decimal percentage to settled cents, including exact half-cent ties. */
+	private static function percentage_cents(int $cents, float $percent): int
+	{
+		$parts = explode('e', strtolower((string) $percent));
 		$decimals = strlen(explode('.', $parts[0])[1] ?? '') - (int) ($parts[1] ?? 0);
 		$scale = 10 ** $decimals;
-		return (int) round($this->subtotal_cents * round($this->deposit_percent * $scale) / (100 * $scale));
+		return (int) round($cents * round($percent * $scale) / (100 * $scale));
 	}
 
 	/** Gateway fees apply only to the amount requested by that gateway. */
 	public function payment_amount(float $service_fee = 0.0): float
 	{
-		$due = $this->due_now_cents / 100.0;
-		if ($service_fee <= 0) return $due;
+		if ($service_fee <= 0) return $this->due_now_cents / 100.0;
 
-		return $this->gateway_amounts[(string) $service_fee] ??= self::with_fee($due, $service_fee);
+		return $this->gateway_amounts[(string) $service_fee] ??= self::with_fee($this->due_now_cents, $service_fee);
 	}
 
-	private static function with_fee(float $amount, float $percent): float
+	private static function with_fee(int $cents, float $percent): float
 	{
-		return round($amount * (1 + $percent / 100), 2);
+		return ($cents + self::percentage_cents($cents, $percent)) / 100.0;
 	}
 
 	/** Express the gateway's final limits in base amounts so JS never has to calculate a fee. */
@@ -152,8 +180,8 @@ final class Dynamicpackages_Pricing
 		$low = (int) round($min * 100 / $factor);
 		$high = (int) round($max * 100 / $factor);
 		// Check the nearest cent with the same rounding used to build the payment link.
-		if (self::with_fee($low / 100, $fee) < $min) $low++;
-		if (self::with_fee($high / 100, $fee) > $max) $high--;
+		if (self::with_fee($low, $fee) < $min) $low++;
+		if (self::with_fee($high, $fee) > $max) $high--;
 
 		return [$low / 100, $high / 100];
 	}

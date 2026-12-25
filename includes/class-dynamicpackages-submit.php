@@ -74,6 +74,10 @@ class Dynamicpackages_Submit
 			}
 			// Never repeat charges or notifications, even after an interrupted response.
 			if ($tx->status !== 'started') {
+				if ($tx->status === 'processing' && empty($tx->confirmation)) {
+					dy_errors::add(__('We could not confirm the payment result. Please contact us before trying again.', 'dynamicpackages'), 503);
+					return false;
+				}
 				return true;
 			}
 			if (!self::validate_request()) {
@@ -89,8 +93,10 @@ class Dynamicpackages_Submit
 				return false;
 			}
 
+			// Yappy only starts payment from the confirmation page. Keep it retryable
+			// until the order and its notification data have been saved together.
 			$tx->status = 'processing';
-			if (!$this->store($tx)) {
+			if ($tx->dy_request !== 'yappy_v2' && !$this->store($tx)) {
 				return false;
 			}
 			$tx->status = 'success';
@@ -100,35 +106,11 @@ class Dynamicpackages_Submit
 			}
 			$this->queue_conversion_events($tx->dy_request, $tx_id);
 			$tx->confirmation = $this->confirmation_result($tx);
-			// Persist the result before notifications; a failed response must not allow a second charge.
-			if (!$this->store_result($tx)) {
-				return false;
-			}
-			$notifications = $this->build_notification_snapshot($tx);
-			$deferred = (bool) apply_filters(
-				'dy_defer_transaction_notifications',
-				false,
-				$tx
-			);
+			$deferred = (bool) apply_filters('dy_defer_transaction_notifications', false, $tx);
+			if (!$this->store_result($tx, $deferred)) return false;
 
-			if ($deferred) {
-				$stored = (bool) apply_filters(
-					'dy_store_deferred_notifications',
-					false,
-					$tx,
-					$notifications
-				);
-
-				if (!$stored) {
-					dy_errors::add(
-						__('Unable to prepare the pending payment. Please contact us before trying again.', 'dynamicpackages'),
-						503
-					);
-
-					return false;
-				}
-			} else {
-				self::dispatch_notification_snapshot($notifications);
+			if (!$deferred) {
+				self::dispatch_notification_snapshot($this->build_notification_snapshot($tx));
 			}
 
 			return true;
@@ -137,7 +119,7 @@ class Dynamicpackages_Submit
 		}
 	}
 
-	private function store_result(object $tx): bool
+	private function store_result(object $tx, bool $deferred): bool
 	{
 		if ($tx->dy_request === 'contact') {
 			return $this->store($tx);
@@ -160,6 +142,11 @@ class Dynamicpackages_Submit
 			return $record;
 		};
 		$attach($tx);
+		if ($deferred && !apply_filters('dy_store_deferred_notifications', false, $tx, $this->build_notification_snapshot($tx))) {
+			dy_errors::add(__('Unable to prepare the pending payment. Please contact us before trying again.', 'dynamicpackages'), 503);
+			return false;
+		}
+
 		$hook = 'pre_set_transient_tx_id_' . $tx->tx_id;
 		add_filter($hook, $attach);
 		try {
@@ -371,19 +358,17 @@ class Dynamicpackages_Submit
 		return $output;
 	}
 
-	private function get_conversion_amount(): float
+	public static function conversion_amount(float $amount): float
 	{
-		$value      = (float) dy_utilities::total();
-		$raw        = dy_get_option('dy_bidding_conversion_percentage', '15'); // default 15
+		$raw = dy_get_option('dy_bidding_conversion_percentage', '15');
 		$percentage = is_numeric($raw) ? max(1, min(100, (float) $raw)) : 15;
-
-		return $value * ($percentage / 100);
+		return $amount * ($percentage / 100);
 	}
 
 	private function queue_conversion_events(string $request_type, string $tx_id): void
 	{
-		$value = $this->get_conversion_amount();
-
+		if ($request_type === 'yappy_v2') return; // Recorded on approval.
+		$value = self::conversion_amount((float) dy_utilities::total());
 		$currency = currency_name();
 
 		$lead_gateways = array_unique(

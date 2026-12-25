@@ -68,7 +68,7 @@ class paguelo_facil_on{
 		$this->plugin_dir_url = plugin_dir_url(__DIR__);
 		$this->website_name = get_bloginfo('name');
 		$this->icon = '<span class="dashicons dashicons-cart"></span>';
-		$this->gateway_coupon = 'PAGUELOFACIL';
+		$this->gateway_coupon = Dynamicpackages_Gateways::COUPONS[$this->id];
 	}
 
 	public function register_dy_request_type (array $request_types): array {
@@ -500,7 +500,7 @@ class paguelo_facil_on{
 	public function is_valid(): bool
 	{
 		return self::$cache[$this->id . '_is_valid'] ??= $this->is_active()
-			&& Dynamicpackages_Gateways::payment_allowed($this->min, $this->max, $this->show, round_estimate: true);
+			&& Dynamicpackages_Gateways::payment_allowed($this->id, $this->min, $this->max, $this->show);
 	}
 
 	public function settings_init()
@@ -622,7 +622,7 @@ class paguelo_facil_on{
 		$min = $this->min;
 		$max = $this->max;
 		if ($this->show() || ($this->is_active()
-			&& Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show)))
+			&& Dynamicpackages_Gateways::can_offer_with_add_ons($this->id, $min, $max, $this->show)))
 		{
 			if(is_singular('packages'))
 			{

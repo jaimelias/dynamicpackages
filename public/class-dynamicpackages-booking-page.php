@@ -102,10 +102,6 @@ class Dynamicpackages_Booking_Page {
 			'end_date' => get_has('end_date') ? dy_tx::request_value('end_date') : null,
 			'end_hour' => (string) dy_utilities::end_hour(),
 			'duration' => (string) dy_utilities::show_duration(),
-			'pax_num' => $pricing->guest_count,
-			'pax_regular' => $pricing->regular['quantity'],
-			'pax_discount' => $pricing->discount['quantity'],
-			'pax_free' => $pricing->free_quantity,
 			'package_code' => (string) package_field('package_trip_code'),
 			'title' => (string) $post->post_title,
 			'package_type' => (string) dy_utilities::get_package_type($post->ID),
@@ -115,7 +111,6 @@ class Dynamicpackages_Booking_Page {
 			'package_included' => (string) dy_implode_taxo_names('package_included', __('and', 'dynamicpackages'), '✅'),
 			'TERMS_CONDITIONS' => (array) $this->accept(),
 			'url' => get_permalink(),
-			'currency_name' => $pricing->currency,
 			'currency_symbol' => currency_symbol(),
 		];
 

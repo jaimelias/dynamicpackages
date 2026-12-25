@@ -13,7 +13,6 @@ class yappy_v2
 	private const PAYMENT_WINDOW = 300;
 
 	private static array $cache = [];
-	private static ?string $submission_status = null;
 
 	private string $plugin_id;
 	private string $id = 'yappy_v2';
@@ -124,8 +123,23 @@ class yappy_v2
 	{
 		if ((string) ($tx->dy_request ?? '') !== $this->id) return;
 
-		self::$submission_status = 'processing';
 		$tx->status = 'processing';
+	}
+
+	public function defer_notifications(bool $defer, object $tx): bool
+	{
+		return $defer || ($tx->dy_request ?? '') === $this->id;
+	}
+
+	public function store_deferred_notifications(bool $stored, object $tx, array $notifications): bool
+	{
+		if (($tx->dy_request ?? '') !== $this->id) return $stored;
+
+		// Under the submission lock, only an unlaunched order can be retried.
+		$existing = Dy_Yappy_V2_Store::find_by_tx_id((string) $tx->tx_id);
+		if (Dy_Yappy_V2_Store::read_failed() || ($existing !== null && ($existing['state'] ?? '') !== 'new')) {
+			return false;
+		}
 
 		$order_id = substr(hash('sha256', (string) $tx->tx_id), 0, 15);
 		$private = Dy_Yappy_V2_Store::seal(['key' => $this->signing_key]);
@@ -141,36 +155,13 @@ class yappy_v2
 			'expires_at' => 0,
 			'launch' => '',
 			'notification' => '',
-			'notifications' => [],
+			'notifications' => $notifications,
 			'retry_url' => Dynamicpackages_Payment_Link::retry_url((int) $tx->dy_id),
 			'approved_confirmation' => $this->approved_confirmation(),
 			'messages' => $this->localized_messages(),
 		];
 
-		if ($private === '' || !Dy_Yappy_V2_Store::save($record, true)) {
-			self::$submission_status = 'error';
-			$tx->status = 'error';
-		}
-	}
-
-	public function defer_notifications(bool $defer, object $tx): bool
-	{
-		return (string) ($tx->dy_request ?? '') === $this->id ? true : $defer;
-	}
-
-	public function store_deferred_notifications(
-		bool $stored,
-		object $tx,
-		array $notifications
-	): bool {
-		if ((string) ($tx->dy_request ?? '') !== $this->id) return $stored;
-
-		$record = Dy_Yappy_V2_Store::find_by_tx_id((string) $tx->tx_id);
-		if ($record === null) return false;
-
-		$record['notifications'] = $notifications;
-
-		return Dy_Yappy_V2_Store::save($record);
+		return $private !== '' && Dy_Yappy_V2_Store::save($record, $existing === null);
 	}
 
 	private function register_paid_notification_filters(): void
@@ -319,12 +310,6 @@ class yappy_v2
 		$content = is_string($content) ? $content : '';
 		if (!$this->is_current_submission()) return $content;
 
-		if (self::$submission_status === 'error') {
-			return '<p class="minimal_alert strong">'
-				. esc_html(__('Yappy could not prepare the payment. Please contact us before trying again.', 'dynamicpackages'))
-				. '</p>';
-		}
-
 		$amount = wrap_money_full((float) dy_utilities::payment_amount());
 
 		return '<div id="dy-yappy-v2">'
@@ -372,7 +357,7 @@ class yappy_v2
 
 		return self::$cache[$cache_key] = is_singular('packages')
 			&& $this->is_active()
-			&& Dynamicpackages_Gateways::payment_allowed($this->min, $this->max, $this->show, round_estimate: true);
+			&& Dynamicpackages_Gateways::payment_allowed($this->id, $this->min, $this->max, $this->show);
 	}
 
 	public function add_gateway(array $gateways): array
@@ -380,7 +365,7 @@ class yappy_v2
 		$min = $this->min;
 		$max = $this->max;
 		if (!$this->show() && (!$this->is_active()
-			|| !Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show))) {
+			|| !Dynamicpackages_Gateways::can_offer_with_add_ons($this->id, $min, $max, $this->show))) {
 			return $gateways;
 		}
 
@@ -408,7 +393,7 @@ class yappy_v2
 			'icon' => '<img src="' . esc_url($asset_url . 'yappy_direct_icon.svg') . '" width="21" height="12" alt="Yappy" />',
 			'min' => $min,
 			'max' => $max,
-			'gateway_coupon' => 'YAPPYV2',
+			'gateway_coupon' => Dynamicpackages_Gateways::COUPONS[$this->id],
 		];
 
 		return $gateways;
@@ -451,6 +436,9 @@ class yappy_v2
 				return $this->error_response(__('Payment data is temporarily unavailable.', 'dynamicpackages'), 503, 'unavailable');
 			}
 
+			if (empty($record['notifications'])) {
+				return $this->error_response(__('Payment preparation is incomplete. Please contact us.', 'dynamicpackages'), 503, 'unavailable');
+			}
 			if ((string) $tx->status !== 'processing') {
 				return $this->error_response(__('This payment is no longer pending.', 'dynamicpackages'), 409, (string) $record['state']);
 			}
@@ -468,7 +456,7 @@ class yappy_v2
 				}
 			}
 
-			if ($expires_at > 0 && $expires_at <= time()) {
+			if ($state !== 'uncertain' && $expires_at > 0 && $expires_at <= time()) {
 				return $this->error_response((string) $record['messages']['expired'], 409, 'expired');
 			}
 
@@ -773,9 +761,7 @@ class yappy_v2
 	{
 		$payload = $record['notifications']['webhook']['payload'] ?? [];
 		$payload = is_array($payload) ? $payload : [];
-		$percentage = (float) dy_get_option('dy_bidding_conversion_percentage', '15');
-		$percentage = max(1, min(100, $percentage));
-		$value = max(0, (float) ($payload['amount'] ?? $record['amount'] ?? 0)) * ($percentage / 100);
+		$value = Dynamicpackages_Submit::conversion_amount(max(0, (float) ($payload['amount'] ?? $record['amount'] ?? 0)));
 		$currency = strtoupper(sanitize_text_field((string) ($payload['currency_name'] ?? currency_name())));
 		$item = dy_gtag_build_item(
 			(int) ($tx->dy_id ?? 0),

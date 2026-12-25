@@ -90,13 +90,25 @@ class dy_validators
 			return self::$cache[$cache_key] = false;
 		}
 
-		$pricing = Dynamicpackages_Pricing::current();
-		$min = (int) package_field('package_min_persons', $the_id);
-		$max = (int) package_field('package_max_persons', $the_id);
+		return self::$cache[$cache_key] = Dynamicpackages_Pricing::current()->is_bookable();
+	}
 
-		return self::$cache[$cache_key] = $pricing->booking_total_cents > 0
-			&& $pricing->regular['quantity'] > 0
-			&& $min > 0 && $pricing->guest_count >= $min && $pricing->guest_count <= $max;
+	/** Reject stale paid checkouts before a gateway can claim the transaction. */
+	public static function validate_payment_quote(): bool
+	{
+		$request = secure_post('dy_request', '', 'sanitize_key');
+		if (in_array($request, ['estimate_request', 'contact'], true)) return true;
+		if (isset(self::$cache['payment_quote'])) return self::$cache['payment_quote'];
+
+		$pricing = Dynamicpackages_Pricing::current();
+		$gateway = Dynamicpackages_Gateways::coupon_gateway($pricing->coupon_code);
+		if (($gateway !== null && $request !== $gateway)
+			|| !$pricing->is_bookable() || !$pricing->matches_checkout()) {
+			dy_errors::add(__('Your booking price or payment options have changed. Return to the booking page and review the updated quote before paying.', 'dynamicpackages'), 409);
+			return self::$cache['payment_quote'] = false;
+		}
+
+		return self::$cache['payment_quote'] = true;
 	}
 
 	public static function validate_start_date(?int $the_id = null): bool
@@ -782,8 +794,7 @@ class dy_validators
 		if (!is_singular('packages') || (int) package_field('package_auto_booking') !== 1) return false;
 		if (is_booking_page() || secure_post('dy_request') === 'estimate_request') {
 			// Quote-only requests outside the bookable range have no payment form.
-			$pricing = Dynamicpackages_Pricing::current();
-			return $pricing->subtotal_cents > 0 && $pricing->guest_count <= (int) package_field('package_max_persons');
+			return Dynamicpackages_Pricing::current()->is_bookable();
 		}
 		return true;
 	}
@@ -872,7 +883,7 @@ class dy_validators
 			$output = false;
 		}
         
-		return self::$cache[$cache_key] = $output;
+		return self::$cache[$cache_key] = $output && self::validate_payment_quote();
 	}
 	
 	/** Recheck ordinary submissions against the same calendar used by the date picker. */
@@ -926,120 +937,39 @@ class dy_validators
 		return self::$cache[$cache_key] = $output;
 	}
 
-	public static function validate_coupon()
+	public static function validate_coupon(): bool
 	{
-		$output = false;
-		$cache_key = 'dy_validate_coupon';
+		$key = 'dy_validate_coupon';
+		if (isset(self::$cache[$key])) return self::$cache[$key];
 
-		
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
+		$code = dy_utilities::normalize_coupon_code(dy_tx::request_value('coupon_code'));
+		if ($code === null || !self::has_coupon()) return self::$cache[$key] = false;
 
-		$coupon_code = dy_utilities::normalize_coupon_code(dy_tx::request_value('coupon_code'));
-		
-		if(!self::has_coupon() || $coupon_code === null) {
-			return self::$cache[$cache_key] = false;
+		$coupon = dy_utilities::get_active_coupon_params();
+		if (!$coupon || $coupon->code !== $code || $coupon->discount <= 0 || $coupon->discount > 100) {
+			return self::$cache[$key] = false;
 		}
-
-		$coupon_params = dy_utilities::get_active_coupon_params();
-
-		if(!$coupon_params) {
-			return self::$cache[$cache_key] = false;
-		}
-
-		$stored_coupon_code = $coupon_params->code;
-		$discount = $coupon_params->discount;
-
-		if($discount <= 0.0 || $discount > 100.0) {
-
-			return self::$cache[$cache_key] = false;
-		}
-
-
-		$package_type = dy_utilities::get_package_type();
 
 		$duration = absint(dy_utilities::get_min_nights());
-		$start_date = dy_tx::request_value('start_date');
-		$start_date_to = date('Y-m-d', strtotime($start_date . " +$duration days"));
-		$start_dates_range = dy_utilities::get_date_range($start_date, $start_date_to, false);
-		
-		if($stored_coupon_code === $coupon_code)
-		{
-			$coupon_expiration = $coupon_params->expiration;
-			$coupon_min_duration = $coupon_params->min_duration;
-			$coupon_max_duration = $coupon_params->max_duration;
-			$coupon_bookings_after_expires = $coupon_params->bookings_after_expires;
-			$valid_expiration = false;
+		if ($duration < $coupon->min_duration || ($coupon->max_duration > 0 && $duration > $coupon->max_duration)) {
+			return self::$cache[$key] = false;
+		}
+		if (empty($coupon->expiration)) return self::$cache[$key] = true;
 
-			if(($duration < $coupon_min_duration && $coupon_min_duration > 0) || ($duration > $coupon_max_duration && $coupon_max_duration > 0) )
-			{
-				self::$cache[$cache_key] = false;
-				return false;
-			}
-			if(empty($coupon_expiration))
-			{
-				self::$cache[$cache_key] = true;
-				return true;
-			}
+		$expiry = (new DateTimeImmutable($coupon->expiration))->setTime(0, 0);
+		if ($expiry->getTimestamp() <= dy_strtotime('today midnight')) return self::$cache[$key] = false;
+		if ($coupon->bookings_after_expires) return self::$cache[$key] = true;
 
-			//expiration
-			$expiration_stamp = new DateTime($coupon_expiration);
-			$expiration_stamp->setTime(0,0,0);
-			$expiration_stamp = $expiration_stamp->getTimestamp();
-
-			//booking
-			$start_date_stamp = new DateTime($start_date);
-			$start_date_stamp->setTime(0,0,0);
-			$start_date_stamp = $start_date_stamp->getTimestamp();
-
-			if($expiration_stamp > dy_strtotime('today midnight'))
-			{
-				if($package_type !== 'transport' && $package_type !== 'one-day')
-				{
-					$arr_valid_expiration = [];
-
-					for ($x = 0; $x < count($start_dates_range); $x++) {
-						$range_date = new DateTime($start_dates_range[$x]);
-						$range_date->setTime(0, 0, 0);
-						$range_date = $range_date->getTimestamp();
-						
-						if ($range_date > $expiration_stamp && $coupon_bookings_after_expires === false) 
-						{
-							$arr_valid_expiration[] = false;
-						} 
-						else
-						{
-							$arr_valid_expiration[] = true;
-						}
-					}
-
-					if (!in_array(false, $arr_valid_expiration)) {
-						$valid_expiration = true;
-					}
-				}
-				else
-				{
-					if($start_date_stamp >= $expiration_stamp)
-					{
-						if($coupon_bookings_after_expires === true)
-						{
-							$valid_expiration = true;
-						}
-					}
-					else
-					{
-						$valid_expiration = true;
-					}									
-				}	
-			}	
-									
-			$output = $valid_expiration;
+		$start = (new DateTimeImmutable(dy_tx::request_value('start_date')))->setTime(0, 0);
+		if (in_array(dy_utilities::get_package_type(), ['transport', 'one-day'], true)) {
+			return self::$cache[$key] = $start < $expiry;
 		}
 
-		return self::$cache[$cache_key] = $output;
+		// For stays and rentals the last booked day may fall on the expiry date.
+		$last = max(0, $duration - 1);
+		return self::$cache[$key] = $start->modify("+$last days") <= $expiry;
 	}
-	
+
 	public static function validate_category_location(): bool
 	{
 		$cache_key = 'dy_validate_category_location';

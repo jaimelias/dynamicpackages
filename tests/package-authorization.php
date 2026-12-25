@@ -36,9 +36,13 @@ class dy_utilities
 	public static function get_price_regular(?string $regular = null, ?string $type = null): float
 	{
 		$amount = self::total($regular);
-		return $type === 'total' ? $amount : $amount / max(1, (int) dy_tx::request_value('pax_regular'));
+		$guests = (int) dy_tx::request_value('pax_regular') + (int) dy_tx::request_value('pax_discount');
+		return $type === 'total' ? $amount : $amount / max(1, $guests);
 	}
-	public static function get_price_discount(?string $regular = null, ?string $type = null): float { return 0.0; }
+	public static function get_price_discount(?string $regular = null, ?string $type = null): float
+	{
+		return self::get_price_regular($regular, $type);
+	}
 	public static function round_amount(float $amount): float { return round($amount, 2); }
 	public static function get_deposit(): int { return (int) package_field('package_deposit'); }
 	public static function payment_type(): string { return 'deposit'; }
@@ -400,6 +404,12 @@ foreach ([42, 43] as $id) {
 
 			// Submit stale coupon fields, or bogus discounts when no coupon is present.
 			[$regular, $total, $discount] = [$price, $amount, $percent];
+			if ($deposit && $percent) {
+				check(!validate_checkout(['dy_request' => 'yappy_v2'] + $form) && dy_errors::$status === 409,
+					"$case paid checkout did not require a fresh quote");
+				check(validate_link($mode === '' ? $booking : link_params($links[$mode])), "$case refreshed checkout rejected");
+				$form = checkout_fields();
+			}
 			if (!$percent) $form['coupon_discount'] = $form['coupon_discount_amount'] = '999';
 			check_booking_report($case, $form, $deposit, [
 				'start_date' => $ordinary['start_date'], 'pax_regular' => 2,

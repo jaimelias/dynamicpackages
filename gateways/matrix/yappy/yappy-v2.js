@@ -22,7 +22,6 @@
 		let checking = false;
 		let starting = false;
 		let finished = false;
-		let alertShown = false;
 		let pollTimer;
 		let countdownTimer;
 
@@ -63,9 +62,7 @@
 		};
 
 		const showExpired = () => {
-			if (alertShown) return;
-
-			alertShown = true;
+			if (finished) return;
 			finished = true;
 			clearTimeout(pollTimer);
 			clearInterval(countdownTimer);
@@ -88,7 +85,11 @@
 			const seconds = remaining % 60;
 			timerText.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 
-			if (remaining === 0) showExpired();
+			if (remaining === 0) {
+				clearInterval(countdownTimer);
+				// The local clock cannot determine whether the payment succeeded.
+				checkStatus();
+			}
 		};
 
 		const startTimer = value => {
@@ -98,8 +99,8 @@
 			expiresAt = parsed;
 			if (timerWrap) timerWrap.hidden = false;
 			clearInterval(countdownTimer);
-			renderTimer();
 			countdownTimer = setInterval(renderTimer, 1000);
+			renderTimer();
 		};
 
 		const checkStatus = async () => {
@@ -111,10 +112,7 @@
 			try {
 				const data = await request(config.checkUrl);
 				if (data.retryUrl) config.retryUrl = data.retryUrl;
-				if (data.expiresAt) startTimer(data.expiresAt);
-				if (finished) return;
-
-				if (data.paymentStatus === 'expired') {
+				if (data.paymentStatus === 'expired' && data.status !== 'success') {
 					showExpired();
 					return;
 				}
@@ -123,10 +121,12 @@
 					|| ['approved', 'declined', 'cancelled', 'error'].includes(data.paymentStatus)
 					|| ['declined', 'error'].includes(data.status)) {
 					finished = true;
+					clearInterval(countdownTimer);
 					window.location.reload();
 					return;
 				}
 
+				if (data.expiresAt && Number(data.expiresAt) !== expiresAt) startTimer(data.expiresAt);
 				if (['creating', 'uncertain'].includes(data.paymentStatus)) {
 					if (button) button.hidden = true;
 					if (message) message.textContent = config.uncertain;
@@ -140,6 +140,7 @@
 				if (error.code === 'expired') showExpired();
 				if (error.status === 403) {
 					finished = true;
+					clearInterval(countdownTimer);
 					if (button) button.hidden = true;
 				}
 			} finally {
@@ -148,12 +149,8 @@
 			}
 		};
 
-		if (config.paymentStatus === 'expired') {
-			showExpired();
-			return;
-		}
-
 		if (button) {
+			button.hidden = ['creating', 'uncertain', 'expired'].includes(config.paymentStatus);
 			button.addEventListener('eventClick', async () => {
 				if (starting || finished) return;
 
@@ -167,7 +164,6 @@
 					button.eventPayment(data.body);
 				} catch (error) {
 					if (message) message.textContent = error.message;
-					if (error.code === 'expired') showExpired();
 				} finally {
 					starting = false;
 					button.isButtonLoading = false;

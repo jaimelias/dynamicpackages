@@ -37,10 +37,10 @@ class paypal_me {
 		$this->background_color = '#FFD700';
 		$this->plugin_dir_url = plugin_dir_url(__DIR__);
 		$this->icon = '<span class="dashicons dashicons-cart"></span>';
-		$this->gateway_coupon = 'PAYPAL';
+		$this->gateway_coupon = Dynamicpackages_Gateways::COUPONS[$this->id];
 
 		//service fee
-		$this->service_fee = max(0, (float) dy_get_option($this->id . '_service_fee', '0'));
+		$this->service_fee = max(0.0, (float) dy_get_option($this->id . '_service_fee', '0'));
 		$has_service_fee = $this->service_fee > 0.0;
 
 		$this->percent_symbol = '%';
@@ -67,6 +67,12 @@ class paypal_me {
 			return;
 		}
 
+		$fee = secure_post('gateway_fee', '0');
+		if (!is_numeric($fee) || (float) $fee !== $this->service_fee) {
+			dy_errors::add(__('The PayPal fee has changed. Please review the updated quote before paying.', 'dynamicpackages'), 409);
+			return;
+		}
+
 		$submission_context->accepted = true;
 
 		add_filter('dy_email_notes', array($this, 'message'));
@@ -78,17 +84,11 @@ class paypal_me {
 		});
 	}
 
-	public function subject()
+	public function subject(): string
 	{
-		$cache_key = $this->id . '_subject_' . secure_post('tx_id');
-		
-		if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-        
-		return self::$cache[$cache_key] = sprintf(__('%s, %s sent you a payment request for %s using %s - %s', 'dynamicpackages'), dy_tx::request_value('first_name'), get_bloginfo('name'), wrap_money_full(dy_utilities::total()), sanitize_text_field($this->name), secure_post('title'));
+		return Dynamicpackages_Gateways::payment_subject($this->name, $this->service_fee);
 	}
-	
+
 	public function label_notes()
 	{
 		return sprintf(__('%s Payment Instructions', 'dynamicpackages'), $this->name);
@@ -153,7 +153,7 @@ class paypal_me {
 	public function is_valid(): bool
 	{
 		return self::$cache[$this->id . '_is_valid'] ??= $this->is_active()
-			&& Dynamicpackages_Gateways::payment_allowed($this->min, $this->max, $this->show, $this->service_fee);
+			&& Dynamicpackages_Gateways::payment_allowed($this->id, $this->min, $this->max, $this->show, $this->service_fee);
 	}
 
 	public function settings_init()
@@ -267,7 +267,7 @@ class paypal_me {
 
 		$min = $this->min;
 		$max = $this->max;
-		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show, $this->service_fee)))
+		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($this->id, $min, $max, $this->show, $this->service_fee)))
 		{
 			if(is_singular('packages'))
 			{
