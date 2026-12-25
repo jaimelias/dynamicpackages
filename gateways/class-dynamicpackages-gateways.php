@@ -555,7 +555,7 @@ class Dynamicpackages_Gateways
 			'<button type="button" class="dy_force_availability_link pure-button rounded pure-button-bordered bottom-20">
 				<span class="dashicons dashicons-calendar"></span> %s
 			</button>',
-			esc_html(__('Force availability', 'dynamicpackages'))
+			esc_html(__('Force Availability', 'dynamicpackages'))
 		);
 
 	}
