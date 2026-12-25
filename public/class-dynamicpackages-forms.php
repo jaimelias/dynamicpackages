@@ -273,64 +273,16 @@ class Dynamicpackages_Forms
 		}
 		
 		$book_now_text = __('Bookings & Estimates', 'dynamicpackages');
-						
 
+		if (dy_validators::has_coupon()) {
+			// Resolve URL overrides and public defaults in the browser, even on a cache hit.
+			$form .= '<div class="bottom-20 coupon_code_container">'
+				. '<button type="button" class="dy_coupon_toggle semibold bottom-5 block" aria-controls="dy-booking-instance-coupon_code" aria-expanded="false">'
+				. '<span class="dashicons dashicons-awards" aria-hidden="true"></span> ' . esc_html__('Enter coupon code', 'dynamicpackages') . '</button>'
+				. '<input id="dy-booking-instance-coupon_code" class="hidden" placeholder="' . esc_attr__('Enter coupon code', 'dynamicpackages')
+				. '" aria-label="' . esc_attr__('Coupon code', 'dynamicpackages') . '" type="text" name="coupon_code" value="" /></div>';
+		}
 
-		if(dy_validators::has_coupon())
-		{
-			$get_coupon = '';
-			$coupon_hidden = ' class="hidden" ';
-			
-			if(isset($_GET['coupon']))
-			{
-				if(!empty($_GET['coupon']))
-				{
-					$get_coupon = sanitize_text_field($_GET['coupon']);
-					$coupon_hidden = '';
-				}
-			} else
-			{
-				$coupons = dy_utilities::get_package_hot_chart('package_coupons');
-
-				if(is_array($coupons) && array_key_exists('coupons', $coupons))
-				{
-					$coupons = (array) $coupons['coupons'];
-					$gateways = (array) apply_filters('dy_list_gateways', []);
-					$gateway_coupon = array_map(function($obj) {
-						return strtolower($obj['gateway_coupon']);
-					}, $gateways);
-
-					for($x = 0; $x < count($coupons); $x++)
-					{
-						if(!empty($coupons[$x][3]) && !empty($coupons[$x][0]))
-						{
-							$expiration = 0;
-							$coupon_code = strtolower($coupons[$x][0]);
-
-							if(is_valid_date($coupons[$x][2]))
-							{
-								$expiration_date = $coupons[$x][2] . ' 23:59:59';
-								$expiration = new DateTime($expiration_date);
-								$expiration = $expiration->getTimestamp();
-							}
-
-							if($expiration >= strtotime('today 00:00') || $expiration === 0)
-							{
-								if (Dynamicpackages_Gateways::coupon_gateway($coupon_code) === null && !in_array($coupon_code, $gateway_coupon, true))
-								{
-									$get_coupon = $coupon_code;
-									break;
-								}
-							}
-						}
-					}
-				}
-			}
-			
-			
-			$form .= '<div class="bottom-20 coupon_code_container"><button type="button" class="dy_coupon_toggle semibold bottom-5 block" aria-controls="dy-booking-instance-coupon_code" aria-expanded="'.($coupon_hidden === '' ? 'true' : 'false').'"><span class="dashicons dashicons-awards" aria-hidden="true"></span> '.esc_html(__('Enter coupon code', 'dynamicpackages')).'</button><input id="dy-booking-instance-coupon_code" placeholder="'.esc_html(__('Enter coupon code', 'dynamicpackages')).'" '.$coupon_hidden.' aria-label="'.esc_attr__('Coupon code', 'dynamicpackages').'" type="text" name="coupon_code"  value="'.esc_attr($get_coupon).'" /></div>';
-		}		
-		
 		$form .= '<div><button type="submit" disabled class="width-100 dy_check_prices block pure-button rounded">'.esc_html($book_now_text).' <span class="dashicons dashicons-arrow-right"></span></button></div>';	
 		$form .= '<noscript><p>' . esc_html__('JavaScript is required to check availability and continue booking.', 'dynamicpackages') . '</p></noscript></form></div>';
 		

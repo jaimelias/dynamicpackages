@@ -164,6 +164,7 @@ class Dynamicpackages_Shortcodes {
 
 		ob_start();
 
+		$is_shortcode = true;
 		require $this->plugin_dir_path . 'public/partials/archive.php';
 
 		return (string) ob_get_clean();

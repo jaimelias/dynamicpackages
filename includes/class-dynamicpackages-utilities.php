@@ -158,98 +158,96 @@ class dy_utilities {
 	
 
 	/**
-	 * Return sanitized parameters for the submitted coupon.
+	 * The editor rejects the whole change on error. Existing tables can still
+	 * supply valid, unambiguous coupons in their original order.
 	 *
-	 * @return object|null Valid coupon parameters, or null when $coupons_data is malformed.
-	 *                     
+	 * @return array{coupons: array<int|string, object>, error: ?string}
 	 */
-
-	public static function get_active_coupon_params()
+	public static function parse_coupons(array $rows): array
 	{
-		$cache_key = 'dy_get_coupon';
+		$coupons = [];
+		$seen = [];
+		$error = null;
 
-		if (array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
-		}
+		foreach ($rows as $row) {
+			// Empty rows are placeholders for unused slots in the editor.
+			if ($row === null || $row === '') continue;
+			if (!is_array($row) || !array_is_list($row)) {
+				$error ??= 'row';
+				continue;
+			}
+			if (!array_filter($row, static fn(mixed $cell): bool => !in_array($cell, [null, '', false], true))) continue;
 
-		$coupons_data = self::get_package_hot_chart('package_coupons');
-
-		if (!is_array($coupons_data) || !array_key_exists('coupons', $coupons_data) || !is_array($coupons_data['coupons'])) {
-			return self::$cache[$cache_key] = null;
-		}
-
-		$coupons = $coupons_data['coupons'];
-
-		if (count($coupons) === 0) {
-			return self::$cache[$cache_key] = null;
-		}
-
-		$coupon_code = self::normalize_coupon_code(dy_tx::request_value('coupon_code'));
-
-		if ($coupon_code === null) {
-			return self::$cache[$cache_key] = null;
-		}
-
-		$output = (object) [
-			'code' => null,
-			'discount' => 0,
-			'expiration' => null,
-			'publish' => false,
-			'min_duration' => 0,
-			'max_duration' => 0,
-			'bookings_after_expires' => false,
-		];
-
-		$has_errors = false;
-
-		foreach ($coupons as $coupon) {
-
-			if (!is_array($coupon)) {
+			$code = self::normalize_coupon_code($row[0] ?? null);
+			if ($code === null) {
+				$error ??= 'row';
 				continue;
 			}
 
-			$raw_code = $coupon[0] ?? null;
+			// Reserve codes before checking validity, publication or expiration.
+			if (isset($seen[$code])) {
+				unset($coupons[$code]);
+				$error = 'duplicate';
+				continue;
+			}
+			$seen[$code] = true;
 
-			if (!is_string($raw_code) || trim($raw_code) === '') {
+			$discount = $row[1] ?? null;
+			if (!is_numeric($discount) || !is_finite((float) $discount) || $discount <= 0 || $discount > 100) {
+				$error ??= 'row';
 				continue;
 			}
 
-			$stored_code = self::normalize_coupon_code($raw_code);
-
-			if ($stored_code === null || $coupon_code !== $stored_code) {
+			$expiration = $row[2] ?? '';
+			if (!is_string($expiration) || str_contains($expiration, "\0")
+				|| ($expiration !== '' && !is_valid_date($expiration))) {
+				$error ??= 'date';
 				continue;
 			}
 
-			$output->code = $stored_code;
-
-			$validate_discount = function ($value) {
-				$discount_raw = $value;
-				$discount = (float) $discount_raw;
-				
-				return is_numeric($discount_raw) && is_finite($discount) && $discount > 0.0 && $discount <= 100;
-			};
-
-			$output->discount = isset($coupon[1]) && $validate_discount($coupon[1]) ? (float) $coupon[1] : 0.0;
-
-			if($output->discount === 0.0) {
-				$has_errors = true;
-				break;
+			$publish = filter_var($row[3] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+			$after = filter_var($row[6] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+			if ($publish === null || $after === null) {
+				$error ??= 'flags';
+				continue;
 			}
 
-			$output->expiration = isset($coupon[2]) && is_valid_date($coupon[2]) ? $coupon[2] : '';
-			$output->publish = isset($coupon[3]) ? (bool) $coupon[3] : false;
-			$output->min_duration = isset($coupon[4]) && is_numeric($coupon[4]) ? absint($coupon[4]) : 0;
-			$output->max_duration = isset($coupon[5]) && is_numeric($coupon[5]) ? absint($coupon[5]) : 0;
-			$output->bookings_after_expires = isset($coupon[6]) ? (bool) $coupon[6] : false;
-
-			break;
+			$coupons[$code] = (object) [
+				'code' => $code,
+				'display_code' => $row[0],
+				'discount' => (float) $discount,
+				'expiration' => substr($expiration, 0, 10),
+				'publish' => $publish,
+				'min_duration' => is_numeric($row[4] ?? null) ? absint($row[4]) : 0,
+				'max_duration' => is_numeric($row[5] ?? null) ? absint($row[5]) : 0,
+				'bookings_after_expires' => $after,
+			];
 		}
 
-		if($has_errors) {
-			return self::$cache[$cache_key] = null;
+		return ['coupons' => $coupons, 'error' => $error];
+	}
+
+	public static function get_package_coupons(): array
+	{
+		$key = 'package_coupons_' . get_dy_id();
+		if (isset(self::$cache[$key])) return self::$cache[$key];
+
+		$rows = self::get_package_hot_chart('package_coupons')['coupons'] ?? [];
+		$coupons = is_array($rows) ? self::parse_coupons($rows)['coupons'] : [];
+
+		// Check duplicates first. Only coupons that limit the rental end date need a departure.
+		if ($coupons && self::get_package_type() === 'rental-per-hour' && !Dynamicpackages_Schedule::has_start_time()) {
+			$coupons = array_filter($coupons, static fn(object $coupon): bool =>
+				$coupon->expiration === '' || $coupon->bookings_after_expires);
 		}
 
-		return self::$cache[$cache_key] = $output;
+		return self::$cache[$key] = $coupons;
+	}
+
+	public static function get_active_coupon_params(): ?object
+	{
+		$code = self::normalize_coupon_code(dy_tx::request_value('coupon_code'));
+		return $code === null ? null : (self::get_package_coupons()[$code] ?? null);
 	}
 
 	public static function total($regular = null)
@@ -670,8 +668,6 @@ class dy_utilities {
 	
 	public static function get_min_nights()
 	{
-		//this will be used only for multi-day packages only
-
 		$the_id = get_dy_id();
 		$cache_key = 'dy_get_min_nights _' . $the_id;
 
@@ -703,6 +699,11 @@ class dy_utilities {
 		if( $additional_time > $duration && $duration_max > $duration)
 		{
 			$duration = min($additional_time, $duration_max);
+		}
+
+		// Only multi-day stays use seasonal minimum nights.
+		if ($package_type !== 'multi-day') {
+			return self::$cache[$cache_key] = $duration;
 		}
 
 		$seasons = self::get_package_hot_chart('package_seasons_chart')['seasons_chart'] ?? [];

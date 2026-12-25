@@ -122,6 +122,7 @@ class Dynamicpackages_Public {
 		])) {
 			ob_start();
 
+			$is_shortcode = false;
 			require $this->dirname_file . '/partials/archive.php';
 
 			return (string) ob_get_clean();
@@ -914,63 +915,50 @@ class Dynamicpackages_Public {
 		);
 	}
 	
-	public function show_coupons()
+	public function show_coupons(): void
 	{
-		if(dy_validators::has_coupon())
-		{
-			$package_type = dy_utilities::get_package_type();
-			$duration_unit = package_field('package_length_unit');
-			$coupons = dy_utilities::get_package_hot_chart('package_coupons');
-			$output = '';			
-						
-			if(is_array($coupons) && array_key_exists('coupons', $coupons))
-			{
-				$coupons = $coupons['coupons'];
+		if (!dy_validators::has_coupon()) return;
 
-				for($x = 0; $x < count($coupons); $x++)
-				{
-					if(!empty($coupons[$x][3]) && !empty($coupons[$x][0]))
-					{
-						$expiration = 0;
+		$package_type = dy_utilities::get_package_type();
+		$duration_unit = (int) package_field('package_length_unit');
+		$gateways = (array) apply_filters('dy_list_gateways', []);
+		$gateway_coupons = array_map([dy_utilities::class, 'normalize_coupon_code'], array_column($gateways, 'gateway_coupon'));
 
-						if(is_valid_date((string) $coupons[$x][2]))
-						{
-							$expiration_date = $coupons[$x][2] . ' 23:59:59';
-							$expiration = new DateTime($expiration_date);
-							$expiration = $expiration->getTimestamp();
-						}
-						
-						if($expiration >= strtotime('today midnight') || $expiration === 0)
-						{
-							$label = '';
-							$output .= '<div class="dy_coupon bottom-20 dy_pad">';
-							$label .= esc_html(__('Get a', 'dynamicpackages'));
-							$label .= ' <strong>'.esc_html($coupons[$x][1]).'%</strong>';
-							$label .= ' '.esc_html(__('off using the coupon code', 'dynamicpackages'));
-							$label .= ' <strong>'.strtoupper(esc_html($coupons[$x][0])).'</strong>.';
-							
-							if(isset($coupons[$x][4]) && $package_type !== 'transport' && $package_type !== 'one-day')
-							{
-								if(is_numeric($coupons[$x][4]))
-								{
-									$label .= '<br/><small>' . sprintf(__('This coupon is valid for booking of minimum %s %s.', 'dynamicpackages'), esc_html($coupons[$x][4]), esc_html(dy_utilities::duration_label($duration_unit, $coupons[$x][4]))).'</small>';
-								}
-							}
-							
-							if(!empty($expiration))
-							{
-								$label .= '<br/><small>'.esc_html(__('Offer expires on', 'dynamicpackages'));
-								$label .= ' '.esc_html(date_i18n(get_option('date_format' ), strtotime($coupons[$x][2]))).'.</small>';
-							}
-							$label = apply_filters('coupon_gateway', $label, $coupons[$x][0]);
-							$output .= $label;
-							$output .= '</div>';								
-						}
-					}
+		foreach (dy_utilities::get_package_coupons() as $coupon) {
+			if (!$coupon->publish) continue;
 
-				}
+			$code = $coupon->code;
+			$expiry = dy_validators::coupon_expiry($coupon->expiration);
+			if (dy_validators::coupon_expired($expiry)) continue;
+
+			// Only public, non-gateway offers can supply a default to the booking forms.
+			$attributes = '';
+			if (Dynamicpackages_Gateways::coupon_gateway($code) === null && !in_array($code, $gateway_coupons, true)) {
+				$attributes .= ' data-auto-coupon="' . esc_attr(strtolower($coupon->display_code)) . '"';
 			}
-			echo $output;
+
+			$label = esc_html__('Get a', 'dynamicpackages');
+			$label .= ' <strong>' . esc_html($coupon->discount) . '%</strong>';
+			$label .= ' ' . esc_html__('off using the coupon code', 'dynamicpackages');
+			$label .= ' <strong>' . esc_html(strtoupper($coupon->display_code)) . '</strong>.';
+
+			if ($coupon->min_duration > 0 && !in_array($package_type, ['transport', 'one-day'], true)) {
+				$label .= '<br/><small>' . sprintf(
+					esc_html__('This coupon is valid for booking of minimum %s %s.', 'dynamicpackages'),
+					esc_html($coupon->min_duration),
+					esc_html(dy_utilities::duration_label($duration_unit, $coupon->min_duration))
+				) . '</small>';
+			}
+
+			if ($expiry !== null) {
+				// A cached banner stays hidden until checked against site_timestamp (milliseconds).
+				$attributes .= ' hidden data-coupon-expires="' . ($expiry->getTimestamp() * 1000) . '"';
+				$label .= '<br/><small>' . esc_html__('Offer expires on', 'dynamicpackages');
+				$label .= ' ' . esc_html(wp_date(dy_get_option('date_format'), $expiry->getTimestamp())) . '.</small>';
+			}
+
+			echo '<div class="dy_coupon bottom-20 dy_pad"' . $attributes . '>'
+				. apply_filters('coupon_gateway', $label, $coupon->display_code) . '</div>';
 		}
 	}
 

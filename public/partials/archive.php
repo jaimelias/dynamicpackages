@@ -16,14 +16,7 @@ $GLOBALS['dy_is_archive'] = true;
 $posts_per_page = (int) ($dis_imp ?? 12);
 $paged = (int) current_page_number();
 
-$today_timestamp = strtotime('today midnight');
-
-$today = date('Y-m-d', $today_timestamp);
-$tomorrow = date('Y-m-d', strtotime('+1 day', $today_timestamp));
-$week = date('Y-m-d', strtotime('+7 days', $today_timestamp));
-$month = date('Y-m-d', strtotime('+30 days', $today_timestamp));
-
-$is_package_taxonomy = is_tax(['package_location', 'package_category']);
+$is_package_taxonomy = !($is_shortcode ?? false) && is_tax(['package_location', 'package_category']);
 
 $args = [
 	'post_type' => 'packages',
@@ -106,33 +99,33 @@ $sort_args = match ($sort) {
 };
 $args = [...$args, ...$sort_args];
 
-// Preserve the inclusive date windows, including today through tomorrow.
-if ($sort === 'today') {
+// Taxonomy archives and [packages] share the effective sort after URL overrides.
+$days_ahead = match ($sort) {
+	'today' => 0,
+	'tomorrow' => 1,
+	'week' => 7,
+	'month' => 30,
+	default => null,
+};
+
+if ($days_ahead !== null) {
+	if (!defined('DONOTCACHEPAGE')) {
+		define('DONOTCACHEPAGE', true);
+	}
+
+	// Preserve the inclusive date windows, including today through tomorrow.
+	$today = new DateTimeImmutable('today');
 	$args['meta_query'][] = [
 		'key' => 'package_date',
 		'type' => 'DATE',
-		'value' => $today,
-		'compare' => '=',
+		'value' => $today->format('Y-m-d'),
+		'compare' => $days_ahead === 0 ? '=' : '>=',
 	];
-} else {
-	$date_limit = match ($sort) {
-		'tomorrow' => $tomorrow,
-		'week' => $week,
-		'month' => $month,
-		default => null,
-	};
-
-	if ($date_limit !== null) {
+	if ($days_ahead > 0) {
 		$args['meta_query'][] = [
 			'key' => 'package_date',
 			'type' => 'DATE',
-			'value' => $today,
-			'compare' => '>=',
-		];
-		$args['meta_query'][] = [
-			'key' => 'package_date',
-			'type' => 'DATE',
-			'value' => $date_limit,
+			'value' => $today->modify("+$days_ahead days")->format('Y-m-d'),
 			'compare' => '<=',
 		];
 	}

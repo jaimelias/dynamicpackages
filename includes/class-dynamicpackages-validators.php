@@ -917,24 +917,22 @@ class dy_validators
 		return true;
 	}
 
-	public static function has_coupon()
+	public static function has_coupon(): bool
 	{
-		$cache_key = 'dy_has_coupon';
+		return absint(package_field('package_max_coupons')) > 0 && dy_utilities::get_package_coupons() !== [];
+	}
 
-		if (array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
-		}
+	/** Only an empty date from the validated coupon table means no cutoff. */
+	public static function coupon_expiry(?string $date): ?DateTimeImmutable
+	{
+		if ($date === null || $date === '') return null;
 
-		if (absint(package_field('package_max_coupons')) === 0) {
-			return self::$cache[$cache_key] = false;
-		}
+		return (new DateTimeImmutable($date, wp_timezone()))->setTime(0, 0);
+	}
 
-		$coupons = dy_utilities::get_package_hot_chart('package_coupons');
-		$first   = $coupons['coupons'][0] ?? null;
-
-		$output = is_array($first) && !empty($first[0]) && !empty($first[1]);
-
-		return self::$cache[$cache_key] = $output;
+	public static function coupon_expired(?DateTimeImmutable $expiry): bool
+	{
+		return $expiry !== null && $expiry->getTimestamp() <= dy_strtotime('now');
 	}
 
 	public static function validate_coupon(): bool
@@ -954,18 +952,32 @@ class dy_validators
 		if ($duration < $coupon->min_duration || ($coupon->max_duration > 0 && $duration > $coupon->max_duration)) {
 			return self::$cache[$key] = false;
 		}
-		if (empty($coupon->expiration)) return self::$cache[$key] = true;
+		$expiry = self::coupon_expiry($coupon->expiration);
+		if (self::coupon_expired($expiry)) return self::$cache[$key] = false;
+		if ($expiry === null || $coupon->bookings_after_expires) return self::$cache[$key] = true;
 
-		$expiry = (new DateTimeImmutable($coupon->expiration))->setTime(0, 0);
-		if ($expiry->getTimestamp() <= dy_strtotime('today midnight')) return self::$cache[$key] = false;
-		if ($coupon->bookings_after_expires) return self::$cache[$key] = true;
-
-		$start = (new DateTimeImmutable(dy_tx::request_value('start_date')))->setTime(0, 0);
-		if (in_array(dy_utilities::get_package_type(), ['transport', 'one-day'], true)) {
+		$date = dy_tx::request_value('start_date');
+		if (!is_valid_short_date($date)) return self::$cache[$key] = false;
+		$start = new DateTimeImmutable($date, wp_timezone());
+		$type = dy_utilities::get_package_type();
+		if (in_array($type, ['transport', 'one-day'], true)) {
 			return self::$cache[$key] = $start < $expiry;
 		}
 
 		// For stays and rentals the last booked day may fall on the expiry date.
+		if ($type === 'rental-per-hour') {
+			$time = hour_to_seconds(dy_utilities::start_hour());
+			if ($time === false) return self::$cache[$key] = false;
+
+			// Count elapsed hours, even when the local day has a daylight saving change.
+			$start = $start->setTime(
+				intdiv($time, HOUR_IN_SECONDS),
+				intdiv($time % HOUR_IN_SECONDS, MINUTE_IN_SECONDS)
+			);
+			$end = $start->getTimestamp() + $duration * HOUR_IN_SECONDS;
+			return self::$cache[$key] = $end <= $expiry->modify('tomorrow midnight')->getTimestamp();
+		}
+
 		$last = max(0, $duration - 1);
 		return self::$cache[$key] = $start->modify("+$last days") <= $expiry;
 	}

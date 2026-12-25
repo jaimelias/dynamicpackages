@@ -12,6 +12,7 @@ class Dynamicpackages_Metapost
 	{
 		add_action('save_post', [$this, 'package_save'], 10, 3);
 		add_action('admin_notices', [$this, 'schedule_notice']);
+		add_action('admin_notices', [$this, 'coupon_notice']);
 	}
 
 	public static function package_save($post_id)
@@ -42,6 +43,7 @@ class Dynamicpackages_Metapost
 		self::save_simple_fields($post_id);
 		if (!$is_child) {
 			self::save_schedules($post_id);
+			self::save_coupons($post_id);
 		}
 		self::save_duration_fields($post_id, $is_child);
 		self::save_defaulted_numeric_fields($post_id);
@@ -92,7 +94,6 @@ class Dynamicpackages_Metapost
 			'package_start_address'     => 'sanitize_textarea_field',
 			'package_return_address'    => 'sanitize_textarea_field',
 			'package_redirect_page'     => 'absint',
-			'package_max_coupons'       => 'absint',
 		];
 
 		foreach($fields as $key => $sanitizer)
@@ -146,6 +147,45 @@ class Dynamicpackages_Metapost
 	{
 		if (secure_get('dy_schedule_invalid') === '1') {
 			echo '<div class="notice notice-error"><p>' . esc_html__('Could not save a schedule. Check that each row has a unique departure time and a valid or empty check-in time.', 'dynamicpackages') . '</p></div>';
+		}
+	}
+
+	private static function save_coupons(int $post_id): void
+	{
+		// A new, untouched table has an empty textarea. A cleared table contains empty rows.
+		$value = self::get_posted_scalar('package_coupons');
+		if ($value !== '' && $value !== null) {
+			$chart = json_decode(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+			$rows = $chart['coupons'] ?? null;
+			$error = is_array($rows) && array_is_list($rows) ? dy_utilities::parse_coupons($rows)['error'] : 'row';
+			if ($error === null) {
+				$encoded = wp_json_encode($chart);
+				if (!is_string($encoded) || ($encoded !== get_post_meta($post_id, 'package_coupons', true)
+					&& !update_post_meta($post_id, 'package_coupons', wp_slash($encoded)))) {
+					$error = 'save';
+				}
+			}
+			if ($error !== null) {
+				add_filter('redirect_post_location', static fn(string $location): string =>
+					add_query_arg(['dy_coupon_error' => $error], $location));
+				return;
+			}
+		}
+		self::update_posted_meta($post_id, 'package_max_coupons', 'absint');
+	}
+
+	public function coupon_notice(): void
+	{
+		$message = match (secure_get('dy_coupon_error')) {
+			'duplicate' => __('Coupons were not saved. Use unique codes, including for expired and unpublished coupons. Case and punctuation are ignored.', 'dynamicpackages'),
+			'date' => __('Coupons were not saved. Enter a valid expiration date or leave it empty.', 'dynamicpackages'),
+			'flags' => __('Coupons were not saved. Check the Publish and Bookings After Expires settings.', 'dynamicpackages'),
+			'row' => __('Coupons were not saved. Each nonempty row needs a code and a discount greater than 0% and at most 100%.', 'dynamicpackages'),
+			'save' => __('Could not save coupons. Please try again.', 'dynamicpackages'),
+			default => '',
+		};
+		if ($message !== '') {
+			echo '<div class="notice notice-error"><p>' . esc_html($message) . '</p></div>';
 		}
 	}
 
@@ -311,7 +351,6 @@ class Dynamicpackages_Metapost
 			'package_seasons_chart'   => 'seasons_chart',
 			'package_price_chart'     => 'price_chart',
 			'package_occupancy_chart' => 'occupancy_chart',
-			'package_coupons'         => 'coupons',
 		];
 
 		foreach($fields as $key => $container)

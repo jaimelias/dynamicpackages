@@ -63,10 +63,10 @@ final class Dynamicpackages_Schedule
 		return count($values) > 1 ? (string) wp_json_encode($values) : ($values[0] ?? '');
 	}
 
-	public static function rows(string $type): ?array
+	public static function rows(string $type, ?int $post_id = null): ?array
 	{
-		$hours = package_field('package_' . $type);
-		$check_ins = package_field(self::CHECK_IN_FIELDS[$type]);
+		$hours = package_field('package_' . $type, $post_id);
+		$check_ins = package_field(self::CHECK_IN_FIELDS[$type], $post_id);
 		$rows = self::parse($hours, $check_ins);
 		if ($rows === null && is_valid_time($hours) && !str_starts_with(ltrim($check_ins), '[')) {
 			return self::parse($hours, '');
@@ -74,24 +74,39 @@ final class Dynamicpackages_Schedule
 		return $rows;
 	}
 
-	public static function departures(string $type): array
+	public static function departures(string $type, ?int $post_id = null): array
 	{
-		return array_values(array_filter(self::rows($type) ?? [], static fn(array $row): bool => $row['hour'] !== ''));
+		return array_values(array_filter(self::rows($type, $post_id) ?? [], static fn(array $row): bool => $row['hour'] !== ''));
 	}
 
-	public static function uses_hour_range(): bool
+	public static function uses_hour_range(?int $post_id = null): bool
 	{
-		if ((int) package_field('package_by_hour') !== 1) {
+		if ((int) package_field('package_by_hour', $post_id) !== 1) {
 			return false;
 		}
-		$min = package_field('package_min_hour');
-		$max = package_field('package_max_hour');
+		$min = package_field('package_min_hour', $post_id);
+		$max = package_field('package_max_hour', $post_id);
 		if (($min !== '' && $max !== '')
 			|| ($min !== '' && hour_to_seconds($min) === false)
 			|| ($max !== '' && hour_to_seconds($max) === false)) {
 			return true;
 		}
-		return self::departures('start_hour') === [] && self::departures('end_hour') === [];
+		return self::departures('start_hour', $post_id) === [] && self::departures('end_hour', $post_id) === [];
+	}
+
+	/** Check the saved schedule before a visitor has selected a departure. */
+	public static function has_start_time(?int $post_id = null): bool
+	{
+		if (!self::uses_hour_range($post_id)) {
+			return self::departures('start_hour', $post_id) !== [];
+		}
+
+		$min = package_field('package_min_hour', $post_id);
+		$max = package_field('package_max_hour', $post_id);
+		if ($min === '' && $max === '') return true;
+
+		// An inclusive range must accept its own endpoint, including a one-sided range.
+		return is_hour_in_range($min !== '' ? $min : $max, [$min, $max]);
 	}
 
 	/** Selectable schedules use trip direction. Legacy fixed hours retain their original ordering. */

@@ -1,9 +1,25 @@
 
-jQuery(() => {
-
+jQuery(async () => {
 	timePicker();
-	datePicker().catch(() => {
-		jQuery('.dy_package_booking_form_container').each(function () {
+	validateCheckPricesForm();
+	forceAvailability();
+
+	const containers = jQuery('.dy_package_booking_form_container');
+	if (!containers.length && !document.querySelector('[data-coupon-expires]')) return;
+
+	const setDefaultCoupon = bindCouponFields();
+	try {
+		const args = await getNonce();
+		if (!Number.isFinite(args?.site_timestamp) || args.site_timestamp <= 0) {
+			throw new Error('Missing site timestamp');
+		}
+		watchCouponExpiry(args.site_timestamp, setDefaultCoupon);
+		if (!containers.length) return;
+
+		await datePicker(args);
+		containers.find('button.dy_check_prices').prop('disabled', false);
+	} catch {
+		containers.each(function () {
 			const form = jQuery(this).find('.dy_package_booking_form');
 			form.find('button.dy_check_prices').prop('disabled', true);
 			const message = jQuery('<p>', {role: 'alert'}).text(form.attr('data-calendar-error'));
@@ -11,10 +27,7 @@ jQuery(() => {
 				.text(form.attr('data-calendar-retry')).on('click', () => window.location.reload());
 			form.append(message, retry);
 		});
-	});
-	validateCheckPricesForm();
-	showCouponForm();
-	forceAvailability();
+	}
 });
 
 const forceAvailability = () => {
@@ -33,16 +46,9 @@ const forceAvailability = () => {
 
 }
 
-const datePicker = async () => {
-
+const datePicker = async ({site_timestamp, dy_nonce}) => {
 	const formContainer = jQuery('.dy_package_booking_form_container');
 	const {wpJsonUrl, post_id} = dyCoreArgs;
-	const { site_timestamp, dy_nonce } = (await getNonce()) ?? {};
-	
-	if(formContainer.length === 0 && !site_timestamp)
-	{
-		return false;
-	}
 
 	if(!jQuery('#availability_calendar').length)
 {
@@ -230,43 +236,63 @@ const timePicker = () => {
 	});	
 }
 
-const showCouponForm = () => {
+const bindCouponFields = () => {
+	const urlCode = new URL(window.location.href).searchParams.get('coupon');
+	const automatic = new Set();
 
-	const formContainer = jQuery('.dy_package_booking_form_container');
+	document.querySelectorAll('.dy_package_booking_form .coupon_code_container').forEach(container => {
+		const field = container.querySelector('input[name="coupon_code"]');
+		const toggle = container.querySelector('.dy_coupon_toggle');
+		const expand = open => {
+			field.classList.toggle('hidden', !open);
+			toggle.setAttribute('aria-expanded', String(open));
+		};
 
-	if(formContainer.length === 0)
-	{
-		return false;
-	}
-
-	jQuery(formContainer).each(function(){
-		const thisForm = jQuery(this).find('.dy_package_booking_form');
-		const container = jQuery(thisForm).find('.coupon_code_container');
-		const link = jQuery(container).find('.dy_coupon_toggle');
-		const field = jQuery(container).find('input[name="coupon_code"]');
-
-		if(field.val())
-		{
-			if(field.val().length >= 2)
-			{
-				jQuery(field).removeClass('hidden');
-			}
+		// An explicit ?coupon= suppresses the default, even when left empty.
+		if (!field.value && urlCode !== null) field.value = urlCode.trim();
+		if (field.value) expand(true);
+		else if (urlCode === null) {
+			const applyCode = code => {
+				field.value = code;
+				if (code) expand(true);
+			};
+			automatic.add(applyCode);
+			field.addEventListener('input', () => automatic.delete(applyCode), {once: true});
 		}
-	
-		
-		link.attr('aria-expanded', String(!field.hasClass('hidden')));
-		link.on('click', () => {
-			const expanded = field.hasClass('hidden');
-			field.toggleClass('hidden', !expanded);
-			link.attr('aria-expanded', String(expanded));
-			(expanded ? field : link).trigger('focus');
+
+		toggle.addEventListener('click', () => {
+			const open = field.classList.contains('hidden');
+			expand(open);
+			(open ? field : toggle).focus();
 		});
+	});
+	return code => automatic.forEach(applyCode => applyCode(code));
+};
 
-	})
-
-	
-}
-
+// Recheck open tabs at the next cutoff without relying on the visitor's timezone.
+const watchCouponExpiry = (siteTimestamp, setDefaultCoupon) => {
+	const banners = document.querySelectorAll('.dy_coupon');
+	const started = performance.now();
+	let previous = '';
+	const refresh = () => {
+		const now = siteTimestamp + (performance.now() - started);
+		let code = '';
+		let next = Infinity;
+		banners.forEach(banner => {
+			const expires = Number(banner.dataset.couponExpires ?? Infinity);
+			banner.hidden = !(now < expires);
+			if (banner.hidden) return;
+			next = Math.min(next, expires);
+			if (!code && banner.dataset.autoCoupon) code = banner.dataset.autoCoupon;
+		});
+		if (code !== previous) {
+			setDefaultCoupon(code);
+			previous = code;
+		}
+		if (next < Infinity) setTimeout(refresh, Math.min(next - now, 86400000));
+	};
+	refresh();
+};
 
 const getPackageBookingInvalids = thisForm => {
 	const invalids = [];
@@ -483,7 +509,6 @@ const validateCheckPricesForm = () => {
 			}
 
 		});
-		submitButton.prop('disabled', false);
 	});
 
 };

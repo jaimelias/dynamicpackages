@@ -308,6 +308,9 @@ class Dynamicpackages_Metaboxes
     public function package_coupon_html($post)
     { 
 		?>
+		<?php if ($this->package_type === 3 && !Dynamicpackages_Schedule::has_start_time($post->ID)): ?>
+			<p class="description"><?php echo esc_html__('Hourly coupons with an expiration date and Bookings After Expires turned off are inactive. Set a Departure Hour or enable Book by Hour with a valid time range to activate them.', 'dynamicpackages'); ?></p>
+		<?php endif; ?>
 		<p><label><?php echo esc_html(__('Number of coupons', 'dynamicpackages')); ?> <?php $this->select_number('max_coupons', 1, 10, $this->disable_child); ?></label></p>
 		
 		<?php echo dy_table($this->coupon_args); ?>
