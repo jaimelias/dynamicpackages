@@ -5,6 +5,8 @@ if ( !defined( 'WPINC' ) ) exit;
 #[AllowDynamicProperties]
 class Dynamicpackages_Reviews
 {
+	private const TOTALS_TRANSIENT = 'dynamicpackages_review_totals';
+
 	private static $cache = [];
 
 	function __construct()
@@ -19,6 +21,10 @@ class Dynamicpackages_Reviews
 		add_action('comment_form_after_fields', [$this, 'field']);
 		add_action('comment_post', [$this, 'save_comment'], 10);
 		add_action('edit_comment', [$this, 'edit_comment'], 10);
+		add_action('clean_comment_cache', [$this, 'clear_review_totals']);
+		foreach (['added_comment_meta', 'updated_comment_meta', 'deleted_comment_meta'] as $hook) {
+			add_action($hook, [$this, 'rating_meta_changed'], 10, 3);
+		}
 		add_filter('preprocess_comment', [$this, 'require_comment']);
 		add_action('admin_init', [$this, 'run']);
 		add_filter('comments_template', [$this, 'template']);
@@ -563,70 +569,86 @@ class Dynamicpackages_Reviews
 	}
 
 	
+	public function clear_review_totals(): void
+	{
+		delete_transient(self::TOTALS_TRANSIENT);
+	}
+
+	public function rating_meta_changed(int|array $meta_ids, int $comment_id, string $key): void
+	{
+		if ($key === 'dy_rating') {
+			$this->clear_review_totals();
+		}
+	}
+
 	public function total_reviews($output = [])
 	{
-		global $dy_total_reviews;
+		global $wpdb;
 
-		if(isset($dy_total_reviews))
-		{
-			$output = $dy_total_reviews;
+		// Let WordPress and Polylang determine which parents this visitor can see.
+		$args = [
+			'post_parent'    => 0,
+			'post_type'      => 'packages',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'orderby'        => 'ID',
+			'no_found_rows'  => true,
+		];
+		$languages = get_languages();
+		if ($languages !== []) {
+			$args['lang'] = $languages;
 		}
-		else
-		{
-			$rating = [];
-			$count = 0;
-			$languages = get_languages();
 
-			$args = array(
-				'post_parent'    => 0,
-				'post_type'      => 'packages',
-				'posts_per_page' => -1
-			);
-
-			if (count($languages) > 0) {
-				$args['lang'] = $languages;
-			}
-
-			$total_reviews = new WP_Query($args);
-
-			if($total_reviews->have_posts())
-			{
-				while ($total_reviews->have_posts())
-				{
-					$total_reviews->the_post();
-					global $post;
-					$comments = get_approved_comments($post->ID);
-					
-					if(count($comments) > 0)
-					{	
-						for($x = 0; $x < count($comments); $x++ )
-						{
-							$count++;
-							$get_rating = get_comment_meta($comments[$x]->comment_ID, 'dy_rating', true);
-							$rating[] = $get_rating;
-						}						
-					}	
-				}
-				
-				wp_reset_postdata();
-			}
-			
-			
-			if(!empty($rating) && $count > 0)
-			{
-				$average = money((array_sum($rating)/$count));
-
-				$output = [
-					'ratingValue' => $average,
-					'reviewCount' => $count,
-					'@type' => 'AggregateRating'
-				];
-
-				$GLOBALS['dy_total_reviews'] = $output;
-			}			
+		$ids = (new WP_Query($args))->posts;
+		if (!$ids) {
+			return $output;
 		}
-		
-		return $output;
+
+		// Match the default comment types returned by get_approved_comments().
+		$version = get_bloginfo('version');
+		$types = '';
+		if (version_compare($version, '6.9', '>=')) {
+			$types = " AND c.comment_type <> 'note'";
+		}
+		if (version_compare($version, '7.2', '>=')) {
+			$types .= " AND c.comment_type <> 'reaction'";
+		}
+
+		// A visibility, hierarchy or language change also changes the cache scope.
+		$scope = md5(implode(',', $ids) . $types);
+		$totals = get_transient(self::TOTALS_TRANSIENT);
+		if (!is_array($totals) || ($totals['scope'] ?? null) !== $scope) {
+			// Count unrated comments too. The first meta row matches get_comment_meta(..., true).
+			$placeholders = implode(',', array_fill(0, count($ids), '%d'));
+			$row = $wpdb->get_row($wpdb->prepare(
+				"SELECT COUNT(*) AS review_count,
+				        SUM((SELECT m.meta_value FROM {$wpdb->commentmeta} m
+				             WHERE m.comment_id = c.comment_ID AND m.meta_key = 'dy_rating'
+				             ORDER BY m.meta_id LIMIT 1)) AS rating_sum
+				 FROM {$wpdb->comments} c
+				 WHERE c.comment_approved = '1' AND c.comment_post_ID IN ($placeholders) $types",
+				$ids
+			));
+			if (!$row) {
+				return $output;
+			}
+			$totals = [
+				'scope' => $scope,
+				'count' => (int) $row->review_count,
+				'sum'   => (float) $row->rating_sum,
+			];
+			set_transient(self::TOTALS_TRANSIENT, $totals, DAY_IN_SECONDS);
+		}
+
+		if (!$totals['count']) {
+			return $output;
+		}
+
+		return [
+			'ratingValue' => money($totals['sum'] / $totals['count']),
+			'reviewCount' => $totals['count'],
+			'@type' => 'AggregateRating',
+		];
 	}
 	
 

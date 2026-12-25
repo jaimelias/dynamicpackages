@@ -104,26 +104,6 @@ class Dynamicpackages_LD_JSON
 			'reviewCount' => esc_html($review_cnt),
 		];
 
-		// build reviews
-		$reviews = [];
-		$comments = $this->reviews->get_comments($post->ID);
-		foreach ($comments as $comment) {
-			$reviews[] = [
-				'@type' => 'Review',
-				'datePublished' => esc_html(date('Y-m-d', strtotime($comment->comment_date))),
-				'description' => esc_html($comment->comment_content),
-				'author' => [
-					'@type' => 'Person',
-					'name' => esc_html($comment->comment_author),
-				],
-				'reviewRating' => [
-					'@type' => 'Rating',
-					'bestRating' => '5',
-					'ratingValue'=> get_comment_meta($comment->comment_ID, 'dy_rating', true),
-				],
-			];
-		}
-
 		if ($schema === 1) {
 			// Product
 			$product = [
@@ -153,8 +133,21 @@ class Dynamicpackages_LD_JSON
 			$offers_product['priceValidUntil'] = date('Y-m-d', strtotime('+1 year'));
 			$product['offers'] = $offers_product;
 
-			if (!empty($reviews)) {
-				$product['review'] = $reviews;
+			foreach ($this->reviews->get_comments($post->ID) as $comment) {
+				$product['review'][] = [
+					'@type' => 'Review',
+					'datePublished' => esc_html(date('Y-m-d', strtotime($comment->comment_date))),
+					'description' => esc_html($comment->comment_content),
+					'author' => [
+						'@type' => 'Person',
+						'name' => esc_html($comment->comment_author),
+					],
+					'reviewRating' => [
+						'@type' => 'Rating',
+						'bestRating' => '5',
+						'ratingValue' => get_comment_meta($comment->comment_ID, 'dy_rating', true),
+					],
+				];
 			}
 
 			$arr['product'] = $product;
