@@ -16,6 +16,7 @@ class Dynamicpackages_Location_Category {
 		add_action('wp', [$this, 'remove_default_canonicals']);
 		add_action('wp_head', [$this, 'location_category_canonical']);
 		add_filter('pll_translation_url', [$this, 'location_category_alternate'], $priority, 2);
+		add_filter('get_the_archive_title_prefix', [$this, 'archive_title_prefix']);
 		add_filter('pre_get_document_title', [$this, 'wp_title'], $priority);
 		add_filter('the_title', [$this, 'the_title'], $priority);
 		add_filter('get_the_excerpt', [$this, 'get_the_excerpt'], $priority);
@@ -88,6 +89,20 @@ class Dynamicpackages_Location_Category {
 			'month'    => __('next 30 days', 'dynamicpackages'),
 		);
 		return $labels;
+	}
+
+	/** Taxonomy labels can be registered before the frontend language is known. */
+	public function archive_title_prefix(string $prefix): string
+	{
+		if (!is_tax(['package_category', 'package_location'])) {
+			return $prefix;
+		}
+
+		return match ($prefix) {
+			'Category:' => __('Category', 'dynamicpackages') . ':',
+			'Location:' => __('Location', 'dynamicpackages') . ':',
+			default => $prefix,
+		};
 	}
 
 	public function the_title(mixed $title): string {
@@ -324,30 +339,33 @@ class Dynamicpackages_Location_Category {
 	/* ------------------------------------------
 	 * Canonical tag for location/category pages
 	 * ------------------------------------------ */
-	public function location_category_canonical() : void {
-		// Only act on the intended context.
-		if ( ! dy_validators::validate_category_location() ) {
-			$paged = $this->current_page_number();
-			if ( $paged > 1 ) {
-				$url = $this->url_with_paged( get_the_permalink(), $paged );
-				printf('<link rel="canonical" href="%s" />', esc_url( $url ));
-			}
+	public function location_category_canonical(): void
+	{
+		$paged = $this->current_page_number();
+		$filtered = dy_validators::validate_category_location();
+		if (!$filtered && $paged <= 1) {
 			return;
 		}
 
-		$paged = $this->current_page_number();
-		$url   = ( $paged > 1 )
-			? $this->url_with_paged( get_the_permalink(), $paged )
-			: get_the_permalink();
+		// The main WordPress loop points at an individual package on a term archive.
+		$is_package_taxonomy = is_tax(['package_location', 'package_category']);
+		$term = $is_package_taxonomy ? get_queried_object() : null;
+		if ($is_package_taxonomy && !$term instanceof WP_Term) {
+			return;
+		}
+		$url = $is_package_taxonomy ? get_term_link($term) : get_the_permalink();
+		if (is_wp_error($url) || !$url) {
+			return;
+		}
 
-		$args = $this->collect_query_args_from_get([
-			'translate' => false, // no language transform in canonical
-			'lang'      => null,
-		]);
+		$url = $this->url_with_paged($url, $paged);
+		$args = $filtered ? $this->collect_query_args_from_get(['translate' => false]) : [];
+		if ($term instanceof WP_Term) {
+			// The permalink already selects this term, even with a conflicting GET value.
+			unset($args[$term->taxonomy === 'package_category' ? 'category' : 'location']);
+		}
 
-		// Build final canonical URL.
-		$final = ! empty( $args ) ? add_query_arg( $args, $url ) : $url;
-		printf('<link rel="canonical" href="%s" />', esc_url( $final ));
+		printf('<link rel="canonical" href="%s" />', esc_url($args ? add_query_arg($args, $url) : $url));
 	}
 
 	/* ------------------------------------------
@@ -382,14 +400,21 @@ class Dynamicpackages_Location_Category {
 		return $paged ? (int) $paged : 1;
 	}
 
-	private function url_with_paged( string $base, int $paged ) : string {
-		if ( $paged <= 1 ) return $base;
-
-		$slug = sprintf('page/%d', $paged);
-		if ( ! is_front_page() ) {
-			$slug = sprintf('/%s', $slug);
+	private function url_with_paged(string $base, int $paged): string
+	{
+		if ($paged <= 1) {
+			return $base;
 		}
-		return $base . $slug;
+
+		global $wp_rewrite;
+		if (!$wp_rewrite->using_permalinks()) {
+			return add_query_arg('paged', $paged, $base);
+		}
+
+		// Preserve any language query string after the page path.
+		$parts = explode('?', $base, 2);
+		$path = trailingslashit($parts[0]) . $wp_rewrite->pagination_base . '/' . $paged;
+		return user_trailingslashit($path, 'paged') . (isset($parts[1]) ? '?' . $parts[1] : '');
 	}
 
 	/**

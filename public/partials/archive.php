@@ -29,7 +29,7 @@ $args = [
 	'post_type' => 'packages',
 	'orderby' => 'menu_order',
 	'order' => 'ASC',
-	'post_parent' => 0,
+	'post_parent' => 0, // Package hierarchy is independent of the selected taxonomy depth.
 	'meta_query' => [],
 	'paged' => $paged,
 ];
@@ -185,6 +185,11 @@ $itemlist_elements = [];
 				<?php
 				$archive_query->the_post();
 				global $post;
+
+				// A posts filter can inject children after WordPress runs the query.
+				if ((int) $post->post_parent !== 0) {
+					continue;
+				}
 
 				$package_url = Dynamicpackages_Public::archive_package_url($post);
 				$starting_at = max(0, (float) dy_utilities::starting_at_archive());

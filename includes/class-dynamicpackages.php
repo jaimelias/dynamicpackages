@@ -17,6 +17,7 @@ class dynamicpackages {
 		new Dynamicpackages_Post_Types();
 		
 		add_action('init', [$this, 'load_plugin_textdomain'], PHP_INT_MAX);
+		add_action('wp', [$this, 'load_archive_translations']);
 
 		$this->initialize_plugin();
 	}
@@ -118,6 +119,19 @@ class dynamicpackages {
 			false,
 			$dir
 		);
+	}
+
+	/** Use the frontend language after WordPress has resolved the request. */
+	public function load_archive_translations(): void
+	{
+		if (current_language() !== 'es') {
+			return;
+		}
+
+		// Load the regular catalog first so site-specific translations take priority.
+		get_translations_for_domain('dynamicpackages');
+		// WordPress resolves the .mo path to the companion archive-es.l10n.php catalog.
+		load_textdomain('dynamicpackages', dirname(__DIR__) . '/public/i18n/archive-es.mo');
 	}
 
 }

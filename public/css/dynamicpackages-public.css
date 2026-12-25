@@ -209,9 +209,10 @@ ul.tax_list > li.cat-item  > ul.children
 	outline-offset: 3px;
 }
 
+.dy_archive { container: dy-archive / inline-size; }
 .dy_package_grid {
 	--dy-gap: 20px;
-	/* Account for gaps when using the shortcode's column count as a ceiling. */
+	/* Fit narrower containers without exceeding the requested column count. */
 	--dy-track: calc((100% + var(--dy-gap)) / var(--dy-columns) - var(--dy-gap));
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, max(17.5rem, var(--dy-track))), 1fr));
@@ -219,8 +220,15 @@ ul.tax_list > li.cat-item  > ul.children
 	max-inline-size: calc(var(--dy-columns) * (26rem + var(--dy-gap)) - var(--dy-gap));
 	margin-inline: auto;
 }
+/* Use the shortcode's exact count once the listing has desktop space. */
+@container dy-archive (min-width: 60rem) {
+	.dy_package_grid {
+		grid-template-columns: repeat(var(--dy-columns), minmax(0, 1fr));
+	}
+}
 .dy_archive .dy_package {
 	--dy-radius: 14px;
+	container: dy-card / inline-size;
 	position: relative;
 	display: flex;
 	flex-direction: column;
@@ -236,6 +244,7 @@ ul.tax_list > li.cat-item  > ul.children
 .dy_archive .dy_thumbnail {
 	position: relative;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	place-items: center;
 	aspect-ratio: 3 / 2;
 	background: var(--dy-tint);
@@ -367,6 +376,13 @@ ul.tax_list > li.cat-item  > ul.children
 	font-size: .95rem;
 	font-weight: 700;
 	color: var(--dy-accent);
+}
+@container dy-card (max-width: 16rem) {
+	.dy_package_intro, .dy_package_facts { padding-inline: 12px; }
+	#dy_archive .dy_package .dy_package_intro h3 { font-size: 1.15rem; }
+	.dy_archive .dy_package_footer { margin-inline: 12px; }
+	.dy_package_price { flex-basis: 100%; }
+	.dy_photo_labels { inset: 6px 6px auto; }
 }
 .dy_active_filters, .dy_pagination { justify-content: space-between; }
 .dy_active_filters { margin-block-end: 16px; }

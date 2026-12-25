@@ -464,12 +464,12 @@ class Dynamicpackages_Forms
 	}
 	
 	/**
-	 * Generates a taxonomy selector including parent and first-level child terms.
+	 * Generates a taxonomy selector for the entire term hierarchy.
 	 *
 	 * Internally, null represents no taxonomy restriction. The literal "any"
 	 * exists only as the HTML form value used to represent that state.
 	 *
-	 * GET parameters have priority over package globals.
+	 * The current archive term takes precedence over GET parameters and globals.
 	 *
 	 * @param string $tax  WordPress taxonomy name.
 	 * @param string $name GET/select field name.
@@ -506,48 +506,56 @@ class Dynamicpackages_Forms
 			'orderby' => 'name',
 		]);
 
-		if (is_wp_error($terms) || !$terms) {
+		$by_id = is_wp_error($terms) ? [] : array_column($terms, null, 'term_id');
+		// A term may be hidden by a language filter or have no packages of its own.
+		if ($term instanceof WP_Term) {
+			$by_id[$term->term_id] = $term;
+		}
+		if (!$by_id) {
 			return '';
 		}
 
 		$by_parent = [];
-		foreach ($terms as $option) {
-			$by_parent[$option->parent][] = $option;
+		foreach ($by_id as $option) {
+			$parent = isset($by_id[$option->parent]) ? $option->parent : 0;
+			$by_parent[$parent][] = $option;
 		}
 
-		// Keep the existing parent / child order without a query for every parent.
-		$options = [];
-		foreach ($by_parent[0] ?? [] as $parent) {
-			$options[] = $parent;
-			foreach ($by_parent[$parent->term_id] ?? [] as $child) {
-				$options[] = $child;
-			}
-		}
-
-		if (!$options) {
-			return '';
-		}
+		$label = match ($taxonomy->labels->singular_name) {
+			'Location' => __('Location', 'dynamicpackages'),
+			'Category' => __('Category', 'dynamicpackages'),
+			default => $taxonomy->labels->singular_name,
+		};
 
 		$id = wp_unique_id('dy-' . $name . '-');
 		ob_start();
 		?>
 		<label for="<?php echo esc_attr($id); ?>">
-			<?php echo esc_html($taxonomy->labels->singular_name); ?>
+			<?php echo esc_html($label); ?>
 			<select id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>">
 				<option value="any"><?php esc_html_e('Any', 'dynamicpackages'); ?></option>
-				<?php foreach ($options as $option): ?>
+				<?php foreach (self::term_options($by_parent) as [$option, $depth]): ?>
 					<?php $url = get_term_link($option); ?>
 					<option value="<?php echo esc_attr($option->slug); ?>"
 						<?php if (!is_wp_error($url)): ?>data-url="<?php echo esc_url($url); ?>"<?php endif; ?>
 						<?php if ($term instanceof WP_Term && $option->term_id === $term->term_id): ?>data-current-term<?php endif; ?>
 						<?php selected($selected_value, $option->slug); ?>>
-						<?php echo esc_html(($option->parent ? '— ' : '') . $option->name); ?>
+						<?php echo esc_html(str_repeat('— ', $depth) . $option->name); ?>
 					</option>
 				<?php endforeach; ?>
 			</select>
 		</label>
 		<?php
 		return (string) ob_get_clean();
+	}
+
+	/** Walk the already-loaded terms in name order, without additional queries. */
+	private static function term_options(array $by_parent, int $parent = 0, int $depth = 0): Generator
+	{
+		foreach ($by_parent[$parent] ?? [] as $option) {
+			yield [$option, $depth];
+			yield from self::term_options($by_parent, $option->term_id, $depth + 1);
+		}
 	}
 
 	/**
@@ -604,6 +612,8 @@ class Dynamicpackages_Forms
 			'current' => $current,
 			'total' => $query->max_num_pages,
 			'type' => 'array',
+			'prev_text' => '« ' . __('Previous', 'dynamicpackages'),
+			'next_text' => __('Next', 'dynamicpackages') . ' »',
 		]);
 		?>
 		<div class="dy_pagination">
