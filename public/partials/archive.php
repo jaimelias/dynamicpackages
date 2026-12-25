@@ -34,126 +34,107 @@ $args = [
 	'paged' => $paged,
 ];
 
-if ($is_package_taxonomy) {
-	$term = get_queried_object();
+$term = $is_package_taxonomy ? get_queried_object() : null;
+$active_filters = [];
+$keywords = trim((string) secure_get('keywords'));
 
-	$args['tax_query'] = [
-		[
-			'taxonomy' => get_query_var('taxonomy'),
+if ($keywords !== '') {
+	$args['search_tax_query'] = true;
+	$args['s'] = $keywords;
+	$active_filters[] = '“' . $keywords . '”';
+}
+
+// A taxonomy URL fixes its own term. The other filter can narrow it further.
+$args['tax_query'] = [];
+foreach (['category' => $cat_imp ?? null, 'location' => $loc_imp ?? null] as $name => $terms) {
+	$taxonomy = 'package_' . $name;
+
+	if ($term instanceof WP_Term && $term->taxonomy === $taxonomy) {
+		$args['tax_query'][] = [
+			'taxonomy' => $taxonomy,
 			'field' => 'term_id',
 			'terms' => $term->term_id,
-		],
+		];
+		continue;
+	}
+
+	if ($is_package_taxonomy) {
+		$terms = secure_get($name, '', 'sanitize_title');
+	}
+
+	if (!$terms || $terms === 'any') {
+		continue;
+	}
+
+	$args['tax_query'][] = [
+		'taxonomy' => $taxonomy,
+		'field' => 'slug',
+		'terms' => $terms,
 	];
-} else {
-	$args['tax_query'] = [];
 
-	/*
-	 * Keyword search.
-	 */
-	if (!empty($_GET['keywords']) && is_string($_GET['keywords'])) {
-		$keywords = sanitize_text_field(wp_unslash($_GET['keywords']));
-
-		if (!empty($keywords)) {
-			$args['search_tax_query'] = true;
-			$args['s'] = $keywords;
+	if (get_has($name)) {
+		foreach ((array) $terms as $slug) {
+			$selected_term = get_term_by('slug', $slug, $taxonomy);
+			$active_filters[] = $selected_term instanceof WP_Term ? $selected_term->name : $slug;
 		}
 	}
+}
 
-	/*
-	 * Category filter.
-	 */
-	if (isset($cat_imp) && !empty($cat_imp) && $cat_imp !== 'any') {
-		$args['tax_query'][] = [
-			'taxonomy' => 'package_category',
-			'field' => 'slug',
-			'terms' => $cat_imp,
-		];
+if (count($args['tax_query']) > 1) {
+	$args['tax_query']['relation'] = 'AND';
+}
+
+$sort = $is_package_taxonomy ? secure_get('sort', '', 'sanitize_key') : ($sort_imp ?? null);
+if ($sort && get_has('sort')) {
+	$sort_labels = Dynamicpackages_Forms::archive_sort_options();
+	if (isset($sort_labels[$sort])) {
+		$active_filters[] = $sort_labels[$sort];
 	}
+}
 
-	/*
-	 * Location filter.
-	 */
-	if (isset($loc_imp) && !empty($loc_imp) && $loc_imp !== 'any') {
-		$args['tax_query'][] = [
-			'taxonomy' => 'package_location',
-			'field' => 'slug',
-			'terms' => $loc_imp,
-		];
-	}
+$sort_args = match ($sort) {
+	'new' => [
+		'orderby' => 'date',
+		'order' => 'DESC',
+	],
+	'low', 'high' => [
+		'orderby' => 'meta_value_num',
+		'meta_key' => 'package_starting_at',
+		'order' => $sort === 'low' ? 'ASC' : 'DESC',
+	],
+	default => [],
+};
+$args = [...$args, ...$sort_args];
 
-	$sort = $sort_imp ?? null;
-
-	/*
-	 * Ordering.
-	 */
-	$sort_args = match ($sort) {
-		'new' => [
-			'orderby' => 'date',
-			'order' => 'DESC',
-		],
-		'low' => [
-			'orderby' => 'meta_value_num',
-			'meta_key' => 'package_starting_at',
-			'order' => 'ASC',
-		],
-		'high' => [
-			'orderby' => 'meta_value_num',
-			'meta_key' => 'package_starting_at',
-			'order' => 'DESC',
-		],
-		default => [],
+// Preserve the inclusive date windows, including today through tomorrow.
+if ($sort === 'today') {
+	$args['meta_query'][] = [
+		'key' => 'package_date',
+		'type' => 'DATE',
+		'value' => $today,
+		'compare' => '=',
+	];
+} else {
+	$date_limit = match ($sort) {
+		'tomorrow' => $tomorrow,
+		'week' => $week,
+		'month' => $month,
+		default => null,
 	};
 
-	if ($sort_args !== []) {
-		$args = [
-			...$args,
-			...$sort_args,
-		];
-	}
-
-	/*
-	 * Date filters.
-	 *
-	 * Existing behavior is intentionally preserved:
-	 * - today: exact current date
-	 * - tomorrow: today through tomorrow
-	 * - week: today through +7 days
-	 * - month: today through +30 days
-	 */
-	if ($sort === 'today') {
+	if ($date_limit !== null) {
 		$args['meta_query'][] = [
 			'key' => 'package_date',
 			'type' => 'DATE',
 			'value' => $today,
-			'compare' => '=',
+			'compare' => '>=',
 		];
-	} else {
-		$date_limit = match ($sort) {
-			'tomorrow' => $tomorrow,
-			'week' => $week,
-			'month' => $month,
-			default => null,
-		};
-
-		if ($date_limit !== null) {
-			$args['meta_query'][] = [
-				'key' => 'package_date',
-				'type' => 'DATE',
-				'value' => $today,
-				'compare' => '>=',
-			];
-
-			$args['meta_query'][] = [
-				'key' => 'package_date',
-				'type' => 'DATE',
-				'value' => $date_limit,
-				'compare' => '<=',
-			];
-		}
-	}
-
-	if (count($args['tax_query']) > 1) {
-		$args['tax_query']['relation'] = 'AND';
+		$args['meta_query'][] = [
+			'key' => 'package_date',
+			'type' => 'DATE',
+			'value' => $date_limit,
+			'compare' => '<=',
+		];
 	}
 }
 
@@ -170,224 +151,132 @@ $args['posts_per_page'] = $posts_per_page;
 
 $archive_query = new WP_Query($args);
 
-$break_md = '1-1';
-$break_lg = '1-1';
-
-if (isset($col_imp) && isset($col_imp[0])) {
-	$cols = (int) $col_imp[0];
-	$cols_md = $cols === 3 ? 1 : 2;
-} else {
-	$cols = 3;
-	$cols_md = 3;
-}
-
+$cols = max(1, (int) ($col_imp[0] ?? 3));
+$show_excerpt = !dy_get_option('dy_archive_hide_excerpt');
 $itemlist_elements = [];
 ?>
 
 <?php if ($is_package_taxonomy): ?>
-	<?php
-	$term = get_queried_object();
-	$term_description = $term instanceof WP_Term
-		? $term->description
-		: '';
-
-	$term_description = do_shortcode($term_description);
-
-	$parsedown = new Parsedown();
-	$term_description = $parsedown->text($term_description);
-	?>
-
-	<hr/>
-
-	<div class="bottom-20 large">
-		<?php echo $term_description; ?>
-	</div>
-
+	<?php if ($term instanceof WP_Term && $term->description !== ''): ?>
+		<div class="bottom-20 large">
+			<?php echo (new Parsedown())->text(do_shortcode($term->description)); ?>
+		</div>
+	<?php endif; ?>
 	<?php do_action('dy_package_filter_form'); ?>
 <?php endif; ?>
 
-<div id="dy_archive" class="dy_archive">
+<div id="dy_archive" class="dy_archive" style="--dy-columns: <?php echo esc_attr((string) $cols); ?>">
+	<?php if ($active_filters): ?>
+		<?php
+		$clear_url = remove_query_arg(
+			['keywords', 'category', 'location', 'sort', 'paged', 'page'],
+			get_pagenum_link(1, false)
+		);
+		?>
+		<div class="dy_active_filters">
+			<span><?php echo esc_html(implode(' · ', $active_filters)); ?></span>
+			<a href="<?php echo esc_url($clear_url); ?>"><?php esc_html_e('Clear filters', 'dynamicpackages'); ?></a>
+		</div>
+	<?php endif; ?>
 
-	<div class="pure-g gutters">
-
-		<link itemprop="url" href="<?php the_permalink(); ?>" />
-
-		<?php if ($archive_query->have_posts()): ?>
-
-			<?php
-			$count = 0;
-			$position_counter = 1;
-			?>
-
+	<?php if ($archive_query->have_posts()): ?>
+		<div class="dy_package_grid">
 			<?php while ($archive_query->have_posts()): ?>
-
 				<?php
 				$archive_query->the_post();
-				
-
 				global $post;
 
 				$package_url = Dynamicpackages_Public::archive_package_url($post);
+				$starting_at = max(0, (float) dy_utilities::starting_at_archive());
+				$duration = dy_utilities::show_duration(true);
+				$reviews = apply_filters('dy_reviews_stars', $post->ID, true);
 
-				$package_code = package_field('package_trip_code');
-				$package_code = $package_code ?: 'ID' . $post->ID;
-
-				$starting_at = dy_utilities::starting_at_archive();
-				$starting_at = $starting_at > 0 ? $starting_at : 0;
+				// For "Description: Name" titles, show both parts and retain the original for tracking.
+				$title = $post->post_title;
+				$subtitle = '';
+				$parts = explode(': ', $title, 2);
+				if (count($parts) === 2 && trim($parts[0]) !== '' && trim($parts[1]) !== '') {
+					[$subtitle, $title] = $parts;
+				}
 
 				$itemlist_elements[] = [
 					'@type' => 'ListItem',
-					'position' => $position_counter++,
+					'position' => count($itemlist_elements) + 1,
 					'url' => $package_url,
 					'name' => $post->post_title,
 				];
 				?>
-
-				<div
-					class="bottom-40 pure-u-1 pure-u-sm-1-1 pure-u-md-1-<?php echo esc_attr((string) $cols_md); ?> pure-u-lg-1-<?php echo esc_attr((string) $cols); ?>"
-				>
-					<div class="padding-10 dy_package">
-
-						<div class="pure-g gutters">
-
-							<div
-								class="pure-u-1 pure-u-md-<?php echo esc_attr($break_md); ?> pure-u-lg-<?php echo esc_attr($break_lg); ?>"
-							>
-
-								<?php if (has_post_thumbnail()): ?>
-									<div class="dy_thumbnail relative text-center">
-
-										<a
-											data-starting-at="<?php echo esc_attr((string) $starting_at); ?>"
-											title="<?php echo esc_attr($post->post_title); ?>"
-											href="<?php echo esc_url($package_url); ?>"
-										>
-											<?php
-											the_post_thumbnail(
-												'thumbnail',
-												[
-													'class' => 'img-responsive',
-												]
-											);
-											?>
-										</a>
-
-										<?php do_action('dy_show_event_date'); ?>
-										<?php do_action('dy_show_badge'); ?>
-
-									</div>
-								<?php endif; ?>
-
-							</div>
-
-							<div
-								class="pure-u-1 pure-u-md-<?php echo esc_attr($break_md); ?> pure-u-lg-<?php echo esc_attr($break_lg); ?>"
-							>
-
-							<div class="hide-sm bottom-10 text-right uppercase light small text-muted">
-								<?php echo esc_html($package_code); ?>
-							</div>
-
-								<div class="dy_title_h3">
-									<h3 class="small">
-
-										<a
-											data-starting-at="<?php echo esc_attr((string) $starting_at); ?>"
-											title="<?php echo esc_attr($post->post_title); ?>"
-											href="<?php echo esc_url($package_url); ?>"
-										>
-											<span><?php echo esc_html($post->post_title); ?></span>
-										</a>
-
-									</h3>
-								</div>
-
-								<div class="dy_reviews small bottom-10">
-									<?php echo apply_filters('dy_reviews_stars', $post->ID); ?>
-								</div>
-
-								<div class="dy_pad bottom-10 semibold">
-									<?php echo esc_html(dy_utilities::show_duration(true)); ?>
-								</div>
-
-								<?php if (has_excerpt()): ?>
-									<p
-										class="bottom-10 small <?php echo get_option('dy_archive_hide_excerpt') ? 'hidden' : 'hide-sm'; ?>"
-									>
-										<?php echo get_the_excerpt(); ?>
-									</p>
-								<?php endif; ?>
-
-								<div class="small">
-									<?php echo apply_filters('dy_details', false); ?>
-								</div>
-
-								<?php if ($starting_at): ?>
-									<div class="dy_pad bottom-10">
-
-										<?php echo esc_html__('Starting at', 'dynamicpackages'); ?>
-
-										<span class="strong">
-											<?php
-											echo esc_html(
-												wrap_money_rounded(
-													round($starting_at)
-												)
-											);
-											?>
-										</span>
-
-										<small class="text-muted">
-											<?php
-											echo esc_html(
-												apply_filters('dy_price_type', false)
-											);
-											?>
-										</small>
-
-									</div>
-								<?php endif; ?>
-
-								<?php do_action('dy_edit_link'); ?>
-
-							</div>
-
+				<article class="dy_package">
+					<div class="dy_thumbnail">
+						<?php if (has_post_thumbnail()): ?>
+							<?php the_post_thumbnail('thumbnail', ['class' => 'img-responsive']); ?>
+						<?php else: ?>
+							<span class="dy_photo_fallback dashicons dashicons-format-image" aria-hidden="true"></span>
+						<?php endif; ?>
+						<?php do_action('dy_show_event_date'); ?>
+						<div class="dy_photo_labels">
+							<?php do_action('dy_show_badge'); ?>
+							<?php if ($reviews): ?>
+								<div class="dy_reviews"><?php echo $reviews; ?></div>
+							<?php endif; ?>
 						</div>
-
-					</div><!-- .padding-10 -->
-				</div><!-- .col -->
-
-				<?php $count++; ?>
-
-				<?php
-				if (
-					$count === $cols
-					&& ($archive_query->current_post + 1) !== $archive_query->post_count
-				):
-					$count = 0;
-					?>
 					</div>
-					<div class="pure-g gutters">
-				<?php endif; ?>
 
+					<div class="dy_package_intro">
+						<h3>
+							<a class="dy_package_link" href="<?php echo esc_url($package_url); ?>"
+								title="<?php echo esc_attr($post->post_title); ?>"
+								data-starting-at="<?php echo esc_attr((string) $starting_at); ?>">
+								<?php echo esc_html($title); ?>
+							</a>
+						</h3>
+						<?php if ($subtitle !== ''): ?>
+							<p><?php echo esc_html($subtitle); ?></p>
+						<?php endif; ?>
+						<?php if ($show_excerpt && has_excerpt()): ?>
+							<p class="hide-sm"><?php echo wp_kses_post(get_the_excerpt()); ?></p>
+						<?php endif; ?>
+					</div>
+
+					<div class="dy_package_facts">
+						<?php if ($duration): ?>
+							<span class="dy_duration">
+								<span class="dashicons dashicons-clock" aria-hidden="true"></span>
+								<?php echo esc_html($duration); ?>
+							</span>
+						<?php endif; ?>
+						<?php echo apply_filters('dy_details', false); ?>
+					</div>
+
+					<footer class="dy_package_footer">
+						<?php if ($starting_at > 0): ?>
+							<div class="dy_package_price">
+								<?php esc_html_e('From', 'dynamicpackages'); ?>
+								<strong><?php echo esc_html(wrap_money_rounded($starting_at)); ?></strong>
+								<small><?php echo esc_html(apply_filters('dy_price_type', false)); ?></small>
+							</div>
+						<?php endif; ?>
+						<span class="dy_package_cta" aria-hidden="true">
+							<?php esc_html_e('Details', 'dynamicpackages'); ?>
+							<span class="dashicons dashicons-arrow-right-alt"></span>
+						</span>
+					</footer>
+					<?php do_action('dy_edit_link'); ?>
+				</article>
 			<?php endwhile; ?>
-
-			<?php wp_reset_postdata(); ?>
-
-		</div><!-- .pure-g -->
-
-		<?php else: ?>
-
-			<div class="pure-u-1-1">
-				<p><?php echo esc_html__('Not found', 'dynamicpackages'); ?>.</p>
-			</div>
-
-		</div><!-- .pure-g -->
-
-		<?php endif; ?>
-
-</div><!-- .dy_archive -->
-
+		</div>
+		<?php wp_reset_postdata(); ?>
+	<?php else: ?>
+		<div class="dy_archive_empty">
+			<?php if ($active_filters): ?>
+				<p><?php esc_html_e('No packages match your filters. Try another keyword or clear the filters.', 'dynamicpackages'); ?></p>
+			<?php else: ?>
+				<p><?php esc_html_e('No packages found.', 'dynamicpackages'); ?></p>
+				<a href="<?php echo esc_url(Dynamicpackages_Forms::archive_url()); ?>"><?php esc_html_e('View all packages', 'dynamicpackages'); ?></a>
+			<?php endif; ?>
+		</div>
+	<?php endif; ?>
+</div>
 
 <?php if (
 	isset($pagination_imp)
@@ -422,6 +311,7 @@ if ($itemlist_elements !== []) {
 		wp_json_encode(
 			$ld,
 			JSON_UNESCAPED_SLASHES
+			| JSON_HEX_TAG
 			| JSON_UNESCAPED_UNICODE
 			| JSON_PRETTY_PRINT
 		)

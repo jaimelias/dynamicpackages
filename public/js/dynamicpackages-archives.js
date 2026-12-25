@@ -1,123 +1,61 @@
 jQuery(() => {
 	'use strict';
-	more_details_event();
-	booking_filter();
-});
 
-const more_details_event = () => {
-	
-	jQuery('.dy_archive').find('a').click(function(e) {
+	// One link covers the card. Filter, pagination and editor links are independent.
+	document.querySelectorAll('.dy_archive .dy_package_link').forEach(link => {
+		link.addEventListener('click', () => {
+			const startingAt = parseInt(link.dataset.startingAt, 10);
 
-		const title = jQuery(this).attr('title');
-		const startingAt = parseInt(jQuery(this).attr('data-starting-at'));
+			if (typeof gtag !== 'undefined' && typeof sendGa4Event === 'function' && startingAt) {
+				sendGa4Event('view_item', {
+					currency: 'USD',
+					value: startingAt,
+					items: [link.title],
+				});
+			}
 
-		if(typeof gtag !== 'undefined' && startingAt)
-		{
-			//send to analytics only
-			sendGa4Event( 'view_item', {
-				currency: 'USD',
-				value: startingAt,
-				items : [title]
-			});
-		}
-		
-		if(typeof fbq !== 'undefined')
-		{
-			fbq('track', 'ViewContent');
-		}
-	});
-}
-
-const booking_filter = () => {
-
-	jQuery('#dy_package_filter_form').each(function(){
-		const thisForm = jQuery(this);
-
-		const nullParams = {
-			location: 'any',
-			category: 'any',
-			sort: 'any',
-			keywords: ''
-		};
-
-		jQuery(thisForm).find('select').each(function(){
-			const thisField = jQuery(this);
-			const countOptions = jQuery(thisField).find('option').length;
-			
-			if(countOptions <= 1)
-			{
-				jQuery(thisField).prop('disabled', true);
+			if (typeof fbq === 'function') {
+				fbq('track', 'ViewContent');
 			}
 		});
+	});
 
-		/**
-		 * Handles select changes and decides whether to submit the complete
-		 * search form or navigate directly to a single taxonomy URL.
-		 *
-		 * @param {Event} event jQuery change event.
-		 * @returns {void}
-		 */
-		jQuery(thisForm).find('select').on('change', event => {
-			const $select = jQuery(event.currentTarget);
-			const formData = jQuery(thisForm).serializeArray();
-
-			const thisValue = $select.val();
-			const thisName = $select.attr('name');
-
-			if (['location', 'category', 'sort'].includes(thisName)) {
-				if (typeof sendGa4Event === 'function') {
-					sendGa4Event('search', {
-						search_term: `${thisName}-${thisValue}`,
-					});
-				}
-
-				if (typeof fbq === 'function') {
-					fbq('track', 'Search');
-				}
-			}
-
-			let countAllChanges = 0;
-			const taxChanges = [];
-
-			formData.forEach(({name, value}) => {
-				if (value === nullParams[name]) {
-					return;
-				}
-
-				if (['location', 'category'].includes(name)) {
-					taxChanges.push({name, value});
-				}
-
-				countAllChanges++;
-			});
-
-			const shouldRedirectTaxonomy =
-				countAllChanges === 1
-				&& taxChanges.length === 1
-				&& taxChanges[0].value !== 'any';
-
-			if (!shouldRedirectTaxonomy) {
-				createFormSubmit(thisForm);
+	document.querySelectorAll('.dy_package_filter_form').forEach(form => {
+		form.addEventListener('change', event => {
+			const {name, value} = event.target;
+			if (!['location', 'category', 'sort'].includes(name)) {
 				return;
 			}
 
-			const [{name, value}] = taxChanges;
+			if (typeof sendGa4Event === 'function') {
+				sendGa4Event('search', {search_term: `${name}-${value}`});
+			}
 
-			const homeUrl = new URL(
-				jQuery(thisForm).attr('data-home-url')
-			);
+			if (typeof fbq === 'function') {
+				fbq('track', 'Search');
+			}
+		});
 
-			const pathnameArr = homeUrl.pathname
-				.split('/')
-				.filter(Boolean);
+		// Keep single-term permalinks and refine the current archive in place.
+		// Combined filters use the form's native GET action on the packages page.
+		form.addEventListener('submit', event => {
+			const terms = form.querySelectorAll('select:not([name="sort"]) option:checked:not([value="any"])');
+			if (terms.length !== 1 || !terms[0].dataset.url) {
+				return;
+			}
 
-			pathnameArr.push(`package_${name}`, value);
+			const keywords = form.elements.keywords.value.trim();
+			const sort = form.elements.sort.value;
+			if ((keywords || sort !== 'any') && !terms[0].hasAttribute('data-current-term')) {
+				return;
+			}
 
-			homeUrl.pathname = `/${pathnameArr.join('/')}/`;
+			const url = new URL(terms[0].dataset.url, window.location.href);
+			if (keywords) url.searchParams.set('keywords', keywords);
+			if (sort !== 'any') url.searchParams.set('sort', sort);
 
-			window.location.href = homeUrl.href;
+			event.preventDefault();
+			window.location.assign(url.href);
 		});
 	});
-	
-
-}
+});

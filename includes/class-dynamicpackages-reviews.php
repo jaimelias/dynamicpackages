@@ -30,7 +30,7 @@ class Dynamicpackages_Reviews
 		add_action('wp', [$this, 'ppl_remove_comments_filter']);
 		add_filter('comment_form_defaults', [$this, 'comment_defaults']);
 		add_action('wp_head', [$this, 'css']);
-		add_filter('dy_reviews_stars', [$this, 'stars'], 10);
+		add_filter('dy_reviews_stars', [$this, 'stars'], 10, 2);
 		add_filter('dy_reviews_get_rating', [$this, 'get_rating'], 10);
 		add_filter('dy_reviews_wp_star_rating', [$this, 'get_stars'], 10);
 		add_filter('dy_package_aggregate_rating', [$this, 'total_reviews']);
@@ -54,7 +54,7 @@ class Dynamicpackages_Reviews
 
 	}
 
-	public function stars($the_id)
+	public function stars($the_id, bool $compact = false)
 	{
 		if (!has_package()) {
 			return '';
@@ -63,6 +63,20 @@ class Dynamicpackages_Reviews
 		$count = get_comments_number();
 		if ($count <= 0) {
 			return '';
+		}
+
+		if ($compact) {
+			$rating = $this->get_rating($the_id);
+			if (!$rating) {
+				return '';
+			}
+
+			return sprintf(
+				'<span class="dashicons dashicons-star-filled" aria-hidden="true"></span> %s <span>(%s)</span>',
+				esc_html(number_format_i18n((float) $rating, 1)),
+				/* translators: %s is the number of reviews. */
+				esc_html(sprintf(_n('%s review', '%s reviews', $count, 'dynamicpackages'), number_format_i18n($count)))
+			);
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/template.php';

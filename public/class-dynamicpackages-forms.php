@@ -16,140 +16,92 @@ class Dynamicpackages_Forms
 		add_action('dy_archive_pagination', array($this, 'pagination'));
 	}
 
-	public function package_filter_form_cb()
+	public function package_filter_form_cb(): void
 	{
 		echo $this->package_filter_form();
 	}
-	public function package_filter_form()
+
+	public static function archive_url(): string
 	{
-		global $polylang;
-		
-		$package_main = (get_option('dy_breadcrump')) ? get_option('dy_breadcrump') : get_option('page_on_front');
-		
-		if(isset($polylang))
-		{	
-			if(pll_current_language() != pll_default_language())
-			{
-				$package_main = pll_get_post($package_main, pll_current_language());
+		$main = (int) (dy_get_option('dy_breadcrump') ?: dy_get_option('page_on_front'));
 
-			}
-		}	
-		
-		ob_start();
-		?>
-		<form id="dy_package_filter_form" data-action="<?php echo esc_attr(base64_encode(get_permalink($package_main))); ?>" data-method="get" data-home-url="<?php echo esc_url(home_lang()); ?>">
-		
-			<div class="pure-g gutters">
-
-			
-				<div class="pure-u-1 pure-u-md-1-4">
-					<div class="bottom-20">
-						<?php echo $this->get_all_terms_select('package_location', 'location'); ?>
-					</div>
-				</div>	
-				
-				<div class="pure-u-1 pure-u-md-1-4">
-					<div class="bottom-20">
-						<?php echo $this->get_all_terms_select('package_category', 'category'); ?>
-					</div>
-				</div>
-				<div class="pure-u-1 pure-u-md-1-4">
-					<div class="bottom-20">
-						<?php echo $this->sort_by(); ?>
-					</div>
-				</div>
-				<div class="pure-u-1 pure-u-md-1-4">
-					<div class="pure-g">
-						<div class="pure-u-1 pure-u-md-4-5">
-							<div class="bottom-20">
-								<input aria-label="<?php echo esc_attr__('Search Keyword', 'dynamicpackages'); ?>" placeholder="<?php echo esc_attr(__('Search Keyword', 'dynamicpackages')); ?>" type="text" name="keywords" value="<?php if(isset($_GET['keywords'])) {echo sanitize_text_field(strtolower(substr($_GET['keywords'], 0, 25))); } ?>" />	
-							</div>
-						</div>
-						<div class="pure-u-1 pure-u-md-1-5 small">
-							<button class="block borderbox width-100 pure-button pure-button-primary" type="submit" aria-label="<?php echo esc_attr__('Search', 'dynamicpackages'); ?>"><span class="dashicons dashicons-search" aria-hidden="true"></span></button>
-						</div>
-					</div>
-				</div>				
-			</div>
-				
-			</form>		
-		<?php
-		$output = ob_get_contents();
-		ob_end_clean();
-		return $output;
-	}
-
-
-	/**
-	 * Generates the archive sorting selector.
-	 *
-	 * Internally, null represents default ordering. The HTML selector exposes
-	 * that state through the backward-compatible "any" option value.
-	 *
-	 * @return string Generated sorting selector HTML.
-	 */
-	public function sort_by(): string
-	{
-		$sort = null;
-
-		if (get_has('sort')) {
-			$value = secure_get('sort', '');
-
-			if (is_scalar($value)) {
-				$value = sanitize_key((string) $value);
-
-				$allowed = dy_utilities::sort_by_arr();
-
-				if (in_array($value, $allowed, true)) {
-					$sort = $value;
-				}
-			}
+		if ($main && function_exists('pll_get_post') && current_language() !== default_language()) {
+			$main = (int) pll_get_post($main, current_language());
 		}
 
-		/*
-		* Translate the internal null state to the HTML boundary value.
-		*/
-		$selected_sort = $sort ?? 'any';
+		return ($main ? get_permalink($main) : false) ?: home_lang();
+	}
+
+	public function package_filter_form(): string
+	{
+		static $instance = 0;
+		$form_id = ++$instance === 1 ? 'dy_package_filter_form' : 'dy_package_filter_form-' . $instance;
+		$search_id = wp_unique_id('dy-keywords-');
+		$action = self::archive_url();
 
 		ob_start();
 		?>
-		<select name="sort" aria-label="<?php echo esc_attr__('Sort by', 'dynamicpackages'); ?>">
-			<option value="any" <?php selected($selected_sort, 'any'); ?>>
-				-- <?php esc_html_e('Sort by', 'dynamicpackages'); ?> --
-			</option>
-			<option value="new" <?php selected($selected_sort, 'new'); ?>>
-				<?php esc_html_e('Newest', 'dynamicpackages'); ?>
-			</option>
-			<option value="low" <?php selected($selected_sort, 'low'); ?>>
-				<?php esc_html_e('Price', 'dynamicpackages'); ?>:
-				<?php esc_html_e('low to high', 'dynamicpackages'); ?>
-			</option>
-			<option value="high" <?php selected($selected_sort, 'high'); ?>>
-				<?php esc_html_e('Price', 'dynamicpackages'); ?>:
-				<?php esc_html_e('high to low', 'dynamicpackages'); ?>
-			</option>
-			<option value="today" <?php selected($selected_sort, 'today'); ?>>
-				<?php esc_html_e('Date', 'dynamicpackages'); ?>:
-				<?php esc_html_e('Today', 'dynamicpackages'); ?>
-			</option>
-			<option value="tomorrow" <?php selected($selected_sort, 'tomorrow'); ?>>
-				<?php esc_html_e('Date', 'dynamicpackages'); ?>:
-				<?php esc_html_e('Tomorrow', 'dynamicpackages'); ?>
-			</option>
-			<option value="week" <?php selected($selected_sort, 'week'); ?>>
-				<?php esc_html_e('Date', 'dynamicpackages'); ?>:
-				<?php esc_html_e('next 7 days', 'dynamicpackages'); ?>
-			</option>
-			<option value="month" <?php selected($selected_sort, 'month'); ?>>
-				<?php esc_html_e('Date', 'dynamicpackages'); ?>:
-				<?php esc_html_e('next 30 days', 'dynamicpackages'); ?>
-			</option>
-		</select>
+		<details class="dy_package_filters">
+			<summary>
+				<span class="dashicons dashicons-filter" aria-hidden="true"></span>
+				<?php esc_html_e('Search & sort', 'dynamicpackages'); ?>
+			</summary>
+			<search>
+				<form class="dy_package_filter_form" id="<?php echo esc_attr($form_id); ?>"
+					method="get" action="<?php echo esc_url($action); ?>">
+					<?php echo $this->get_all_terms_select('package_location', 'location'); ?>
+					<?php echo $this->get_all_terms_select('package_category', 'category'); ?>
+					<?php echo $this->sort_by(); ?>
+					<label for="<?php echo esc_attr($search_id); ?>">
+						<?php esc_html_e('Search packages', 'dynamicpackages'); ?>
+						<input id="<?php echo esc_attr($search_id); ?>" type="search" name="keywords"
+							value="<?php echo esc_attr((string) secure_get('keywords')); ?>" />
+					</label>
+					<button type="submit"><?php esc_html_e('Apply', 'dynamicpackages'); ?></button>
+				</form>
+			</search>
+		</details>
 		<?php
-
 		return (string) ob_get_clean();
 	}
-	
+
+	/** @return array<string, string> Labels shared by the selector and active filters. */
+	public static function archive_sort_options(): array
+	{
+		static $labels = null;
+		return $labels ??= [
+			'new' => __('Newest', 'dynamicpackages'),
+			'low' => __('Price', 'dynamicpackages') . ': ' . __('low to high', 'dynamicpackages'),
+			'high' => __('Price', 'dynamicpackages') . ': ' . __('high to low', 'dynamicpackages'),
+			'today' => __('Date', 'dynamicpackages') . ': ' . __('Today', 'dynamicpackages'),
+			'tomorrow' => __('Date', 'dynamicpackages') . ': ' . __('Tomorrow', 'dynamicpackages'),
+			'week' => __('Date', 'dynamicpackages') . ': ' . __('next 7 days', 'dynamicpackages'),
+			'month' => __('Date', 'dynamicpackages') . ': ' . __('next 30 days', 'dynamicpackages'),
+		];
+	}
+
+	public function sort_by(): string
+	{
+		$id = wp_unique_id('dy-sort-');
+		$sort = (string) secure_get('sort', '', 'sanitize_key');
+
+		ob_start();
+		?>
+		<label for="<?php echo esc_attr($id); ?>">
+			<?php esc_html_e('Sort by', 'dynamicpackages'); ?>
+			<select id="<?php echo esc_attr($id); ?>" name="sort">
+				<option value="any"><?php esc_html_e('Default order', 'dynamicpackages'); ?></option>
+				<?php foreach (self::archive_sort_options() as $key => $label): ?>
+					<option value="<?php echo esc_attr($key); ?>" <?php selected($sort, $key); ?>>
+						<?php echo esc_html($label); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</label>
+		<?php
+		return (string) ob_get_clean();
+	}
+
 	public function check_prices_form()
 	{
 
@@ -542,79 +494,60 @@ class Dynamicpackages_Forms
 			default => null,
 		};
 
-		$raw_value = get_has($name)
-			? secure_get($name, '')
-			: $global_value;
-
-		$current_value = $this->normalize_select_tax_filter($raw_value);
-
-		/*
-		* "any" is deliberately introduced only here, at the HTML boundary.
-		*/
-		$selected_value = $current_value ?? 'any';
+		$term = is_tax($tax) ? get_queried_object() : null;
+		$raw_value = $term instanceof WP_Term
+			? $term->slug
+			: (get_has($name) ? secure_get($name) : $global_value);
+		$selected_value = $this->normalize_select_tax_filter($raw_value) ?? 'any';
 
 		$terms = get_terms([
-			'taxonomy'   => $tax,
+			'taxonomy' => $tax,
 			'hide_empty' => true,
-			'parent'     => 0,
-			'orderby'    => 'name',
+			'orderby' => 'name',
 		]);
 
-		$output = sprintf(
-			'<select name="%s" aria-label="%s" class="width-100 block borderbox">',
-			esc_attr($name),
-			esc_attr($taxonomy->labels->singular_name)
-		);
+		if (is_wp_error($terms) || !$terms) {
+			return '';
+		}
 
-		$output .= sprintf(
-			'<option value="any"%s>-- %s --</option>',
-			selected($selected_value, 'any', false),
-			esc_html($taxonomy->labels->singular_name)
-		);
+		$by_parent = [];
+		foreach ($terms as $option) {
+			$by_parent[$option->parent][] = $option;
+		}
 
-		if (!is_wp_error($terms) && $terms !== []) {
-			foreach ($terms as $term) {
-				$output .= sprintf(
-					'<option%s id="%s" value="%s">%s</option>',
-					selected($selected_value, $term->slug, false),
-					esc_attr($term->slug),
-					esc_attr($term->slug),
-					esc_html($term->name)
-				);
-
-				$child_terms = get_terms([
-					'taxonomy'   => $tax,
-					'hide_empty' => true,
-					'parent'     => $term->term_id,
-					'orderby'    => 'name',
-				]);
-
-				if (
-					is_wp_error($child_terms)
-					|| $child_terms === []
-				) {
-					continue;
-				}
-
-				foreach ($child_terms as $child_term) {
-					$output .= sprintf(
-						'<option%s id="%s" value="%s">— %s</option>',
-						selected(
-							$selected_value,
-							$child_term->slug,
-							false
-						),
-						esc_attr($child_term->slug),
-						esc_attr($child_term->slug),
-						esc_html($child_term->name)
-					);
-				}
+		// Keep the existing parent / child order without a query for every parent.
+		$options = [];
+		foreach ($by_parent[0] ?? [] as $parent) {
+			$options[] = $parent;
+			foreach ($by_parent[$parent->term_id] ?? [] as $child) {
+				$options[] = $child;
 			}
 		}
 
-		$output .= '</select>';
+		if (!$options) {
+			return '';
+		}
 
-		return $output;
+		$id = wp_unique_id('dy-' . $name . '-');
+		ob_start();
+		?>
+		<label for="<?php echo esc_attr($id); ?>">
+			<?php echo esc_html($taxonomy->labels->singular_name); ?>
+			<select id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>">
+				<option value="any"><?php esc_html_e('Any', 'dynamicpackages'); ?></option>
+				<?php foreach ($options as $option): ?>
+					<?php $url = get_term_link($option); ?>
+					<option value="<?php echo esc_attr($option->slug); ?>"
+						<?php if (!is_wp_error($url)): ?>data-url="<?php echo esc_url($url); ?>"<?php endif; ?>
+						<?php if ($term instanceof WP_Term && $option->term_id === $term->term_id): ?>data-current-term<?php endif; ?>
+						<?php selected($selected_value, $option->slug); ?>>
+						<?php echo esc_html(($option->parent ? '— ' : '') . $option->name); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</label>
+		<?php
+		return (string) ob_get_clean();
 	}
 
 	/**
@@ -651,37 +584,53 @@ class Dynamicpackages_Forms
 		return $value;
 	}
 	
-	public function pagination($args)
+	public function pagination(array $args): void
 	{
-		$output = '';
-		$archive_query = $args['archive_query'];
-		$posts_per_page = $args['posts_per_page'];
-		
-		if($archive_query->found_posts > $posts_per_page)
-		{
-			$current = max( 1, current_page_number() );
+		$query = $args['archive_query'];
+		$total = (int) $query->found_posts;
 
-			$pages =  paginate_links( array(
-				'current' => $current,
-				'total' => $archive_query->max_num_pages,
-				'type'  => 'array',
-			));
-			
-			if(is_array($pages))
-			{	
-				$output .= '<div class="bottom-40 dy_pagination"><ul class="list-style-none text-right small">';
-				
-				foreach ( $pages as $page )
-				{
-					$page = str_replace( 'page-numbers', ' pure-button pure-button-bordered page-numbers ', $page);
-					$page = str_replace( 'current', ' disabled ', $page);
-					$output .= ' <li class="small inline-block">'.html_entity_decode($page).'</li>';
-				}
-				$output .= '</ul></div>';
-			}		 
+		if (!$total || !$query->post_count) {
+			return;
 		}
-		
-		echo $output;
+
+		$current = max(1, current_page_number());
+		$first = ($current - 1) * $args['posts_per_page'] + 1;
+		$last = $first + $query->post_count - 1;
+		$range = number_format_i18n($first);
+		if ($last !== $first) {
+			$range .= '–' . number_format_i18n($last);
+		}
+		$pages = paginate_links([
+			'current' => $current,
+			'total' => $query->max_num_pages,
+			'type' => 'array',
+		]);
+		?>
+		<div class="dy_pagination">
+			<span>
+				<?php
+				if ($total > $query->post_count) {
+					/* translators: %1$s is the displayed range, %2$s is the total. */
+					echo esc_html(sprintf(
+						__('%1$s of %2$s packages', 'dynamicpackages'),
+						$range,
+						number_format_i18n($total)
+					));
+				} else {
+					/* translators: %s is the total number of packages. */
+					echo esc_html(sprintf(_n('%s package', '%s packages', $total, 'dynamicpackages'), number_format_i18n($total)));
+				}
+				?>
+			</span>
+			<?php if ($pages): ?>
+				<nav aria-label="<?php esc_attr_e('Package pages', 'dynamicpackages'); ?>">
+					<?php foreach ($pages as $page): ?>
+						<?php echo wp_kses_post($page); ?>
+					<?php endforeach; ?>
+				</nav>
+			<?php endif; ?>
+		</div>
+		<?php
 	}
 }
 

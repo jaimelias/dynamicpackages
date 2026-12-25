@@ -57,6 +57,10 @@
 <hr/>
 
 	<h4><?php echo (esc_html__('Booking Details', 'dynamicpackages')); ?>:</h4>
+	<p class="small">
+		<?php esc_html_e('Code', 'dynamicpackages'); ?>
+		<?php echo esc_html(package_field('package_trip_code') ?: 'ID' . get_the_ID()); ?>
+	</p>
 	<div class="bottom-20"><?php echo apply_filters('dy_details', false); ?></div>
 
 <hr/>

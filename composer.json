@@ -1,7 +1,6 @@
 {
   "require": {
-    "php": "^8.5.10",
-    "vlucas/phpdotenv": "^5.7"
+    "php": "^8.5.10"
   },
   "config": {
     "platform": {

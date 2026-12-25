@@ -15,14 +15,6 @@
 	}
 
 }
-form#dy_package_filter_form
-{
-	padding: 20px 20px 0 20px !important; 
-}
-form#dy_package_filter_form button 
-{
-	height: 34px !important;
-}
 .dy_package_booking_form_container
 {
 	margin-bottom: 20px;
@@ -56,10 +48,6 @@ fieldset.package_terms_conditions > label > span
 #dynamic_participants, #dynamic_table
 {
 	margin: 0 0 20px 0;
-}
-.dy_thumbnail
-{
-	line-height: 0;
 }
 .dy_event_date_class
 {
@@ -116,15 +104,6 @@ ul.tax_list > li.cat-item  > ul.children
 .dy_pad
 {
 	padding: 5px;
-}
-.dy_package
-{
-	padding: 10px;
-	max-width: 350px;
-	margin: 0 auto;
-}
-.dy_package, .dy_pad
-{
 	background-color: rgba(0,0,0,0.02);
 }
 .cf-turnstile
@@ -132,11 +111,283 @@ ul.tax_list > li.cat-item  > ul.children
 	margin: 0 0 20px 0;
 }
 
-.dy_archive
-{
-	max-width: 1200px;
-	margin: 0 auto;
+/* Package archives and the standalone [package_filter] shortcode. */
+.dy_archive, .dy_package_filters, .dy_pagination {
+	--dy-ink: #102e4c;
+	--dy-secondary: #435d70;
+	--dy-accent: #07648b;
+	--dy-line: #d6e0e4;
+	--dy-surface: #fff;
+	--dy-tint: #f1f7fa;
+	max-inline-size: 1200px;
+	margin: 0 auto 20px;
+	overflow-wrap: anywhere;
 }
+
+.dy_package_filters > summary,
+.dy_package_filter_form button,
+.dy_pagination .page-numbers {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-block-size: 44px;
+	padding: 8px 14px;
+	border: 1px solid var(--dy-line);
+	border-radius: 9px;
+	background: var(--dy-surface);
+	color: var(--dy-accent);
+	font: inherit;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.dy_package_filters > summary {
+	inline-size: fit-content;
+	margin-inline-start: auto;
+	list-style: none;
+	cursor: pointer;
+}
+.dy_package_filters > summary::-webkit-details-marker { display: none; }
+.dy_package_filters > summary::after {
+	content: "";
+	inline-size: 7px;
+	block-size: 7px;
+	border: solid currentColor;
+	border-width: 0 2px 2px 0;
+	transform: translateY(-2px) rotate(45deg);
+}
+.dy_package_filters[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+
+.dy_package_filters form:is(#dy_package_filter_form, .dy_package_filter_form) {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+	align-items: end;
+	gap: 12px;
+	margin: 14px 0 0;
+	padding: 0;
+	background: transparent;
+	color: inherit;
+}
+.dy_package_filter_form label {
+	display: grid;
+	gap: 5px;
+	min-inline-size: 0;
+	margin: 0;
+	font-weight: 600;
+}
+.dy_package_filter_form :is(input, select) {
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-inline-size: 0;
+	block-size: auto;
+	min-block-size: 48px;
+	padding: 8px 10px;
+	border: 1px solid var(--dy-secondary);
+	border-radius: 9px;
+	background: var(--dy-surface);
+	color: var(--dy-ink);
+	font: inherit;
+	font-size: max(1em, 1rem);
+	font-weight: 400;
+}
+.dy_package_filter_form button {
+	min-block-size: 48px;
+	color: var(--dy-surface);
+	background: var(--dy-accent);
+	border-color: var(--dy-accent);
+	cursor: pointer;
+}
+.dy_package_filter_form button:hover { background: var(--dy-ink); }
+.dy_package_filters > summary:hover, .dy_pagination a.page-numbers:hover {
+	background: var(--dy-tint);
+	border-color: var(--dy-accent);
+}
+:is(.dy_archive, .dy_package_filters, .dy_pagination) :focus-visible {
+	outline: 3px solid var(--dy-accent);
+	outline-offset: 3px;
+}
+
+.dy_package_grid {
+	--dy-gap: 20px;
+	/* Account for gaps when using the shortcode's column count as a ceiling. */
+	--dy-track: calc((100% + var(--dy-gap)) / var(--dy-columns) - var(--dy-gap));
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, max(17.5rem, var(--dy-track))), 1fr));
+	gap: var(--dy-gap);
+	max-inline-size: calc(var(--dy-columns) * (26rem + var(--dy-gap)) - var(--dy-gap));
+	margin-inline: auto;
+}
+.dy_archive .dy_package {
+	--dy-radius: 14px;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--dy-line);
+	border-radius: var(--dy-radius);
+	background: var(--dy-surface);
+	color: var(--dy-secondary);
+	line-height: 1.45;
+}
+.dy_archive .dy_thumbnail {
+	position: relative;
+	display: grid;
+	place-items: center;
+	aspect-ratio: 3 / 2;
+	background: var(--dy-tint);
+	border-radius: calc(var(--dy-radius) - 1px) calc(var(--dy-radius) - 1px) 0 0;
+}
+.dy_archive .dy_thumbnail img {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	aspect-ratio: 3 / 2;
+	object-fit: cover;
+	border-radius: inherit;
+}
+.dy_archive .dy_photo_fallback {
+	font-size: 3rem;
+	inline-size: 1em;
+	block-size: 1em;
+	color: var(--dy-accent);
+}
+.dy_photo_labels {
+	position: absolute;
+	inset: 12px 12px auto;
+	display: flex;
+	align-items: start;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.dy_archive .dy_reviews, .dy_archive .dy_badge_class, .dy_archive .dy_event_date_class {
+	padding: 5px 9px;
+	border-radius: 7px;
+	line-height: 1.25;
+	font-size: .85rem;
+	box-sizing: border-box;
+}
+.dy_archive .dy_badge_class { position: static; }
+.dy_archive .dy_event_date_class {
+	inset: auto;
+	inset-block-end: 12px;
+	inset-inline-start: 12px;
+	max-inline-size: calc(100% - 24px);
+}
+.dy_archive .dy_reviews {
+	margin-inline-start: auto;
+	background: var(--dy-surface);
+	color: var(--dy-ink);
+	font-weight: 600;
+}
+.dy_archive .dy_reviews .dashicons { color: #ac6700; font-size: 1rem; width: 1em; height: 1em; }
+
+.dy_package_intro { padding: 16px 16px 0; }
+#dy_archive .dy_package .dy_package_intro h3 {
+	margin: 0;
+	padding: 0;
+	font-size: 1.35rem;
+	font-weight: 700;
+	letter-spacing: -.02em;
+	line-height: 1.2;
+	text-wrap: balance;
+}
+.dy_archive .dy_package_intro .dy_package_link {
+	color: var(--dy-ink);
+	text-decoration: none;
+}
+.dy_package_link::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: var(--dy-radius);
+}
+.dy_package :is(a:not(.dy_package_link), button, input, select, textarea) {
+	position: relative;
+	z-index: 1;
+}
+.dy_archive .dy_package_intro .dy_package_link:is(:hover, :focus-visible) {
+	text-decoration: underline;
+	text-underline-offset: .16em;
+}
+.dy_package:has(.dy_package_link:hover) { border-color: var(--dy-accent); }
+.dy_package_link:focus-visible::after {
+	outline: 3px solid var(--dy-accent);
+	outline-offset: 2px;
+}
+.dy_archive .dy_package .dy_package_intro p {
+	margin: 6px 0 0;
+	font-size: 1rem;
+	line-height: 1.45;
+}
+.dy_package_facts, .dy_package_footer, .dy_active_filters, .dy_pagination, .dy_pagination nav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+}
+.dy_package_facts {
+	margin-block-start: auto;
+	padding: 14px 16px;
+	font-size: .9rem;
+}
+.dy_archive .dy_package_facts .dy_pad {
+	padding: 0;
+	margin: 0 !important;
+	background: transparent;
+}
+.dy_duration, .dy_package_cta { display: inline-flex; align-items: center; gap: 6px; }
+.dy_package_facts .dashicons, .dy_package_facts .dashicons-before::before {
+	font-size: 1rem;
+	width: 1em;
+	height: 1em;
+	color: var(--dy-accent);
+	vertical-align: middle;
+}
+.dy_archive .dy_package_footer {
+	box-sizing: border-box;
+	min-block-size: 4.75rem;
+	margin-inline: 16px;
+	padding-block: 14px;
+	border-block-start: 1px solid var(--dy-line);
+	font-size: .9rem;
+}
+.dy_package_price strong {
+	font-size: 1.3rem;
+	line-height: 1.2;
+	color: var(--dy-ink);
+	font-variant-numeric: tabular-nums;
+}
+.dy_package_price small { display: block; font-size: .88rem; }
+.dy_package_cta {
+	margin-inline-start: auto;
+	font-size: .95rem;
+	font-weight: 700;
+	color: var(--dy-accent);
+}
+.dy_active_filters, .dy_pagination { justify-content: space-between; }
+.dy_active_filters { margin-block-end: 16px; }
+.dy_archive .dy_active_filters a, .dy_archive .dy_archive_empty a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: 44px;
+	color: var(--dy-accent);
+	text-underline-offset: .15em;
+}
+.dy_archive_empty {
+	text-align: center;
+	padding: 24px 16px;
+	border-radius: 14px;
+	background: var(--dy-tint);
+	color: var(--dy-ink);
+}
+.dy_archive_empty p { margin: 0; }
+.dy_pagination nav { gap: 8px; }
+.dy_pagination .page-numbers { min-inline-size: 44px; text-decoration: none; }
+.dy_pagination .current { color: var(--dy-surface); background: var(--dy-accent); }
 .table-vertical-responsive
 {
 	max-height: 250px;
