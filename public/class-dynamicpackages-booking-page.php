@@ -90,34 +90,12 @@ class Dynamicpackages_Booking_Page {
 	{
 		global $post;
 
-		$description = $this->get_description();
-		$coupon_code = null;
-		$coupon_discount = 0;
-		
-		if (dy_validators::validate_coupon()) {
-			$coupon_params = dy_utilities::get_active_coupon_params();
-			$coupon_code = $coupon_params->code;
-			$coupon_discount = (float) $coupon_params->discount;
-
-			$description .= sprintf(
-				'. %s %s . %s%% %s',
-				__('Coupon', 'dynamicpackages'),
-				$coupon_code,
-				$coupon_discount,
-				__('off', 'dynamicpackages')
-			);
-		}
-
-		
 		$add_ons = (array) apply_filters('dy_get_add_ons', []);
 		$payment = Dynamicpackages_Gateways::payment_details();
 
 		$data = $payment + [
 			'post_id' => (int) $post->ID,
-			'description' => $description,
-			'coupon_code' => $coupon_code,
-			'coupon_discount' => $coupon_discount,
-			'coupon_discount_amount' => $coupon_discount > 0 ? $payment['regular_amount'] - $payment['amount'] : 0,
+			'description' => self::get_description($payment),
 			'start_date' => get_has('start_date') ? dy_tx::request_value('start_date') : null,
 			'additional_time' => get_has('additional_time') ? dy_tx::request_value('additional_time') : null,
 			'start_hour' => esc_html(dy_utilities::start_hour()),
@@ -147,21 +125,27 @@ class Dynamicpackages_Booking_Page {
 
 
 	
-	public function get_description()
+	public static function get_description(?array $payment = null): string
 	{
+		$payment ??= Dynamicpackages_Gateways::payment_details();
 		$output = (string) apply_filters('dy_description', '');
 
-		if (dy_validators::has_deposit()) {
-			$deposit = (float) dy_utilities::payment_amount();
-			$total = (float) dy_utilities::total();
-			$outstanding = $total - $deposit;
-
+		if ($payment['deposit'] > 0) {
 			$output .= sprintf(
 				' - %s %s - %s %s',
 				__('deposit', 'dynamicpackages'),
-				wrap_money_full($deposit),
+				wrap_money_full($payment['total']),
 				__('outstanding balance', 'dynamicpackages'),
-				wrap_money_full($outstanding)
+				wrap_money_full($payment['outstanding'])
+			);
+		}
+		if ($payment['coupon_discount'] > 0) {
+			$output .= sprintf(
+				'. %s %s . %s%% %s',
+				__('Coupon', 'dynamicpackages'),
+				$payment['coupon_code'],
+				$payment['coupon_discount'],
+				__('off', 'dynamicpackages')
 			);
 		}
 

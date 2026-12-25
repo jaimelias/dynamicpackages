@@ -269,7 +269,7 @@ class dy_utilities {
 
 		if(is_booking_page() || Dynamicpackages_Submit::is_submission())
 		{	
-			$total = self::subtotal($regular, $the_id) + self::get_add_ons_total();
+			$total = round(self::subtotal($regular, $the_id) + self::get_add_ons_total(), 2);
 		}
 		else
 		{
@@ -280,6 +280,12 @@ class dy_utilities {
 		self::$cache[$cache_key] = $total;
 		
 		return $total;
+	}
+
+	public static function round_amount(float $amount): float
+	{
+		// Drop floating-point noise (e.g. 10.754999999999999) before rounding half cents.
+		return round(round($amount, 10), 2);
 	}
 
 	public static function subtotal($regular = null, $the_id = 0)
@@ -306,10 +312,8 @@ class dy_utilities {
 				: 0;
 		}
 		
-		//store output in $cache
-		self::$cache[$cache_key] = $subtotal;
-
-		return $subtotal;
+		// Settle the package price in cents before adding extras or calculating a deposit.
+		return self::$cache[$cache_key] = self::round_amount($subtotal);
 	}
 
 	/**
@@ -1334,7 +1338,7 @@ class dy_utilities {
 			}
 		}
 		
-		return $total;
+		return self::round_amount($total);
 	}
 	
 	public static function payment_amount(float $service_fee = 0.0) : float {
@@ -1348,13 +1352,17 @@ class dy_utilities {
 
 		$total = (float) self::subtotal(null, $the_id);
 		
-		if(dy_validators::has_deposit())
-		{
-			$deposit = (float) self::get_deposit();
-			$total = $total * ($deposit * 0.01);			
+		if (dy_validators::has_deposit()) {
+			// Apply the decimal rate to whole cents, then round the deposit once.
+			$cents = (int) round($total * 100);
+			$rate = self::get_deposit();
+			$parts = explode('e', strtolower((string) $rate));
+			$decimals = strlen(explode('.', $parts[0])[1] ?? '') - (int) ($parts[1] ?? 0);
+			$scale = 10 ** $decimals;
+			$total = round($cents * round($rate * $scale) / (100 * $scale)) / 100;
 		}
-		
-		$total = $total + self::get_add_ons_total();
+
+		$total += self::get_add_ons_total();
 
 		$service_fee = (float) $service_fee;
 
@@ -1364,11 +1372,13 @@ class dy_utilities {
 			$total = $total * (1 + ($service_fee / 100));
 		}
 				
-		return self::$cache[$cache_key] = $total;
+		return self::$cache[$cache_key] = round($total, 2);
 	}
 
 	public static function outstanding_amount() : float {
-		return (float) self::total() - (float) self::payment_amount();
+		$amount = round((float) self::total(), 2);
+		$due = round(self::payment_amount(), 2);
+		return round($amount - $due, 2);
 	}
 	public static function format_date($date) : string {
 		return date_i18n(get_option('date_format'), $date);

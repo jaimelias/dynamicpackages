@@ -138,7 +138,7 @@ class yappy_direct {
 		
 		if(Dynamicpackages_Submit::is_submission() && !dy_errors::has_errors())
 		{
-			if(secure_post('dy_request') === $this->id && dy_utilities::payment_amount() > 1)
+			if(secure_post('dy_request') === $this->id && $this->is_valid())
 			{
 				$output = true;
 				
@@ -238,7 +238,7 @@ class yappy_direct {
 				}
 			}
 			
-			if($total <= $max)
+			if ($total >= 1 && $total <= $max)
 			{
 				if($payment == $show && $payment == 0)
 				{
@@ -369,7 +369,9 @@ class yappy_direct {
 		
 		$add = false;
 
-		if($this->show())
+		$min = 1;
+		$max = $this->max;
+		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show)))
 		{
 			if(is_singular('packages'))
 			{
@@ -396,6 +398,8 @@ class yappy_direct {
 				'brands' => $this->brands,
 				'branding' => $this->branding(),
 				'icon' => $this->icon,
+				'min' => $min,
+				'max' => $max,
 				'gateway_coupon' => $this->gateway_coupon
 			];
 		}

@@ -169,7 +169,7 @@ class paypal_me {
 		
 		if(Dynamicpackages_Submit::is_submission() && !dy_errors::has_errors())
 		{
-			if(secure_post('dy_request') === $this->id && dy_utilities::payment_amount() > 1)
+			if(secure_post('dy_request') === $this->id && $this->is_valid())
 			{
 				$output = true;
 				
@@ -194,7 +194,7 @@ class paypal_me {
 		if($this->is_active() )
 		{
 			$max = floatval($this->max);
-			$min = (empty($this->min)) ? 0 : floatval($this->min);
+			$min = max(1, (float) ($this->min ?? 0));
 			$show = intval($this->show);
 			$payment = package_field('package_payment');
 			
@@ -343,7 +343,9 @@ class paypal_me {
 		
 		$add = false;
 
-		if($this->show())
+		$min = max(1, $this->min);
+		$max = $this->max;
+		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show)))
 		{
 			if(is_singular('packages'))
 			{
@@ -371,6 +373,8 @@ class paypal_me {
 				'brands' => $this->brands,
 				'branding' => $this->branding(),
 				'icon' => $this->icon,
+				'min' => $min,
+				'max' => $max,
 				'gateway_coupon' => $this->gateway_coupon
             );
 		}

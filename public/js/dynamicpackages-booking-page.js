@@ -197,6 +197,7 @@ const selectGateway = () => {
 	jQuery(buttons).each(function(){
 
 		jQuery(this).click(function(){
+			if (this.disabled) return;
 
 			const thisButton = jQuery(this);
 			buttons.attr({'aria-expanded': 'false', 'aria-pressed': 'false'});
@@ -279,23 +280,47 @@ const selectGateway = () => {
 			dyPackageFormFeedback.get(thisForm[0])?.refresh();
 		});
 	});
+};
 
+const updateGatewayChoices = (total, initial = false) => {
+	const group = document.getElementById('dy_payment_buttons');
+	if (!group) return;
 
-	//shows form if there is only one button
-	if(buttons.length === 1)
-	{
-		jQuery(buttons).trigger('click');
-		jQuery('#dy_payment_buttons').hide();
+	const buttons = Array.from(group.querySelectorAll('button'));
+	const selected = buttons.find(button => button.getAttribute('aria-pressed') === 'true');
+	const available = buttons.filter(({dataset: {min, max, fallback}}) =>
+		!fallback && (min === undefined || (total >= Number(min) && total <= Number(max))));
+	const hasPayment = available.some(button => button.dataset.id !== 'estimate_request');
+	const choices = hasPayment ? available : buttons.filter(button => button.dataset.id === 'estimate_request');
+	for (const button of buttons) {
+		button.disabled = button.hidden = !choices.includes(button);
+		button.classList.toggle('hidden', button.hidden);
+	}
+	const prompt = document.getElementById('dy_payment_prompt');
+	if (prompt) {
+		prompt.hidden = !hasPayment;
+		document.getElementById('dy_quote_prompt').hidden = hasPayment;
 	}
 
-
+	// Never silently switch a selected payment method to an estimate or another gateway.
+	if (selected && (selected.disabled || (group.hidden && choices.length > 1))) {
+		selected.setAttribute('aria-pressed', 'false');
+		selected.setAttribute('aria-expanded', 'false');
+		jQuery('#dy_package_request_form').addClass('hidden').find('input[name="dy_request"]').val('');
+	}
+	if (initial && choices.length === 1) {
+		choices[0].click();
+		group.hidden = true;
+	} else if (choices.length !== 1 || selected?.disabled) {
+		group.hidden = false;
+	}
 };
 
 const getUpdatedCheckoutArgs = () => {
 		
 	if(defaultCheckoutArgs)
 	{
-		const {amount, regular_amount, total, add_ons, pax_num} = defaultCheckoutArgs;
+		const {amount, regular_amount, total, add_ons = [], pax_num} = defaultCheckoutArgs;
 		const add_ons_id = [];
 
 		const thisForm = jQuery('#dy_package_request_form');
@@ -311,33 +336,26 @@ const getUpdatedCheckoutArgs = () => {
 		
 		jQuery(thisForm).find('[name="add_ons"]').val(add_ons_id.join(','));
 		
-		const add_ons_price = add_ons_id.map(id => {
-			let output = 0;
-			
-			for(let x = 0; x < add_ons.length; x++)
-			{
-				if(id == add_ons[x].id)
-				{
-					output = parseFloat(add_ons[x].price) * parseFloat(pax_num);
-				}
-			}
-			return output;
-		});
-		
-		// Add-ons are paid in full, so the server's outstanding balance stays the same.
-		const extra = add_ons_price.reduce((a, b) => a + b, 0);
+		// Match PHP: round the combined extras once, then add them in full as cents.
+		const extra = add_ons.reduce((sum, item) =>
+			add_ons_id.includes(Number(item.id)) ? sum + Number(item.price) * pax_num : sum, 0);
+		const cents = Math.round(Number((extra * 100).toFixed(8)));
+		const withExtras = base => (Math.round(base * 100) + cents) / 100;
 		return {
 			...defaultCheckoutArgs,
-			total: Number((total + extra).toFixed(2)),
-			amount: Number((amount + extra).toFixed(2)),
-			regular_amount: Number((regular_amount + extra).toFixed(2)),
+			total: withExtras(total),
+			amount: withExtras(amount),
+			regular_amount: withExtras(regular_amount),
 		};
 	}
 };
 
 const addOnsCalc = () => {
-	jQuery('#dynamic_table').find('select.add_ons').on('change', () => {
+	const fields = jQuery('#dynamic_table').find('select.add_ons');
+	const update = initial => {
 		const {amount, regular_amount, total, outstanding} = getUpdatedCheckoutArgs();
+		updateGatewayChoices(total, initial);
+		if (initial && !fields.toArray().some(field => field.value === '1')) return;
 		const values = {dy_calc_amount: amount, dy_calc_regular: regular_amount, dy_calc_total: total, dy_calc_outstanding: outstanding};
 		jQuery('.dy_calc').each(function () {
 			Object.entries(values).forEach(([klass, value]) => {
@@ -348,7 +366,9 @@ const addOnsCalc = () => {
 		let status = form.prev('.dy-total-status');
 		if (!status.length) status = jQuery('<p>', {class: 'dy-total-status', role: 'status'}).insertBefore(form);
 		status.text((form.attr('data-total-status') || '').replace('%1$s', amount).replace('%2$s', total).replace('%3$s', outstanding));
-	});
+	};
+	fields.on('change', () => update(false));
+	update(true);
 };
 
 const getPackageCheckoutInvalids = thisForm => {

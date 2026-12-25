@@ -100,19 +100,37 @@ class Dynamicpackages_Gateways
 		return $content;
 	}
 
+	// Keep below-minimum options available to the checkout script only. POST checks the final amount.
+	public static function can_offer_with_add_ons(float $min, float $max, int $show): bool
+	{
+		if (!is_booking_page() || $max < $min || dy_utilities::payment_amount() >= $min
+			|| !apply_filters('dy_has_add_ons', false)) {
+			return false;
+		}
+
+		return dy_validators::has_deposit() || ($show === 0 && (int) package_field('package_payment') === 0);
+	}
+
 	public function gateway_buttons()
 	{
 		$buttons  = [];
 		$gateways = (array) apply_filters('dy_list_gateways', []);
+		$due = dy_utilities::payment_amount();
 
 		foreach ($gateways as $gateway_id => $obj) {
 
 			$networks = (array_key_exists('networks', $obj)) ?  json_encode($obj['networks']) : '';
 			$networks_atr = (empty($networks)) ? '' : sprintf('data-networks="%s"', esc_attr($networks));
+			$limits = !empty($obj['fallback']) ? 'data-fallback="1" hidden disabled' : '';
+			if (isset($obj['min'], $obj['max'])) {
+				$limits = sprintf('data-min="%s" data-max="%s"', esc_attr($obj['min']), esc_attr($obj['max']));
+				if ($due < $obj['min'] || $due > $obj['max']) $limits .= ' hidden disabled';
+			}
 
 			$buttons[] = sprintf(
-				'<button %s data-type="%s" data-id="%s" data-branding="%s" style="color: %s; background-color: %s;" class="pure-button bottom-20 rounded" type="button">%s %s</button>',
+				'<button %s %s data-type="%s" data-id="%s" data-branding="%s" style="color: %s; background-color: %s;" class="pure-button bottom-20 rounded" type="button">%s %s</button>',
 				$networks_atr,
+				$limits,
 				esc_attr($obj['type']),
 				esc_attr($gateway_id),
 				esc_attr($obj['branding']),
@@ -145,6 +163,9 @@ class Dynamicpackages_Gateways
 
 			if(is_array($coupon_gateways) && count($coupon_gateways) === 1)
 			{
+				if (isset($gateways['estimate_request']) && is_booking_page() && apply_filters('dy_has_add_ons', false)) {
+					$coupon_gateways['estimate_request'] = $gateways['estimate_request'] + ['fallback' => true];
+				}
 				$gateways = $coupon_gateways;
 			}
 		}
@@ -176,13 +197,17 @@ class Dynamicpackages_Gateways
 	{
 		$has_deposit = dy_validators::has_deposit();
 		$amount = round((float) dy_utilities::total(), 2);
-		$total = round(dy_utilities::payment_amount(), 2);
+		$regular = round((float) dy_utilities::total('regular'), 2);
+		$coupon = dy_validators::validate_coupon() ? dy_utilities::get_active_coupon_params() : null;
 
 		return [
 			'amount' => $amount,
-			'regular_amount' => round((float) dy_utilities::total('regular'), 2),
-			'total' => $total,
-			'outstanding' => round($amount - $total, 2),
+			'regular_amount' => $regular,
+			'coupon_code' => $coupon->code ?? '',
+			'coupon_discount' => (float) ($coupon->discount ?? 0),
+			'coupon_discount_amount' => $coupon ? round($regular - $amount, 2) : 0.0,
+			'total' => round(dy_utilities::payment_amount(), 2),
+			'outstanding' => dy_utilities::outstanding_amount(),
 			'payment_type' => $has_deposit ? dy_utilities::payment_type() : 'full',
 			'deposit' => $has_deposit ? (float) dy_utilities::get_deposit() : 0.0,
 		];
@@ -255,6 +280,12 @@ class Dynamicpackages_Gateways
 			money(dy_utilities::payment_amount()), //do not use wrap_money_full here
 			currency_name() //do not use wrap_money_full here
 		);
+
+		if (apply_filters('dy_has_add_ons', false)) {
+			// The available brands change with the selected extras.
+			return '<span id="dy_payment_prompt">' . implode(' ', $parts) . $amount . '</span>'
+				. '<span id="dy_quote_prompt" hidden>' . esc_html($this->estimate->only_estimate) . '</span>';
+		}
 
 		$output = sprintf(
 			'%s%s %s %s.',
@@ -445,7 +476,7 @@ class Dynamicpackages_Gateways
 
 	public function authorized_link_controls(): void
 	{
-		if (!is_booking_page() || !$this->can_user_force_sale() || (int) dy_utilities::total() === 0) {
+		if (!is_booking_page() || !$this->can_user_force_sale() || dy_utilities::total() <= 0) {
 			return;
 		}
 

@@ -60,23 +60,133 @@ test('checkout keeps the server balance and charges selected add-ons in full', (
 		val() {},
 		each(callback) { if (selected) callback.call(option); },
 	};
-	for (const [deposit, total, outstanding] of [[0, 180, 0], [25, 45, 135], [100, 180, 0]]) {
+	for (const [amount, deposit, total, outstanding, withExtra, savings, guests] of [
+		[180, 0, 180, 0, 200, 20, 2],
+		[180, 25, 45, 135, 65, 20, 2],
+		[180, 100, 180, 0, 200, 20, 2],
+		[100.02, 25, 25.01, 75.01, 45.01, 0, 2],
+		[25.01, 25, 6.25, 18.76, 16.25, 25, 1],
+	]) {
+		const regular = Number((amount + savings).toFixed(2));
 		const checkout = runInNewContext(script + '\ngetUpdatedCheckoutArgs', {
 			defaultCheckoutArgs: {
-				amount: 180, regular_amount: 200, deposit, total, outstanding,
-				pax_num: 2, add_ons: [{id: 7, price: 10}],
+				amount, regular_amount: regular, deposit, total, outstanding,
+				coupon_discount_amount: savings, pax_num: guests, add_ons: [{id: 7, price: 10}],
 			},
 			jQuery: element => element === option ? option : form,
 		});
 		for (selected of [false, true, false]) {
 			const args = checkout();
-			const extra = selected ? 20 : 0;
-			assert.equal(args.amount, 180 + extra);
-			assert.equal(args.regular_amount, 200 + extra);
-			assert.equal(args.total, total + extra);
+			const extra = selected ? 10 * guests : 0;
+			assert.equal(args.amount, Number((amount + extra).toFixed(2)));
+			assert.equal(args.regular_amount, Number((regular + extra).toFixed(2)));
+			assert.equal(args.coupon_discount_amount, savings);
+			assert.equal(args.total, selected ? withExtra : total);
 			assert.equal(args.outstanding, outstanding);
 		}
 	}
+});
+
+test('fractional add-ons round once before adding to a full payment or deposit', () => {
+	const selected = new Set();
+	const form = {
+		find() { return this; }, val() {},
+		each(callback) { for (const id of selected) callback.call({val: () => '1', attr: () => id}); },
+	};
+	const args = {
+		amount: 25, regular_amount: 50, total: 25, outstanding: 0, coupon_discount_amount: 25, pax_num: 1,
+		add_ons: [{id: 7, price: 7.145}, {id: 8, price: 1.005}],
+	};
+	const checkout = runInNewContext(script + '\ngetUpdatedCheckoutArgs', {
+		defaultCheckoutArgs: args, jQuery: item => typeof item === 'string' ? form : item,
+	});
+	selected.add(7);
+	assert.equal(checkout().total, 32.15);
+	assert.equal(checkout().amount, 32.15);
+	assert.equal(checkout().regular_amount, 57.15);
+	assert.equal(checkout().coupon_discount_amount, 25);
+	args.total = 6.25;
+	args.outstanding = 18.75;
+	assert.equal(checkout().total, 13.40);
+	selected.add(8);
+	assert.equal(checkout().total, 14.40);
+	assert.equal(checkout().outstanding, 18.75);
+	selected.clear();
+	assert.equal(checkout().total, 6.25);
+});
+
+test('changing add-ons updates limits and clears an ineligible selection without switching methods', () => {
+	const button = dataset => ({
+		dataset, classList: {toggle() {}},
+		getAttribute(name) { return this[name]; },
+		setAttribute(name, value) { this[name] = value; },
+		click() { this['aria-pressed'] = 'true'; request = this.dataset.id; },
+	});
+	const pay = button({id: 'cuanto', min: '1', max: '30'});
+	const quote = button({id: 'estimate_request'});
+	const group = {querySelectorAll: () => [pay, quote]};
+	const nodes = {dy_payment_buttons: group, dy_payment_prompt: {}, dy_quote_prompt: {}};
+	let request, change;
+	const option = {value: '1', val() { return this.value; }, attr: () => '7'};
+	const form = {
+		length: 1, addClass() { return this; }, prev() { return this; }, text() {}, attr: () => '',
+		find(selector) {
+			return selector === 'input[name="dy_request"]' ? {val: value => request = value} : this;
+		},
+		on(event, handler) { change = handler; }, toArray: () => [option], val() {},
+		each(callback) { callback.call(option); },
+	};
+	const args = {amount: 100, regular_amount: 100, total: 25, pax_num: 1, add_ons: [{id: 7, price: 10}]};
+	const bind = runInNewContext(script + '\naddOnsCalc', {
+		defaultCheckoutArgs: args, document: {getElementById: id => nodes[id]},
+		jQuery: item => item === '.dy_calc' ? {each() {}} : item === option ? option : form,
+	});
+	bind(); // Restored selection makes the initial total $35.
+	assert.ok(pay.disabled && pay.hidden);
+	assert.equal(request, 'estimate_request');
+	option.value = '0';
+	change();
+	assert.ok(!pay.disabled && !group.hidden);
+	assert.equal(request, '');
+	pay.click();
+	args.total = 20;
+	option.value = '1';
+	change();
+	assert.equal(request, 'cuanto'); // Exactly at the maximum.
+	args.total = 25;
+	change();
+	assert.ok(pay.disabled && pay.hidden && !quote.hidden);
+	assert.equal(request, '');
+	assert.equal(pay['aria-pressed'], 'false');
+	assert.equal(nodes.dy_payment_prompt.hidden, true);
+	args.total = 0.99;
+	option.value = '0';
+	change();
+	assert.ok(pay.disabled);
+	option.value = '1';
+	change();
+	assert.ok(!pay.disabled && !pay.hidden);
+	assert.equal(nodes.dy_quote_prompt.hidden, true);
+	quote.dataset.fallback = '1';
+	args.total = 1;
+	option.value = '0';
+	change();
+	assert.ok(!pay.disabled && quote.hidden);
+	args.total = 0.99;
+	change();
+	assert.ok(pay.disabled && !quote.hidden);
+
+	delete quote.dataset.fallback;
+	const other = button({id: 'paypal_me', min: '5', max: '50'});
+	group.querySelectorAll = () => [pay, other, quote];
+	args.total = 25;
+	change();
+	pay.click();
+	option.value = '1';
+	change();
+	assert.equal(request, '');
+	assert.ok(pay.disabled && !other.disabled && !quote.hidden && !group.hidden);
+	assert.equal(nodes.dy_payment_prompt.hidden, false);
 });
 
 test('checkout skips the calendar only when the server confirms forced availability', async () => {

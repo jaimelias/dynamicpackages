@@ -692,7 +692,10 @@ class paguelo_facil_on{
 		
 		$add = false;
 
-		if($this->show())
+		$min = round($this->min, 2);
+		$max = round($this->max, 2);
+		if ($this->show() || ($this->is_active() && $this->has_valid_limits()
+			&& Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show)))
 		{
 			if(is_singular('packages'))
 			{
@@ -727,6 +730,8 @@ class paguelo_facil_on{
 				'brands' => $this->brands,
 				'branding' => $this->branding(),
 				'icon' => $this->icon,
+				'min' => $min,
+				'max' => $max,
 				'gateway_coupon' => $this->gateway_coupon
             );
 		}

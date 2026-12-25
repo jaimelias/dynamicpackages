@@ -9,8 +9,7 @@
     $start_discount    = 0;
     $price_regular     = dy_utilities::get_price_regular();
     $price_discount    = dy_utilities::get_price_discount();
-    $payment           = 0;
-    $total             = dy_utilities::total();
+    $payment           = Dynamicpackages_Gateways::payment_details();
     $pax_regular       = intval(sanitize_text_field($_GET['pax_regular']));
     $participants      = $pax_regular;
     $deposit_label     = '';
@@ -36,26 +35,21 @@
         $participants += $pax_discount;
     }
 
-    if (package_field('package_payment') == 1) {
-        $payment            = 1;
-        $deposit            = dy_utilities::get_deposit();
-        $payment_amount     = dy_utilities::total() * ($deposit * 0.01);
-        $outstanding_amount = floatval($total) - $payment_amount;
-
+    if ($payment['deposit'] > 0) {
         $outstanding_label = sprintf(
             '%s %s<span class="dy_calc dy_calc_outstanding">%s</span> %s',
             esc_html__('Outstanding Balance', 'dynamicpackages'),
             currency_symbol(),
-            money($outstanding_amount),
+            money($payment['outstanding']),
             currency_name()
         );
 
         $deposit_label = sprintf(
             '%s $<span class="dy_calc dy_calc_total">%s</span> %s (%s%%)',
             esc_html__('Deposit', 'dynamicpackages'),
-            money($payment_amount),
+            money($payment['total']),
             currency_name(),
-            esc_html($deposit)
+            esc_html($payment['deposit'])
         );
     }
 
@@ -84,7 +78,7 @@
     </div>
 
     <div class="pure-u-1 pure-u-md-2-3">
-        <?php if (intval($total) > 0) : ?>
+        <?php if ($payment['amount'] > 0) : ?>
             <?php
                 // Determine whether to show the "Prices Per Person" column
                 $show_price_col = ! wp_is_mobile();
@@ -117,9 +111,9 @@
                             </td>
                         <?php endif; ?>
                         <?php if ($show_price_col) : ?>
-                            <td>$<?php echo money($price_regular); ?></td>
+                            <td>$<?php echo money(dy_utilities::round_amount($price_regular)); ?></td>
                         <?php endif; ?>
-                        <td>$<?php echo money($price_regular * $pax_regular); ?></td>
+                        <td>$<?php echo money(dy_utilities::round_amount($price_regular * $pax_regular)); ?></td>
                     </tr>
 
                     <?php if ($free > 0 && $pax_free > 0) : ?>
@@ -150,9 +144,9 @@
                                 <strong><?php echo esc_html($pax_discount); ?></strong>
                             </td>
                             <?php if ($show_price_col) : ?>
-                                <td>$<?php echo money($price_discount); ?></td>
+                                <td>$<?php echo money(dy_utilities::round_amount($price_discount)); ?></td>
                             <?php endif; ?>
-                            <td>$<?php echo money($price_discount * $pax_discount); ?></td>
+                            <td>$<?php echo money(dy_utilities::round_amount($price_discount * $pax_discount)); ?></td>
                         </tr>
                     <?php endif; ?>
 
@@ -198,16 +192,16 @@
                                         );
                                     ?>
                                     <span class="dy_calc dy_calc_regular">
-                                        <?php echo esc_html(money(dy_utilities::total('regular'))); ?>
+                                        <?php echo esc_html(money($payment['regular_amount'])); ?>
                                     </span> <?php echo esc_html(currency_name()); ?>
                                 </s><br/>
                             <?php endif; ?>
 
                             <?php echo esc_html__('Total', 'dynamicpackages'); ?>
-                            <?php echo esc_html(currency_symbol()); ?><span class="dy_calc dy_calc_amount"><?php echo money(dy_utilities::total()); ?></span> <?php echo esc_html(currency_name()); ?>
+                            <?php echo esc_html(currency_symbol()); ?><span class="dy_calc dy_calc_amount"><?php echo money($payment['amount']); ?></span> <?php echo esc_html(currency_name()); ?>
                         </td>
                     </tr>
-                    <?php if (dy_validators::has_deposit()) : ?>
+                    <?php if ($payment['deposit'] > 0) : ?>
                         <tr>
                             <td colspan="<?php echo $colspan; ?>"><?php echo $deposit_label; ?></td>
                         </tr>
@@ -215,7 +209,7 @@
                 </tfoot>
             </table>
 
-            <?php if ($payment == 1 && intval(package_field('package_auto_booking')) == 1) : ?>
+            <?php if ($payment['deposit'] > 0) : ?>
                 <div class="text-muted large strong text-center bottom-20">
                     <?php echo $outstanding_label; ?>
                 </div>

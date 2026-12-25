@@ -146,7 +146,7 @@ class cuanto{
 
 		if(Dynamicpackages_Submit::is_submission() && !dy_errors::has_errors())
 		{
-			if(secure_post('dy_request') === $this->id && dy_utilities::payment_amount() > 1)
+			if(secure_post('dy_request') === $this->id && $this->is_valid())
 			{
 				$output = true;
 
@@ -188,7 +188,7 @@ class cuanto{
 				}
 			}
 			
-			if($total <= $max)
+			if ($total >= 1 && $total <= $max)
 			{
 				if($payment == $show && $payment == 0)
 				{
@@ -291,7 +291,9 @@ class cuanto{
 		$add = false;
 		
 
-		if($this->show())
+		$min = 1;
+		$max = $this->max;
+		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show)))
 		{
 			if(is_singular('packages'))
 			{
@@ -318,6 +320,8 @@ class cuanto{
 				'brands' => $this->brands,
 				'branding' => $this->branding(),
 				'icon' => $this->icon,
+				'min' => $min,
+				'max' => $max,
 				'gateway_coupon' => $this->gateway_coupon
             );
 		}
@@ -335,8 +339,8 @@ class cuanto{
 	
 	public function message(string $message = '') : string {
 		$payment_amount = dy_utilities::payment_amount();
-		$formated_amount = intval($payment_amount * 100);
-		$url = 'https://'.$this->domain.'/'.$this->username.'/c/'.$formated_amount;
+		$amount_cents = (int) round($payment_amount * 100);
+		$url = 'https://'.$this->domain.'/'.$this->username.'/c/'.$amount_cents;
 		$amount = wrap_money_full($payment_amount);
 		
 		$label = __('full payment of', 'dynamicpackages');

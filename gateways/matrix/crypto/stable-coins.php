@@ -226,7 +226,7 @@ class stable_coins {
 		{
 			$network = secure_post('dy_network', '', 'sanitize_key');
 
-			if(secure_post('dy_request') === $this->id && dy_utilities::payment_amount() > 1 && array_key_exists($network, $this->enabled_networks))
+			if(secure_post('dy_request') === $this->id && $this->is_valid() && array_key_exists($network, $this->enabled_networks))
 			{
 				$output = true;
 					
@@ -270,7 +270,7 @@ class stable_coins {
 				}
 			}
 			
-			if($total <= $max)
+			if ($total >= 1 && $total <= $max)
 			{
 				if($payment == $show && $payment == 0)
 				{
@@ -384,7 +384,9 @@ class stable_coins {
 		
 		$add = false;
 
-		if($this->show())
+		$min = 1;
+		$max = $this->max;
+		if ($this->show() || ($this->is_active() && Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show)))
 		{
 			if(is_singular('packages'))
 			{
@@ -412,6 +414,8 @@ class stable_coins {
 				'brands' => $this->brands,
 				'branding' => $this->branding(),
 				'icon' => $this->icon,
+				'min' => $min,
+				'max' => $max,
 				'gateway_coupon' => $this->gateway_coupon
             );
 		}

@@ -235,7 +235,7 @@ class Dynamicpackages_Submit
 		$data = [];
 		// Payment terms and overrides come from the completed booking below.
 		foreach ([
-			'post_id', 'description', 'coupon_discount', 'coupon_discount_amount',
+			'post_id', 'description',
 			'duration', 'pax_num', 'package_code', 'title', 'package_type',
 			'package_not_included', 'package_included', 'url', 'currency_name',
 			'currency_symbol', 'dy_network', 'address', 'city', 'country',
@@ -254,7 +254,9 @@ class Dynamicpackages_Submit
 		$data['dy_request'] = $tx->dy_request;
 		$data['dy_id'] = $the_id;
 		$data = array_merge($data, $this->flatten_transaction_payload($tx));
-
+		if ($tx->dy_request !== 'contact') {
+			$data['description'] = Dynamicpackages_Booking_Page::get_description($data);
+		}
 
 		$by_hour = package_field('package_by_hour');
 		$start_hour = package_field('package_start_hour');

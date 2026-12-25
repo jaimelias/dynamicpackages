@@ -418,7 +418,12 @@ class yappy_v2
 
 	public function add_gateway(array $gateways): array
 	{
-		if (!$this->show()) return $gateways;
+		$min = round($this->min, 2);
+		$max = round($this->max, 2);
+		if (!$this->show() && (!$this->is_active()
+			|| !Dynamicpackages_Gateways::can_offer_with_add_ons($min, $max, $this->show))) {
+			return $gateways;
+		}
 
 		$add = is_singular('packages');
 		$request_type = secure_post('dy_request', '', 'sanitize_key');
@@ -442,6 +447,8 @@ class yappy_v2
 			'brands' => [$this->name],
 			'branding' => '<img src="' . esc_url($asset_url . 'yappy_direct.svg') . '" width="80" height="69" alt="Yappy" />',
 			'icon' => '<img src="' . esc_url($asset_url . 'yappy_direct_icon.svg') . '" width="21" height="12" alt="Yappy" />',
+			'min' => $min,
+			'max' => $max,
 			'gateway_coupon' => 'YAPPYV2',
 		];
 
