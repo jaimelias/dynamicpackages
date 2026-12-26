@@ -588,24 +588,44 @@ class dy_utilities {
 
 		return $chart;
 	}
-	public static function get_season_chart()
+
+	/** Apply the editor's row count before skipping empty or invalid slots. */
+	public static function get_season_chart(): array
 	{
-		//package_seasons_chart
-		$output = [];
-		$cache_key = 'seasons_chart_'.get_dy_id();
+		$key = 'seasons_chart_' . get_dy_id();
+		if (isset(self::$cache[$key])) return self::$cache[$key];
 
-		if (array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
+		// Legacy charts may have no saved count. An explicit zero disables every row.
+		$count = package_field('package_num_seasons');
+		if ($count !== '' && (int) $count <= 0) return self::$cache[$key] = [];
+
+		$chart = self::get_package_hot_chart('package_seasons_chart');
+		$rows = $chart['seasons_chart'] ?? null;
+		if (!is_array($rows)) return self::$cache[$key] = [];
+		if ($count !== '') $rows = array_slice($rows, 0, (int) $count);
+
+		$chart['seasons_chart'] = [];
+		foreach ($rows as $row) {
+			if (!is_array($row) || !is_string($row[1] ?? null) || !is_string($row[2] ?? null)
+				|| str_contains($row[1], "\0") || str_contains($row[2], "\0")
+				|| !is_valid_date($row[1]) || !is_valid_date($row[2])) {
+				continue;
+			}
+
+			$row[1] = substr($row[1], 0, 10);
+			$row[2] = substr($row[2], 0, 10);
+			if ($row[1] <= $row[2]) $chart['seasons_chart'][] = $row;
 		}
+		return self::$cache[$key] = $chart;
+	}
 
-		$output = self::get_package_hot_chart('package_seasons_chart');	
-		
-		
-		//store output in $cache
-		self::$cache[$cache_key] = $output;
-		
-		return $output;
-	}	
+	/** Season dates and the first and last occupied nights are inclusive. */
+	private static function matching_seasons(string $first_night, string $last_night): iterable
+	{
+		foreach (self::get_season_chart()['seasons_chart'] ?? [] as $row) {
+			if ($row[1] <= $last_night && $row[2] >= $first_night) yield $row;
+		}
+	}
 
 	public static function get_date_range($from, $to, $add_extra = true)
 	{
@@ -702,22 +722,16 @@ class dy_utilities {
 		}
 
 		// Only multi-day stays use seasonal minimum nights.
-		if ($package_type !== 'multi-day') {
+		if ($package_type !== 'multi-day' || empty(self::get_season_chart()['seasons_chart'])) {
 			return self::$cache[$cache_key] = $duration;
 		}
 
-		$seasons = self::get_package_hot_chart('package_seasons_chart')['seasons_chart'] ?? [];
+		// Test only the originally requested nights, excluding checkout.
+		$days = self::booking_days($duration);
 		$minimum = $duration;
-		foreach ((array) $seasons as $season) {
-			if (!is_array($season) || !isset($season[1], $season[2], $season[3])
-				|| (int) $season[3] <= $minimum || !is_valid_date($season[1]) || !is_valid_date($season[2])) {
-				continue;
-			}
-
-			// Only the dates originally requested determine the seasonal minimum.
-			$days = self::booking_days($duration);
-			if (array_intersect($days, self::get_date_range($season[1], $season[2], false))) {
-				$minimum = (int) $season[3];
+		if ($days) {
+			foreach (self::matching_seasons($days[0], $days[array_key_last($days)]) as $season) {
+				$minimum = max($minimum, (int) ($season[3] ?? 0));
 			}
 		}
 
@@ -733,35 +747,15 @@ class dy_utilities {
 
 	public static function get_season($start_date)
 	{
-		if(is_booking_page() || Dynamicpackages_Submit::is_submission())
-		{
-			$season = 'price_chart';
-			$seasons = self::get_season_chart();
-					
-			if($seasons != null)
-			{
-				if(array_key_exists('seasons_chart', $seasons))
-				{
-					$seasons = $seasons['seasons_chart'];
+		if (!is_booking_page() && !Dynamicpackages_Submit::is_submission()) return null;
 
-					$start_date = strtotime(sanitize_text_field($start_date));
-						
-					for($x = 0; $x < count($seasons); $x++)
-					{
-						$from_season = (!empty($seasons[$x][1])) ? strtotime($seasons[$x][1]) : 0;
-						$to_season = (!empty($seasons[$x][2])) ? strtotime($seasons[$x][2]) : 0;
-				
-						if($start_date >= $from_season && $start_date <= $to_season)
-						{
-							$last_cell = count($seasons[$x]) - 1;
-							$season = $seasons[$x][$last_cell];
-						}			
-					}
-				}
-			}	
-			$output = $season;
-			return $output;			
+		// The last matching rate wins when seasons overlap.
+		$season = 'price_chart';
+		$night = substr(sanitize_text_field($start_date), 0, 10);
+		foreach (self::matching_seasons($night, $night) as $row) {
+			$season = $row[array_key_last($row)];
 		}
+		return $season;
 	}
 	
 	public static function get_range_week_day_surcharges($days): array
@@ -794,8 +788,7 @@ class dy_utilities {
 		$chart = self::get_package_hot_chart('package_occupancy_chart');
 		$duration = self::get_min_nights() ?? 1;
 		$days = self::booking_days($duration);
-		if (!is_array($chart) || !is_array(self::get_package_hot_chart('package_seasons_chart'))
-			|| !is_array($days) || count($days) != $duration) {
+		if (!is_array($chart) || count($days) !== $duration) {
 			return [];
 		}
 
