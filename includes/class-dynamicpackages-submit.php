@@ -133,6 +133,17 @@ class Dynamicpackages_Submit
 			'enable_payment' => in_array($mode, ['payment', 'both'], true),
 		] + Dynamicpackages_Gateways::payment_details();
 
+		$stay = Dynamicpackages_Pricing::stay_details();
+		if ($stay) {
+			// Keep the original selection on the signed request. Report the confirmed
+			// duration in the existing numeric and human-readable booking fields.
+			$report += $stay + [
+				'requested_duration' => dy_tx::request_value('additional_time') ?: max(1, absint(package_field('package_duration'))),
+				'additional_time' => $stay['resolved_duration'],
+				'duration' => dy_utilities::show_duration(),
+			];
+		}
+
 		// dy_tx rebuilds the stored record from its own field list. Add the same
 		// server-derived fields to that write and the copy used for notifications.
 		$attach = static function (object $record) use ($report): object {

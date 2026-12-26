@@ -138,12 +138,39 @@ final class Dynamicpackages_Pricing
 			&& $min > 0 && $this->guest_count >= $min && $this->guest_count <= (int) package_field('package_max_persons');
 	}
 
+	/** Keep the guest's original selection separate from the stay being quoted. */
+	public static function stay_details(): array
+	{
+		if (dy_utilities::get_package_type() !== 'multi-day') return [];
+
+		$duration = dy_utilities::get_min_nights();
+		if ($duration === null) return [];
+
+		$period = dy_utilities::stay_period($duration);
+		if (!$period) return [];
+		return [
+			'resolved_duration' => $duration,
+			'checkout_date' => $period['checkout_date'],
+		];
+	}
+
+	/** A new seasonal minimum can change the stay without changing its total. */
+	public static function matches_stay(): bool
+	{
+		$stay = self::stay_details();
+		if (!$stay) return !post_has('resolved_duration') && !post_has('checkout_date');
+
+		return secure_post('resolved_duration') === (string) $stay['resolved_duration']
+			&& secure_post('checkout_date') === $stay['checkout_date'];
+	}
+
 	/** Only compare the displayed quote. All amounts used for payment come from this object. */
 	public function matches_checkout(): bool
 	{
 		$amount = secure_post('amount');
 		$due = secure_post('total');
-		return is_numeric($amount) && (float) $amount === $this->booking_total_cents / 100.0
+		return self::matches_stay()
+			&& is_numeric($amount) && (float) $amount === $this->booking_total_cents / 100.0
 			&& is_numeric($due) && (float) $due === $this->payment_amount()
 			&& secure_post('currency_name') === $this->currency
 			&& secure_post('payment_type') === $this->payment_type;

@@ -308,22 +308,11 @@ class dy_utilities {
 		$duration_label = (string) $duration;
 		$duration_unit = (int) package_field('package_length_unit');
 		$duration_max = (float) package_field('package_max_duration');
-		$package_type = self::get_package_type($the_id);
 		
 		if(!empty($duration))
 		{
 			$min_nights = self::get_min_nights();
-
-			if($package_type === 'rental-per-hour' || $package_type === 'rental-per-day' || $duration_unit === 2 || $duration_unit === 3)
-			{
-				if($min_nights)
-				{
-					$duration = $min_nights;
-				}
-			}
-				
-
-			if(is_booking_page() || Dynamicpackages_Submit::is_submission())
+			if ($min_nights !== null)
 			{
 				$duration = $min_nights;
 				$duration_label = (string) $duration;
@@ -342,7 +331,7 @@ class dy_utilities {
 			}
 			
 			
-			$duration_label_max = ($duration_max > $duration) ? $duration_max : $duration;
+			$duration_label_max = $min_nights ?? max($duration, $duration_max);
 			$duration_label .= ' '.self::duration_label($duration_unit, $duration_label_max);
 
 		}
@@ -620,7 +609,7 @@ class dy_utilities {
 	}
 
 	/** Season dates and the first and last occupied nights are inclusive. */
-	private static function matching_seasons(string $first_night, string $last_night): iterable
+	private static function matching_seasons(string $first_night, string $last_night): Generator
 	{
 		foreach (self::get_season_chart()['seasons_chart'] ?? [] as $row) {
 			if ($row[1] <= $last_night && $row[2] >= $first_night) yield $row;
@@ -658,91 +647,88 @@ class dy_utilities {
 		$disabled = is_string($raw) ? json_decode(html_entity_decode($raw), true) : null;
 		$disabled_dates = is_array($disabled) ? ($disabled['disabled_dates'] ?? null) : null;
 
-		if (!is_array($disabled_dates)) {
-			return [];
-		}
-
-		$output = [];
-
-		foreach ($disabled_dates as $row) {
-			if (!is_array($row) || !isset($row[0], $row[1])) {
-				continue;
-			}
-
-			[$from, $to] = $row;
-
-			if (!is_string($from) || !is_string($to) || $from === '' || $to === '') {
-				continue;
-			}
-
-			$range = self::get_date_range($from, $to);
-
-			if (is_array($range) && $range !== []) {
-				$output[] = $range;
-			}
-		}
-
-		return array_values(array_unique(array_merge([], ...$output)));
+		return is_array($disabled_dates) ? self::expand_disabled_dates($disabled_dates) : [];
 	}
 
-	
-	public static function get_min_nights()
+	/** Closure ranges are inclusive. A missing To date closes only the From date. */
+	public static function expand_disabled_dates(array $rows): array
 	{
+		$dates = [];
+		foreach ($rows as $row) {
+			if (!is_array($row)) continue;
+			$from = $row[0] ?? '';
+			$to = $row[1] ?? '';
+			if ($to === '') $to = $from;
+			if (!is_string($from) || !is_string($to) || str_contains($from, "\0") || str_contains($to, "\0")
+				|| !is_valid_date($from) || !is_valid_date($to)) {
+				continue;
+			}
+
+			foreach (self::get_date_range(substr($from, 0, 10), substr($to, 0, 10)) as $date) {
+				$dates[$date] = true;
+			}
+		}
+		return array_keys($dates);
+	}
+
+	/** Null outside booking requests or when the seasonal minimum cannot fit the package. */
+	public static function get_min_nights(): ?int
+	{
+		if (!is_booking_page() && !Dynamicpackages_Submit::is_submission()) return null;
+
 		$the_id = get_dy_id();
-		$cache_key = 'dy_get_min_nights _' . $the_id;
-
-		if(array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
-		}
-
-		if(!is_booking_page() && !Dynamicpackages_Submit::is_submission()) {
-			return null;
-		}
+		$key = 'dy_get_min_nights_' . $the_id;
+		if (array_key_exists($key, self::$cache)) return self::$cache[$key];
 
 		$duration = max(1, absint(package_field('package_duration')));
-		$package_type = self::get_package_type($the_id);
-
-		$has_max_duration = in_array(
-			$package_type,
-			['multi-day', 'rental-per-day', 'rental-per-hour'],
-			true
-		);
-
-		$duration_max = $has_max_duration
-			? absint(package_field('package_max_duration'))
-			: 0;
-
-		$additional_time = request_has('additional_time')
-			? dy_tx::request_value('additional_time')
-			: $duration;
-
-		if( $additional_time > $duration && $duration_max > $duration)
-		{
-			$duration = min($additional_time, $duration_max);
+		$type = self::get_package_type($the_id);
+		if (!in_array($type, ['multi-day', 'rental-per-day', 'rental-per-hour'], true)) {
+			return self::$cache[$key] = $duration;
 		}
 
-		// Only multi-day stays use seasonal minimum nights.
-		if ($package_type !== 'multi-day' || empty(self::get_season_chart()['seasons_chart'])) {
-			return self::$cache[$cache_key] = $duration;
+		// Only packages offering a longer duration can be extended.
+		$maximum = max($duration, absint(package_field('package_max_duration')));
+		$duration = min($maximum, max($duration, (int) dy_tx::request_value('additional_time')));
+		if ($type !== 'multi-day' || empty(self::get_season_chart()['seasons_chart'])) {
+			return self::$cache[$key] = $duration;
 		}
 
-		// Test only the originally requested nights, excluding checkout.
-		$days = self::booking_days($duration);
-		$minimum = $duration;
-		if ($days) {
+		// Added dates can cross into a stricter season. Season minimums and the
+		// package maximum are in billing units, including weeks.
+		do {
+			$previous = $duration;
+			$days = self::stay_period($duration)['days'] ?? [];
+			if (!$days) return self::$cache[$key] = null;
 			foreach (self::matching_seasons($days[0], $days[array_key_last($days)]) as $season) {
-				$minimum = max($minimum, (int) ($season[3] ?? 0));
+				$duration = max($duration, (int) ($season[3] ?? 0));
 			}
-		}
+			if ($duration > $maximum) return self::$cache[$key] = null;
+		} while ($duration > $previous);
 
-		return self::$cache[$cache_key] = $minimum;
+		return self::$cache[$key] = $duration;
 	}
 
-	private static function booking_days(int $duration): array
+	/** Calendar coverage is independent of the unit used for package rates. */
+	public static function stay_length_in_days(int $duration): int
+	{
+		return (int) package_field('package_length_unit') === 4 ? 7 * $duration : $duration;
+	}
+
+	/** Occupied calendar dates for a duration in package units, excluding checkout. */
+	public static function stay_period(int $duration): array
 	{
 		$start = dy_tx::request_value('start_date');
-		$key = 'booking_days_' . $start . '_' . $duration;
-		return self::$cache[$key] ??= self::get_date_range($start, date('Y-m-d', strtotime($start . " +$duration days")), false);
+		if ($duration < 1 || !is_valid_short_date($start)) return [];
+
+		$length = self::stay_length_in_days($duration);
+		$key = 'stay_period_' . $start . '_' . $length;
+		if (isset(self::$cache[$key])) return self::$cache[$key];
+
+		$checkout = (new DateTimeImmutable($start))->modify("+$length days")->format('Y-m-d');
+		$days = self::get_date_range($start, $checkout, false);
+		if (count($days) !== $length) return self::$cache[$key] = [];
+
+		return self::$cache[$key] = ['days' => $days, 'checkout_date' => $checkout];
 	}
 
 	public static function get_season($start_date)
@@ -753,7 +739,7 @@ class dy_utilities {
 		$season = 'price_chart';
 		$night = substr(sanitize_text_field($start_date), 0, 10);
 		foreach (self::matching_seasons($night, $night) as $row) {
-			$season = $row[array_key_last($row)];
+			$season = $row[4] ?? null;
 		}
 		return $season;
 	}
@@ -773,50 +759,76 @@ class dy_utilities {
 		return self::$cache[$key] = $output;
 	}
 
-	public static function get_price_occupancy($type = null)
+	public static function get_price_occupancy($type = null): ?float
 	{
 		if (!request_has('start_date')) return null;
 
 		$key = 'occupancy_rates_' . get_dy_id();
 		$rates = self::$cache[$key] ??= self::occupancy_rates();
-		return $rates[$type] ?? 0.0;
+		return $rates[$type] ?? null;
 	}
 
-	/** Both rates use the same nights, seasons and regular-guest row. */
+	/** A fixed itinerary can be sold solely at its base price. */
+	private static function is_flat_price_stay(array $chart, array $days): bool
+	{
+		if (absint(package_field('package_max_duration')) > absint(package_field('package_duration'))) return false;
+
+		// A seasonal rate is required only if that season covers an occupied night.
+		if (self::matching_seasons($days[0], $days[array_key_last($days)])->valid()) return false;
+		if (package_field('package_occupancy_chart') === '') return true;
+
+		// The editor creates blank rows even when no nightly prices were entered.
+		$rows = $chart['occupancy_chart'] ?? null;
+		if (!is_array($rows) || !$rows) return false;
+		foreach ($rows as $row) {
+			if ($row !== ['', ''] && $row !== [null, null]) return false;
+		}
+		return true;
+	}
+
+	/** An empty result invalidates the whole stay, including any per-person base price. */
 	private static function occupancy_rates(): array
 	{
+		$duration = self::get_min_nights();
+		if ($duration === null) return [];
+
 		$chart = self::get_package_hot_chart('package_occupancy_chart');
-		$duration = self::get_min_nights() ?? 1;
-		$days = self::booking_days($duration);
-		if (!is_array($chart) || count($days) !== $duration) {
-			return [];
-		}
+		if (!is_array($chart)) return [];
+
+		$days = self::stay_period($duration)['days'] ?? [];
+		if (!$days) return [];
+
+		$totals = ['regular' => 0.0, 'discount' => 0.0];
+		if (self::is_flat_price_stay($chart, $days)) return $totals;
 
 		$surcharges = self::get_range_week_day_surcharges($days);
 		$row = dy_tx::request_value('pax_regular') - 1;
-		$has_discount = dy_tx::request_value('pax_discount') > 0;
-		$regular = $discount = 0.0;
+		$columns = ['regular' => 0];
+		if (dy_tx::request_value('pax_discount') > 0) $columns['discount'] = 1;
+
 		foreach ($days as $index => $day) {
 			$season = self::get_season($day);
+			if ((!is_string($season) && !is_int($season)) || $season === '') return [];
 			$key = $season === 'price_chart' ? 'occupancy_chart' : 'occupancy_chart' . $season;
-			$rows = $chart[$key] ?? null;
-			if (!is_array($rows) || $row < 0 || $row >= count($rows)) continue;
-
-			$rate = (float) ($rows[$row][0] ?? 0);
-			if ($rate == 0) return [];
+			$rates = $chart[$key][$row] ?? null;
+			if (!is_array($rates)) return [];
 
 			$surcharge = (float) ($surcharges[$index] ?? 0);
 			$factor = $surcharge > 0 ? ($surcharge + 100) / 100 : 1.0;
-			$regular += $rate * $factor;
-			if ($has_discount) {
-				$child = (float) ($rows[$row][1] ?? 0);
-				// One missing night invalidates the discounted rate only.
-				$has_discount = $child != 0;
-				$discount += $child * $factor;
+			foreach ($columns as $group => $column) {
+				$rate = $rates[$column] ?? null;
+				if (!is_numeric($rate) || !is_finite((float) $rate) || (float) $rate <= 0) return [];
+				$totals[$group] += (float) $rate * $factor;
 			}
 		}
 
-		return ['regular' => $regular, 'discount' => $has_discount ? $discount : 0.0];
+		// Each occupied date uses its own rate and surcharge. Prorate weekly rates
+		// after summing so individual days never round to cents.
+		$days_per_unit = self::stay_length_in_days(1);
+		foreach ($totals as $group => $total) {
+			$totals[$group] = $total / $days_per_unit;
+		}
+		return $totals;
 	}
 
 	public static function get_price_regular($regular = null, $type = null)
@@ -861,7 +873,8 @@ class dy_utilities {
 
 		$package_type = self::get_package_type();
 		if ($package_type === 'multi-day') {
-			return self::$cache[$cache_key] = $sum + self::get_price_occupancy($type);
+			$occupancy = self::get_price_occupancy($type);
+			return self::$cache[$cache_key] = $occupancy === null ? 0.0 : $sum + $occupancy;
 		}
 
 		$start = dy_tx::request_value('start_date');

@@ -97,14 +97,19 @@ class dy_validators
 	public static function validate_payment_quote(): bool
 	{
 		$request = secure_post('dy_request', '', 'sanitize_key');
-		if (in_array($request, ['estimate_request', 'contact'], true)) return true;
+		if ($request === 'contact') return true;
+		if ($request === 'estimate_request') {
+			if (Dynamicpackages_Pricing::matches_stay()) return true;
+			dy_errors::add(__('Your stay has changed. Please review the new dates before requesting a quote.', 'dynamicpackages'), 409);
+			return false;
+		}
 		if (isset(self::$cache['payment_quote'])) return self::$cache['payment_quote'];
 
 		$pricing = Dynamicpackages_Pricing::current();
 		$gateway = Dynamicpackages_Gateways::coupon_gateway($pricing->coupon_code);
 		if (($gateway !== null && $request !== $gateway)
 			|| !$pricing->is_bookable() || !$pricing->matches_checkout()) {
-			dy_errors::add(__('Your booking price or payment options have changed. Return to the booking page and review the updated quote before paying.', 'dynamicpackages'), 409);
+			dy_errors::add(__('Your stay, price or payment options have changed. Return to the booking page and review the updated quote before paying.', 'dynamicpackages'), 409);
 			return self::$cache['payment_quote'] = false;
 		}
 
@@ -242,7 +247,7 @@ class dy_validators
 		}
 
 		if($invalid_params === []) {
-			return self::$cache[$cache_key] = true;
+			return self::$cache[$cache_key] = self::validate_stay_duration();
 		}
 
 		dy_errors::add(array_map(
@@ -819,6 +824,16 @@ class dy_validators
 		return Dynamicpackages_Schedule::resolve($type, $request_hour) !== null;
 	}
 
+	private static function validate_stay_duration(): bool
+	{
+		if (dy_utilities::get_package_type() !== 'multi-day' || dy_utilities::get_min_nights() !== null) {
+			return true;
+		}
+
+		dy_errors::add(__('The minimum stay for these dates exceeds the maximum duration of this package. Please choose another arrival date.', 'dynamicpackages'), 409);
+		return false;
+	}
+
 	public static function validate_booking_details()
 	{
 		$cache_key = 'dy_validate_booking_details';		
@@ -883,7 +898,7 @@ class dy_validators
 			$output = false;
 		}
         
-		return self::$cache[$cache_key] = $output && self::validate_payment_quote();
+		return self::$cache[$cache_key] = $output && self::validate_stay_duration() && self::validate_payment_quote();
 	}
 	
 	/** Recheck ordinary submissions against the same calendar used by the date picker. */
@@ -901,8 +916,31 @@ class dy_validators
 			return false;
 		}
 
-		$disabled = $calendar['disable'];
-		foreach ([dy_utilities::start_date(), dy_utilities::end_date()] as $date) {
+		if (self::calendar_conflict($calendar['disable'])) {
+			dy_errors::add(__('The selected dates are no longer available. Please choose another date.', 'dynamicpackages'));
+			return false;
+		}
+		return true;
+	}
+
+	private static function calendar_conflict(array $disabled): bool
+	{
+		$stay = Dynamicpackages_Pricing::stay_details();
+		$dates = [dy_utilities::start_date()];
+		if ($stay) {
+			// Explicit inventory closures apply to every occupied date, excluding checkout.
+			$arrival = dy_tx::request_value('start_date');
+			foreach ($disabled as $entry) {
+				if (!is_array($entry) || count($entry) !== 3) continue;
+				$day = sprintf('%04d-%02d-%02d', $entry[0], $entry[1] + 1, $entry[2]);
+				if ($day >= $arrival && $day < $stay['checkout_date']) return true;
+			}
+		} else {
+			$dates[] = dy_utilities::end_date();
+		}
+
+		// Recurring weekday rules govern arrivals and transport returns.
+		foreach ($dates as $date) {
 			if ($date === false) continue;
 
 			// The picker uses zero-based months and ISO weekdays. Its error fallback uses Sunday 0.
@@ -910,11 +948,10 @@ class dy_validators
 			$weekday = (int) date('N', $date);
 			$closed = in_array($weekday, $disabled, true) || ($weekday === 7 && in_array(0, $disabled, true));
 			if (in_array($day, $disabled, true) || ($closed && !in_array([...$day, 'inverted'], $disabled, true))) {
-				dy_errors::add(__('The selected dates are no longer available. Please choose another date.', 'dynamicpackages'));
-				return false;
+				return true;
 			}
 		}
-		return true;
+		return false;
 	}
 
 	public static function has_coupon(): bool
@@ -948,8 +985,8 @@ class dy_validators
 			return self::$cache[$key] = false;
 		}
 
-		$duration = absint(dy_utilities::get_min_nights());
-		if ($duration < $coupon->min_duration || ($coupon->max_duration > 0 && $duration > $coupon->max_duration)) {
+		$duration = dy_utilities::get_min_nights();
+		if ($duration === null || $duration < $coupon->min_duration || ($coupon->max_duration > 0 && $duration > $coupon->max_duration)) {
 			return self::$cache[$key] = false;
 		}
 		$expiry = self::coupon_expiry($coupon->expiration);
@@ -958,13 +995,18 @@ class dy_validators
 
 		$date = dy_tx::request_value('start_date');
 		if (!is_valid_short_date($date)) return self::$cache[$key] = false;
-		$start = new DateTimeImmutable($date, wp_timezone());
 		$type = dy_utilities::get_package_type();
+		if ($type === 'multi-day') {
+			$days = dy_utilities::stay_period($duration)['days'] ?? [];
+			return self::$cache[$key] = $days && $days[array_key_last($days)] <= $expiry->format('Y-m-d');
+		}
+
+		$start = new DateTimeImmutable($date, wp_timezone());
 		if (in_array($type, ['transport', 'one-day'], true)) {
 			return self::$cache[$key] = $start < $expiry;
 		}
 
-		// For stays and rentals the last booked day may fall on the expiry date.
+		// The last rental day may fall on the expiry date.
 		if ($type === 'rental-per-hour') {
 			$time = hour_to_seconds(dy_utilities::start_hour());
 			if ($time === false) return self::$cache[$key] = false;

@@ -126,78 +126,20 @@ class Dynamicpackages_WP_JSON
 		
 		$disable['min'] = $from;
 		$disable['max'] = $to;	
-		$disabled_dates = [];
 
-		
+		$global = dy_utilities::get_option_hot_chart('dy_disabled_dates');
+		$package = dy_utilities::get_package_hot_chart('package_disabled_dates', $the_id);
+		$get_enabled_dates = dy_utilities::get_package_hot_chart('package_enabled_dates', $the_id);
 
-		$global_disabled_dates = dy_utilities::get_option_hot_chart('dy_disabled_dates'); //uses get_option
-		$get_disabled_dates = dy_utilities::get_package_hot_chart('package_disabled_dates', $the_id );
-		$get_enabled_dates = dy_utilities::get_package_hot_chart('package_enabled_dates', $the_id );
-		
-		if(is_array($global_disabled_dates))
-		{
-			if(array_key_exists('disabled_dates', $global_disabled_dates))
-			{
-				$global_disabled_dates = $global_disabled_dates['disabled_dates'];
-									
-				for($x = 0; $x < count($global_disabled_dates); $x++)
-				{
-					$disabled_dates[] = $global_disabled_dates[$x];
-				}
+		foreach ([$global, $package] as $chart) {
+			$rows = $chart['disabled_dates'] ?? null;
+			if (!is_array($rows) || !$rows) continue;
+			foreach (dy_utilities::expand_disabled_dates($rows) as $date) {
+				[$year, $month, $day] = array_map('intval', explode('-', $date));
+				$disable['disable'][] = [$year, $month - 1, $day];
 			}
 		}
-		
-		if(is_array($get_disabled_dates))
-		{
-			if(array_key_exists('disabled_dates', $get_disabled_dates))
-			{		
-				$get_disabled_dates = $get_disabled_dates['disabled_dates'];
-										
-				for($x = 0; $x < count($get_disabled_dates); $x++){
-					$disabled_dates[] = $get_disabled_dates[$x];
-				}
-			}
-		}
-		
-		if(is_array($disabled_dates))
-		{
-			for($x = 0; $x < count($disabled_dates); $x++)
-			{
 
-				if(!is_array($disabled_dates[$x]) || count($disabled_dates[$x]) === 0)
-				{
-					continue;
-				}
-
-				if(!is_valid_date($disabled_dates[$x][0]))
-				{
-					continue;
-				}
-
-				$period = new DatePeriod(
-					new DateTime($disabled_dates[$x][0]),
-					new DateInterval('P1D'),
-					new DateTime(date('Y-m-d H:i:s', strtotime($disabled_dates[$x][1] . ' +1 day')))
-				);
-								
-				foreach ($period as $key => $value)
-				{
-					$this_date = $value->format('Y-m-d H:i:s');
-					$this_date = explode("-", $this_date);
-					$this_date = array_map('intval', $this_date);
-					$this_date = array_map(function($arr, $keys){
-						if($keys == 1)
-						{
-							$arr = $arr - 1;
-						}
-						return $arr;
-					}, $this_date, array_keys($this_date));
-					$disable['disable'][] = $this_date;
-				}
-
-			}			
-		}
-	
 		$api_disabled_endpoint = package_field('package_disabled_dates_api', $the_id );
 		
 		if (filter_var($api_disabled_endpoint, FILTER_VALIDATE_URL) !== false)

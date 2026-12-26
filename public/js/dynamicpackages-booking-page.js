@@ -93,7 +93,8 @@ const reValidateDate = async () => {
 			return false;
 		}
 
-		const endDateParam = url.searchParams.get('end_date');
+		const checkout = defaultCheckoutArgs.checkout_date;
+		const endDateParam = checkout ? null : url.searchParams.get('end_date');
 		const endDateStr = endDateParam ? `${endDateParam} 00:00:00` : '';
 		let endDate;
 
@@ -125,15 +126,15 @@ const reValidateDate = async () => {
 			disableBookingForm(thisForm)
 		}
 
-        if (Array.isArray(disable) && disable.length > 0) {
-            const formattedDisabledDates = disable
-                .filter(d => Array.isArray(d) && d.length === 3)
-                .map(([year, month, day]) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')} 00:00:00`);
-
-            if (formattedDisabledDates.includes(bookingDateStr) || (hasValidEndDate && formattedDisabledDates.includes(endDateStr))) {
-                disableBookingForm(thisForm);
-            }
-        }
+		// Use the server's final stay. Explicit closures include arrival and exclude checkout.
+		const closed = disable.some(entry => {
+			if (!Array.isArray(entry) || entry.length !== 3) return false;
+			const [year, month, day] = entry;
+			const date = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+			return checkout ? date >= startDate && date < checkout
+				: date === startDate || (hasValidEndDate && date === endDateParam);
+		});
+		if (closed) return disableBookingForm(thisForm);
 
 		const bookingDayOfTheWeek = getDayOfTheWeek(bookingDate)
 		const endDayOfTheWeek = hasValidEndDate ? getDayOfTheWeek(endDate) : undefined

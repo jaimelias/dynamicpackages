@@ -112,7 +112,7 @@ class Dynamicpackages_Booking_Page {
 			'TERMS_CONDITIONS' => (array) $this->accept(),
 			'url' => get_permalink(),
 			'currency_symbol' => currency_symbol(),
-		];
+		] + Dynamicpackages_Pricing::stay_details();
 
 		return 'const defaultCheckoutArgs = '.wp_json_encode($data).';';			
 	}

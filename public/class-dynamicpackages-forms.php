@@ -235,16 +235,12 @@ class Dynamicpackages_Forms
 		if(($package_type === 'multi-day' || $package_type === 'rental-per-day' || $package_type === 'rental-per-hour') && $max_duration > $min_duration)
 		{
 			
-			$time_label = __('Nights', 'dynamicpackages');
-						
-			if($length_unit == 1)
-			{
-				$time_label = __('Duration', 'dynamicpackages');
-			}
-			if($length_unit == 2)
-			{
-				$time_label = __('Days', 'dynamicpackages');
-			}
+			$time_label = match ((int) $length_unit) {
+				1 => __('Duration', 'dynamicpackages'),
+				2 => __('Days', 'dynamicpackages'),
+				4 => __('Weeks', 'dynamicpackages'),
+				default => __('Nights', 'dynamicpackages'),
+			};
 			
 			$form .= '<label for="dy-booking-instance-additional_time">'.esc_html($time_label).'</label>';
 			$form .= '<p><select id="dy-booking-instance-additional_time" name="additional_time">';
