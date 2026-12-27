@@ -186,6 +186,8 @@ const formToArray = thisForm => {
      });
  
      thisForm.find(':disabled[name]').each(function () {
+        // Billing countries are only submitted for an active on-site card gateway.
+        if (this.matches('input.countrylist')) return;
         const {name, value} = this;
 
          data.push({ name, value });
@@ -429,8 +431,9 @@ const createFormSubmit = async form => {
 
         formFields.forEach(({name, value}) => {
             if (!storeFieldNameSet.has(name)) return;
-            // The picker caches the prefix and ISO together, even if this form holds an older choice.
+            // Pickers own their session values. A submitted snapshot may hold an older choice.
             if (name === 'country_calling_code' && form.find(`.countryCallingCode[name="${name}"]`).length) return;
+            if (name === 'country' && form.find('input.countrylist[name="country"]').length) return;
             dyFormSession.set(name, value);
         });
 
@@ -519,7 +522,7 @@ const storePopulate = () => {
                     const field = thisForm.find('[name="'+name+'"]');
                     // The directory restores these fields. Setting an unloaded select's
                     // value deselects its placeholder and drops the field from serializeArray().
-                    if (field.is('.countryCallingCode')
+                    if (field.is('.countryCallingCode') || field.is('input.countrylist')
                         || (field.is('select.countrylist') && field[0].options.length <= 1)) return;
                     const value = dyFormSession.get(name);
                     const tag = field.prop('tagName');

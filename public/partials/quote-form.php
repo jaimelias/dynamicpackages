@@ -12,7 +12,7 @@
 	$autocomplete_scope = $has_gateway
 		? 'section-payment billing'
 		: 'section-contact';
-	$calling_code_picker = wp_unique_id('dy-calling-code-');
+	$country_picker_id = wp_unique_id('dy-calling-code-');
 	
 	$site_key = get_turnstile_site_key();
 ?>
@@ -142,37 +142,18 @@
 									role="combobox"
 									aria-haspopup="dialog"
 									aria-expanded="false"
-									aria-controls="<?php echo esc_attr($calling_code_picker); ?>"
-									aria-describedby="<?php echo esc_attr($calling_code_picker . '-choice'); ?>"
+									aria-controls="<?php echo esc_attr($country_picker_id); ?>"
+									aria-describedby="<?php echo esc_attr($country_picker_id . '-choice'); ?>"
 									aria-label="<?php echo esc_attr__('Country calling code', 'dynamicpackages'); ?>"
 									autocomplete="<?php echo esc_attr($autocomplete_scope . ' tel-country-code'); ?>"
 									inputmode="none"
 									placeholder="--"
 									required
 								>
-								<span class="dy-calling-label" aria-hidden="true"></span>
-								<span class="dy-calling-choice" id="<?php echo esc_attr($calling_code_picker . '-choice'); ?>"></span>
-								<div class="dy-calling-picker" id="<?php echo esc_attr($calling_code_picker); ?>" role="dialog"
-									aria-label="<?php echo esc_attr__('Choose a country calling code', 'dynamicpackages'); ?>" hidden>
-									<div class="dy-calling-search">
-										<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-											<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
-										</svg>
-										<input type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
-											aria-controls="<?php echo esc_attr($calling_code_picker . '-list'); ?>"
-											aria-label="<?php echo esc_attr__('Search by country, ISO code or calling number', 'dynamicpackages'); ?>"
-											placeholder="<?php echo esc_attr__('Country, code or number', 'dynamicpackages'); ?>"
-											autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done">
-										<button type="button" aria-label="<?php echo esc_attr__('Clear search', 'dynamicpackages'); ?>" hidden>&times;</button>
-									</div>
-									<ul class="list-style-none" id="<?php echo esc_attr($calling_code_picker . '-list'); ?>" role="listbox"
-										aria-label="<?php echo esc_attr__('Countries and calling codes', 'dynamicpackages'); ?>"></ul>
-									<div role="status"
-										data-loading="<?php echo esc_attr__('Loading countries…', 'dynamicpackages'); ?>"
-										data-empty="<?php echo esc_attr__('No matching countries.', 'dynamicpackages'); ?>"
-										data-error="<?php echo esc_attr__('Could not load country codes.', 'dynamicpackages'); ?>"></div>
-									<button class="dy-calling-retry" type="button" hidden><?php echo esc_html__('Try again', 'dynamicpackages'); ?></button>
-								</div>
+								<?php
+								$include_calling_codes = true;
+								require __DIR__ . '/country-picker.php';
+								?>
 							</div>
 							<div>
 								<input

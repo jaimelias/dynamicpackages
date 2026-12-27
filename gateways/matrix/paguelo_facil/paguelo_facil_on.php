@@ -133,8 +133,9 @@ class paguelo_facil_on{
 		}
 
 		$country = secure_post('country');
-		
-		if(empty($country) || !is_string($country) || strlen($country) !== 2)
+		// Every locale uses the same ISO keys, including countries missing a translated name.
+		$countries = wp_json_file_decode(dirname(__DIR__, 3) . '/dy-core/json/countries/en.json', ['associative' => true]);
+		if (!is_array($countries) || !in_array($country, array_column($countries, 0), true))
 		{
 			$invalids[] = __('Invalid country.', 'dynamicpackages');
 		}

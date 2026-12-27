@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: Travel Packages\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-05-25 20:09-0500\n"
-"PO-Revision-Date: 2026-12-25 19:46+0000\n"
+"PO-Revision-Date: 2026-12-27 06:38+0000\n"
 "Last-Translator: \n"
 "Language-Team: Español\n"
 "Language: es_ES\n"
@@ -18,24 +18,30 @@ msgstr ""
 "X-Loco-Version: 2.8.8; wp-7.1; php-8.2.0\n"
 "X-Poedit-SearchPath-0: .\n"
 
+#. %1$s is the displayed range, %2$s is the total.
+#: public/class-dynamicpackages-forms.php:573
+#, php-format
+msgid "%1$s of %2$s packages"
+msgstr ""
+
 #: gateways/matrix/yappy/yappy_v2.php:187
 #, php-format
 msgid "%1$s, thank you for your %2$s of %3$s: %4$s"
 msgstr "%1$s, gracias por su %2$s de %3$s: %4$s"
 
-#: includes/class-dynamicpackages-validators.php:588
+#: includes/class-dynamicpackages-validators.php:593
 msgid "%d minute"
 msgid_plural "%d minutes"
 msgstr[0] "%d minuto"
 msgstr[1] "%d minutos"
 
-#: includes/class-dynamicpackages-validators.php:589
+#: includes/class-dynamicpackages-validators.php:594
 msgid "%d second"
 msgid_plural "%d seconds"
 msgstr[0] "%d segundo"
 msgstr[1] "%d segundos"
 
-#: public/class-dynamicpackages-public.php:522
+#: public/class-dynamicpackages-public.php:526
 #, php-format
 msgid "%s available %s"
 msgstr "%s %s disponibles"
@@ -50,6 +56,14 @@ msgstr "Dirección del contrato %s"
 msgid "%s is having problems processing your payment"
 msgstr "%s está teniendo problemas procesando tu pago"
 
+#. %s is the total number of packages.
+#: public/class-dynamicpackages-forms.php:579
+#, php-format
+msgid "%s package"
+msgid_plural "%s packages"
+msgstr[0] ""
+msgstr[1] ""
+
 #: gateways/matrix/yappy/yappy_direct.php:79
 #: gateways/matrix/yappy/yappy_direct.php:148
 #: gateways/matrix/crypto/stable-coins.php:134
@@ -58,12 +72,20 @@ msgstr "%s está teniendo problemas procesando tu pago"
 msgid "%s Payment Instructions"
 msgstr "Instrucciones de pago por %s"
 
+#. %s is the number of reviews.
+#: includes/class-dynamicpackages-reviews.php:84
+#, php-format
+msgid "%s review"
+msgid_plural "%s reviews"
+msgstr[0] ""
+msgstr[1] ""
+
 #: gateways/matrix/paguelo_facil/paguelo_facil_on.php:523
 #, php-format
 msgid "%s Settings"
 msgstr "Configuración de %s"
 
-#: includes/class-dynamicpackages-submit.php:478
+#: includes/class-dynamicpackages-submit.php:489
 #, php-format
 #| msgid "%s, %s has sent you an estimate for %s%s - %s"
 msgid "%s, %s has sent you an estimate for %s - %s"
@@ -86,7 +108,7 @@ msgstr "%s, %s te ha enviado una solicitud de pagos de %s usando %s - %s"
 msgid "%s, Thank You for Your %s of %s: %s"
 msgstr "%s, Gracias por tu %s de %s: %s"
 
-#: includes/class-dynamicpackages-submit.php:485
+#: includes/class-dynamicpackages-submit.php:496
 #, php-format
 msgid "%s, thanks for your request: %s"
 msgstr "%s, Gracias por tu solicitud: %s"
@@ -111,7 +133,7 @@ msgstr ""
 msgid "A. Send the %s (%s) to the Yappy number %s."
 msgstr "A. Envía el %s (%s) al número Yappy %s."
 
-#: admin/class-dynamicpackages-metaboxes.php:569
+#: admin/class-dynamicpackages-metaboxes.php:572
 msgid "Accept Bookings"
 msgstr "Aceptar reservas"
 
@@ -128,9 +150,9 @@ msgstr "Agregar nuevo %s"
 msgid "Add New Package"
 msgstr "Agregar nuevo paquete"
 
-#: admin/class-dynamicpackages-metaboxes.php:446
+#: admin/class-dynamicpackages-metaboxes.php:449
 msgid "Add time"
-msgstr ""
+msgstr "Agregar horario"
 
 #: public/class-dynamicpackages-add-calendar.php:58
 msgid "Add to calendar"
@@ -144,19 +166,19 @@ msgstr "Extras"
 msgid "Address"
 msgstr "Dirección"
 
-#: public/class-dynamicpackages-public.php:386
+#: public/class-dynamicpackages-public.php:390
 #, fuzzy
 msgid "adult"
 msgid_plural "adults"
 msgstr[0] "adulto"
 msgstr[1] "adultos"
 
-#: public/class-dynamicpackages-forms.php:428
+#: public/class-dynamicpackages-forms.php:328
 #: gateways/partials/checkout-page.php:77
 msgid "Adults"
 msgstr "Adultos"
 
-#: includes/class-dynamicpackages-reviews.php:126
+#: includes/class-dynamicpackages-reviews.php:146
 msgid "Alias"
 msgstr "Alias"
 
@@ -180,18 +202,19 @@ msgstr ""
 
 #: gateways/class-dynamicpackages-gateways.php:507
 msgid "Allow the selected dates and enable online payment."
-msgstr ""
+msgstr "Habilita las fechas seleccionadas y permite el pago en línea."
 
 #: gateways/class-dynamicpackages-gateways.php:499
 msgid "Allow the selected dates and keep the package’s usual payment settings."
 msgstr ""
+"Allow the selected dates and keep the package’s usual payment settings."
 
 #: gateways/matrix/yappy/yappy_v2.php:233
 #: gateways/matrix/paguelo_facil/paguelo_facil_on.php:678
 msgid "Amount Due"
 msgstr "Saldo"
 
-#: admin/class-dynamicpackages-metaboxes.php:589
+#: admin/class-dynamicpackages-metaboxes.php:592
 #: public/class-dynamicpackages-booking-page.php:111
 #: public/email-templates/estimates-pdf.php:24
 #: public/email-templates/estimates.php:35
@@ -199,11 +222,19 @@ msgstr "Saldo"
 msgid "and"
 msgstr "y"
 
+#: public/class-dynamicpackages-forms.php:484
+msgid "Any"
+msgstr ""
+
+#: public/class-dynamicpackages-forms.php:60
+msgid "Apply"
+msgstr ""
+
 #: admin/class-dynamicpackages-metaboxes.php:33
 msgid "Availability"
 msgstr "Disponibilidad"
 
-#: includes/class-dynamicpackages-reviews.php:143
+#: includes/class-dynamicpackages-reviews.php:163
 msgid "Average"
 msgstr "Promedio"
 
@@ -216,15 +247,15 @@ msgstr ""
 "B. Alternativamente, también puedes escanear el siguiente código QR dentro "
 "de tu aplicación Banco General Yappy y luego enviarnos el %s (%s)."
 
-#: includes/class-dynamicpackages-reviews.php:144
+#: includes/class-dynamicpackages-reviews.php:164
 msgid "Bad"
 msgstr "Malo"
 
-#: admin/class-dynamicpackages-metaboxes.php:742
+#: admin/class-dynamicpackages-metaboxes.php:745
 msgid "Badge Color"
 msgstr "Color de la cinta"
 
-#: admin/class-dynamicpackages-metaboxes.php:547
+#: admin/class-dynamicpackages-metaboxes.php:550
 #| msgid "Base Prices Per Person"
 msgid "Base Prices - Per Person"
 msgstr "Precio base - por persona"
@@ -237,16 +268,16 @@ msgstr "basado en"
 msgid "Before Booking"
 msgstr "Antes de reservar"
 
-#: admin/class-dynamicpackages-metaboxes.php:733
-#: public/class-dynamicpackages-public.php:479
+#: admin/class-dynamicpackages-metaboxes.php:736
+#: public/class-dynamicpackages-public.php:483
 msgid "Best Seller"
 msgstr "Más vendido"
 
-#: admin/class-dynamicpackages-metaboxes.php:571
+#: admin/class-dynamicpackages-metaboxes.php:574
 msgid "Between"
 msgstr "entre"
 
-#: admin/class-dynamicpackages-metaboxes.php:587
+#: admin/class-dynamicpackages-metaboxes.php:590
 msgid "between"
 msgstr "entre"
 
@@ -254,23 +285,23 @@ msgstr "entre"
 msgid "Billing Address"
 msgstr "Dirección de facturación"
 
-#: admin/class-dynamicpackages-metaboxes.php:747
+#: admin/class-dynamicpackages-metaboxes.php:750
 msgid "Black"
 msgstr "Negro"
 
-#: admin/class-dynamicpackages-metaboxes.php:751
+#: admin/class-dynamicpackages-metaboxes.php:754
 msgid "Blue"
 msgstr "Azul"
 
-#: admin/class-dynamicpackages-metaboxes.php:581
+#: admin/class-dynamicpackages-metaboxes.php:584
 msgid "Book by Hour"
 msgstr "Reservar por hora"
 
-#: public/class-dynamicpackages-public.php:638
+#: public/class-dynamicpackages-public.php:642
 msgid "Book it with a"
 msgstr "Reserva con un"
 
-#: public/class-dynamicpackages-forms.php:202
+#: public/class-dynamicpackages-forms.php:154
 #, php-format
 msgid "Book now with a %s%s deposit!"
 msgstr "¡Reserva ahora con un %s%s de deposito!"
@@ -279,13 +310,13 @@ msgstr "¡Reserva ahora con un %s%s de deposito!"
 msgid "Booking Details"
 msgstr "Detalles de reserva"
 
-#: public/class-dynamicpackages-public.php:183
+#: public/class-dynamicpackages-public.php:187
 #, php-format
 #| msgid "Booking Page"
 msgid "Booking Page: %s"
 msgstr "Página de reservas: %s"
 
-#: public/class-dynamicpackages-forms.php:323
+#: public/class-dynamicpackages-forms.php:271
 msgid "Bookings & Estimates"
 msgstr "Reservas y cotizaciones"
 
@@ -303,19 +334,24 @@ msgstr "Datos de la tarjeta"
 msgid "Card Number"
 msgstr "Número de la tarjeta"
 
-#: public/class-dynamicpackages-public.php:277
+#: public/class-dynamicpackages-public.php:281
 msgid "Categories:"
 msgstr "Categorías:"
+
+#: public/class-dynamicpackages-location-category.php:102
+#: public/class-dynamicpackages-forms.php:474
+msgid "Category"
+msgstr ""
 
 #: gateways/matrix/paguelo_facil/paguelo_facil_on.php:530
 msgid "CCLW"
 msgstr "CCLW"
 
-#: public/class-dynamicpackages-forms.php:215
+#: public/class-dynamicpackages-forms.php:167
 msgid "Check-in"
-msgstr ""
+msgstr "Check-in"
 
-#: admin/class-dynamicpackages-metaboxes.php:427
+#: admin/class-dynamicpackages-metaboxes.php:430
 msgid "Check-in Hour"
 msgstr "Hora de check-in"
 
@@ -328,36 +364,40 @@ msgstr "Error de pago"
 msgid "Checkout Webhook URL"
 msgstr "Webhook URL de pagos"
 
-#: public/class-dynamicpackages-public.php:771
-#: public/class-dynamicpackages-public.php:776
+#: public/class-dynamicpackages-public.php:775
+#: public/class-dynamicpackages-public.php:780
 #| msgid "Check-in"
 msgid "Check‑in"
 msgstr "Check-in"
 
-#: public/class-dynamicpackages-public.php:402
+#: public/class-dynamicpackages-public.php:406
 msgid "child"
 msgid_plural "children"
 msgstr[0] "niño"
 msgstr[1] "niños"
 
-#: public/class-dynamicpackages-forms.php:463
-#: public/class-dynamicpackages-forms.php:500
+#: public/class-dynamicpackages-forms.php:363
+#: public/class-dynamicpackages-forms.php:400
 #: gateways/partials/checkout-page.php:90
 #: gateways/partials/checkout-page.php:107
 msgid "Children"
 msgstr "Niños"
 
-#: admin/class-dynamicpackages-metaboxes.php:490
+#: admin/class-dynamicpackages-metaboxes.php:493
 msgid "Children Discount up to"
 msgstr "Niños con descuento hasta"
 
-#: admin/class-dynamicpackages-metaboxes.php:485
+#: admin/class-dynamicpackages-metaboxes.php:488
 msgid "Children free up to"
 msgstr "Niños gratis hasta"
 
-#: public/partials/quote-form.php:24
+#: public/partials/quote-form.php:156
+msgid "Choose a country calling code"
+msgstr "Elige un código de país"
+
+#: public/partials/quote-form.php:25
 msgid "Choose another date"
-msgstr ""
+msgstr "Elija otra fecha"
 
 #: gateways/class-dynamicpackages-gateways.php:432
 msgid "Choose Network"
@@ -366,6 +406,14 @@ msgstr "Elegir red"
 #: gateways/partials/cc-form.php:29
 msgid "City"
 msgstr "Ciudad"
+
+#: public/partials/archive.php:171
+msgid "Clear filters"
+msgstr ""
+
+#: public/partials/quote-form.php:166
+msgid "Clear search"
+msgstr ""
 
 #: public/email-templates/estimates.php:14
 msgid "Click here to upload IDs/Passports!"
@@ -377,7 +425,7 @@ msgid "Client"
 msgstr "Cliente"
 
 #: admin/class-dynamicpackages-metaboxes.php:168
-#: admin/class-dynamicpackages-metaboxes.php:683
+#: admin/class-dynamicpackages-metaboxes.php:686 public/partials/single.php:61
 msgid "Code"
 msgstr "Código"
 
@@ -390,11 +438,11 @@ msgstr "Completa tu pago con Yappy"
 msgid "Complete your Yappy payment of %s."
 msgstr "Completa tu pago con Yappy de %s."
 
-#: admin/class-dynamicpackages-metaboxes.php:329
+#: admin/class-dynamicpackages-metaboxes.php:332
 msgid "Confirmation Message"
 msgstr "Mensaje de confirmación"
 
-#: public/partials/quote-form.php:72
+#: public/partials/quote-form.php:73
 msgid "Contact Details"
 msgstr "Detalles de contacto"
 
@@ -416,29 +464,47 @@ msgstr "¡Copiado al portapapeles!"
 
 #: gateways/class-dynamicpackages-gateways.php:527
 msgid "Copy Link"
-msgstr ""
+msgstr "Copiar enlace"
 
 #: public/class-dynamicpackages-booking-page.php:78
 msgid "Correct fields"
 msgstr "Corregir campos"
 
-#: admin/class-dynamicpackages-metapost.php:148
+#: public/partials/quote-form.php:173
+msgid "Could not load country codes."
+msgstr "No se pudieron cargar los códigos de país."
+
+#: admin/class-dynamicpackages-metapost.php:149
 msgid ""
 "Could not save a schedule. Check that each row has a unique departure time "
 "and a valid or empty check-in time."
+msgstr ""
+"No se pudo guardar el horario. Comprueba que cada fila tenga una hora de "
+"salida única y una hora de registro válida o vacía."
+
+#: admin/class-dynamicpackages-metapost.php:184
+msgid "Could not save coupons. Please try again."
+msgstr ""
+
+#: public/partials/quote-form.php:169
+msgid "Countries and calling codes"
 msgstr ""
 
 #: gateways/partials/cc-form.php:43
 msgid "Country"
 msgstr "País"
 
-#: public/partials/quote-form.php:140
+#: public/partials/quote-form.php:147
 msgid "Country calling code"
-msgstr ""
+msgstr "Código de llamada de país"
 
-#: includes/class-dynamicpackages-validators.php:774
+#: includes/class-dynamicpackages-validators.php:779
 msgid "Country Calling Code is empty."
 msgstr "El código de país está vacío."
+
+#: public/partials/quote-form.php:164
+msgid "Country, code or number"
+msgstr "País, código o número"
 
 #: public/class-dynamicpackages-booking-page.php:139
 msgid "Coupon"
@@ -449,17 +515,40 @@ msgstr "Cupón"
 msgid "Coupon %s activated. %s off applied on the rate."
 msgstr "Cupón %s activado. %s de descuento aplicado a la tarifa."
 
-#: public/class-dynamicpackages-forms.php:379
+#: public/class-dynamicpackages-forms.php:279
 msgid "Coupon code"
-msgstr ""
+msgstr "Código de cupón"
 
 #: admin/class-dynamicpackages-metaboxes.php:52
 msgid "Coupons"
 msgstr "Cupones"
 
+#: admin/class-dynamicpackages-metapost.php:182
+msgid ""
+"Coupons were not saved. Check the Publish and Bookings After Expires "
+"settings."
+msgstr ""
+
+#: admin/class-dynamicpackages-metapost.php:183
+msgid ""
+"Coupons were not saved. Each nonempty row needs a code and a discount "
+"greater than 0% and at most 100%."
+msgstr ""
+
+#: admin/class-dynamicpackages-metapost.php:181
+msgid ""
+"Coupons were not saved. Enter a valid expiration date or leave it empty."
+msgstr ""
+
+#: admin/class-dynamicpackages-metapost.php:180
+msgid ""
+"Coupons were not saved. Use unique codes, including for expired and "
+"unpublished coupons. Case and punctuation are ignored."
+msgstr ""
+
 #: gateways/class-dynamicpackages-gateways.php:513
 msgid "Create authorized link"
-msgstr ""
+msgstr "Crear enlace de pagos autorizado"
 
 #. %s: HTTPS domain URL registered in the Yappy Portal
 #: gateways/matrix/yappy/yappy_v2.php:1004
@@ -474,31 +563,31 @@ msgstr ""
 "Las credenciales emitidas en el Portal Yappy V2 se asignan a un único "
 "dominio. Asegúrese de que el dominio registrado allí coincida con este: %s"
 
-#: public/class-dynamicpackages-forms.php:132
-#: public/class-dynamicpackages-forms.php:136
-#: public/class-dynamicpackages-forms.php:140
-#: public/class-dynamicpackages-forms.php:144
-#: public/class-dynamicpackages-forms.php:183
+#: public/class-dynamicpackages-forms.php:76
+#: public/class-dynamicpackages-forms.php:77
+#: public/class-dynamicpackages-forms.php:78
+#: public/class-dynamicpackages-forms.php:79
+#: public/class-dynamicpackages-forms.php:135
 msgid "Date"
 msgstr "Fecha"
 
-#: public/class-dynamicpackages-forms.php:267
+#: public/class-dynamicpackages-forms.php:219
 msgid "Date of Return"
 msgstr "Fecha de regreso"
 
-#: includes/class-dynamicpackages-utilities.php:292
+#: includes/class-dynamicpackages-utilities.php:290
 #, fuzzy
 msgid "day"
 msgid_plural "days"
 msgstr[0] "día"
 msgstr[1] "días"
 
-#: admin/class-dynamicpackages-metaboxes.php:703
-#: public/class-dynamicpackages-forms.php:294
+#: admin/class-dynamicpackages-metaboxes.php:706
+#: public/class-dynamicpackages-forms.php:240
 msgid "Days"
 msgstr "Días"
 
-#: admin/class-dynamicpackages-metaboxes.php:576
+#: admin/class-dynamicpackages-metaboxes.php:579
 msgid "days"
 msgstr "días"
 
@@ -506,56 +595,60 @@ msgstr "días"
 msgid "Debug Email"
 msgstr "Email de pruebas"
 
-#: admin/class-dynamicpackages-metaboxes.php:457
-#: admin/class-dynamicpackages-metaboxes.php:669
-#: admin/class-dynamicpackages-metaboxes.php:677
-#: admin/class-dynamicpackages-metaboxes.php:724
+#: admin/class-dynamicpackages-metaboxes.php:460
+#: admin/class-dynamicpackages-metaboxes.php:672
+#: admin/class-dynamicpackages-metaboxes.php:680
+#: admin/class-dynamicpackages-metaboxes.php:727
 msgid "default"
 msgstr "predeterminado"
 
-#: public/class-dynamicpackages-public.php:772
+#: public/class-dynamicpackages-forms.php:93
+msgid "Default order"
+msgstr ""
+
+#: public/class-dynamicpackages-public.php:776
 msgid "Departing"
 msgstr "Partida"
 
 #: admin/class-dynamicpackages-metaboxes.php:47
-#: public/class-dynamicpackages-public.php:427
-#: public/class-dynamicpackages-public.php:715
+#: public/class-dynamicpackages-public.php:431
+#: public/class-dynamicpackages-public.php:719
 msgid "Departure"
 msgstr "Partida"
 
-#: public/class-dynamicpackages-public.php:711
+#: public/class-dynamicpackages-public.php:715
 #, php-format
 msgid "Departure %s - Return %s"
 msgstr "Partida %s - Retorno %s"
 
-#: public/class-dynamicpackages-public.php:737
+#: public/class-dynamicpackages-public.php:741
 #, php-format
 msgid "Departure (%s – %s)"
 msgstr "Partida (%s – %s)"
 
-#: admin/class-dynamicpackages-metaboxes.php:383
-#: admin/class-dynamicpackages-metaboxes.php:398
+#: admin/class-dynamicpackages-metaboxes.php:386
+#: admin/class-dynamicpackages-metaboxes.php:401
 msgid "Departure Address"
 msgstr "Dirección de partida"
 
-#: admin/class-dynamicpackages-metaboxes.php:390
+#: admin/class-dynamicpackages-metaboxes.php:393
 msgid "Departure Address Short"
 msgstr "Dirección corta de partida"
 
-#: public/class-dynamicpackages-forms.php:182
+#: public/class-dynamicpackages-forms.php:134
 msgid "Departure Date"
 msgstr "Fecha de partida"
 
-#: admin/class-dynamicpackages-metaboxes.php:381
+#: admin/class-dynamicpackages-metaboxes.php:384
 msgid "Departure Hour"
 msgstr "Hora de partida"
 
-#: public/class-dynamicpackages-forms.php:254
-#: public/class-dynamicpackages-forms.php:257
+#: public/class-dynamicpackages-forms.php:206
+#: public/class-dynamicpackages-forms.php:209
 msgid "Departure Time"
 msgstr "Hora de partida"
 
-#: admin/class-dynamicpackages-metaboxes.php:506
+#: admin/class-dynamicpackages-metaboxes.php:509
 #: gateways/partials/checkout-page.php:23
 #: gateways/matrix/yappy/yappy_v2.php:183
 #: gateways/matrix/yappy/yappy_v2.php:198
@@ -564,7 +657,7 @@ msgstr "Hora de partida"
 msgid "Deposit"
 msgstr "Deposito"
 
-#: public/class-dynamicpackages-public.php:640
+#: public/class-dynamicpackages-public.php:644
 #: public/class-dynamicpackages-booking-page.php:130
 #: gateways/matrix/yappy/yappy_direct.php:131
 #: gateways/matrix/yappy/yappy_direct.php:158
@@ -584,15 +677,19 @@ msgstr "deposito de"
 msgid "Description"
 msgstr "Descripción"
 
-#: admin/class-dynamicpackages-metaboxes.php:598
+#: public/partials/archive.php:258
+msgid "Details"
+msgstr ""
+
+#: admin/class-dynamicpackages-metaboxes.php:601
 msgid "Disable Days"
 msgstr "Desabilitar días"
 
-#: admin/class-dynamicpackages-metaboxes.php:603
+#: admin/class-dynamicpackages-metaboxes.php:606
 msgid "Disabled Dates"
 msgstr "Deshabilitar fechas"
 
-#: admin/class-dynamicpackages-metaboxes.php:608
+#: admin/class-dynamicpackages-metaboxes.php:611
 msgid "Disabled Dates API Endpoint"
 msgstr "Deshabilitar fechas vía API"
 
@@ -604,7 +701,7 @@ msgstr "Descuento"
 msgid "Discount (%)"
 msgstr "Descuento (%)"
 
-#: includes/class-dynamicpackages-submit.php:457
+#: includes/class-dynamicpackages-submit.php:468
 #, php-format
 msgid ""
 "Do not hesitate to call us at %s or email us at %s if you have any questions."
@@ -613,8 +710,8 @@ msgstr ""
 "alguna pregunta."
 
 #: admin/class-dynamicpackages-metaboxes.php:259
-#: admin/class-dynamicpackages-metaboxes.php:710
-#: public/class-dynamicpackages-forms.php:290
+#: admin/class-dynamicpackages-metaboxes.php:713
+#: public/class-dynamicpackages-forms.php:239
 msgid "Duration"
 msgstr "Duración"
 
@@ -626,7 +723,7 @@ msgstr "Dynamic Packages"
 msgid "Dynamicpackages"
 msgstr "Dynamicpackages"
 
-#: includes/class-dynamicpackages-reviews.php:347
+#: includes/class-dynamicpackages-reviews.php:367
 msgid "Edit"
 msgstr "Editar"
 
@@ -639,63 +736,66 @@ msgstr "Editar %s"
 msgid "Edit Package"
 msgstr "Editar paquetes"
 
-#: public/partials/quote-form.php:101
+#: public/partials/quote-form.php:102
 msgid "Email"
 msgstr "Email"
 
-#: includes/class-dynamicpackages-validators.php:758
+#: includes/class-dynamicpackages-validators.php:763
 msgid "Email and repeated email are not equal."
 msgstr "Email y el email repetido no son iguales."
 
-#: admin/class-dynamicpackages-metaboxes.php:463
+#: admin/class-dynamicpackages-metaboxes.php:466
 msgid "Enable Automatic Booking"
 msgstr "Permitir reservas automaticas"
 
 #: gateways/class-dynamicpackages-gateways.php:503
 msgid "Enable online payment. The usual date restrictions still apply."
 msgstr ""
+"Habilita el pago en línea. Siguen aplicándose las restricciones de fecha "
+"habituales."
 
 #: gateways/matrix/yappy/yappy_v2.php:940
 msgid "Enabled"
 msgstr "Enabled"
 
-#: public/partials/quote-form.php:32
+#: public/partials/quote-form.php:33
 msgid "Enter a valid email address."
-msgstr ""
+msgstr "Introduce una dirección de correo electrónico válida."
 
-#: public/class-dynamicpackages-forms.php:379
+#: public/class-dynamicpackages-forms.php:277
+#: public/class-dynamicpackages-forms.php:278
 msgid "Enter coupon code"
 msgstr "Ingresa el cupón"
 
-#: public/partials/quote-form.php:31
+#: public/partials/quote-form.php:32
 msgid "Enter the same email address."
-msgstr ""
+msgstr "Introduce la misma dirección de correo electrónico."
 
 #: gateways/matrix/yappy/yappy_direct.php:165
 msgid "Enter your Banco General Yappy app."
 msgstr "Abre tu aplicación Yappy de Banco General."
 
-#: includes/class-dynamicpackages-reviews.php:183
+#: includes/class-dynamicpackages-reviews.php:203
 msgid ""
 "Error: You did not add a rating. Hit the Back button on your Web browser and "
 "resubmit your comment with a rating."
 msgstr "Error:  No agregaste la calificación. Regresa y agregalo."
 
-#: includes/class-dynamicpackages-submit.php:420
+#: includes/class-dynamicpackages-submit.php:431
 #: public/email-templates/estimates-pdf.php:14
 #: public/email-templates/estimates.php:7
 msgid "Estimate"
 msgstr "Cotización"
 
-#: admin/class-dynamicpackages-metaboxes.php:677
+#: admin/class-dynamicpackages-metaboxes.php:680
 msgid "Event"
 msgstr "Evento"
 
-#: includes/class-dynamicpackages-utilities.php:1255
+#: includes/class-dynamicpackages-utilities.php:1262
 msgid "Everyday"
 msgstr "Todos los días"
 
-#: includes/class-dynamicpackages-reviews.php:141
+#: includes/class-dynamicpackages-reviews.php:161
 msgid "Excellent"
 msgstr "Excelente"
 
@@ -711,8 +811,8 @@ msgstr "Mes de expiración"
 msgid "Expiration Year"
 msgstr "Año de expiración"
 
-#: admin/class-dynamicpackages-metaboxes.php:736
-#: public/class-dynamicpackages-public.php:482
+#: admin/class-dynamicpackages-metaboxes.php:739
+#: public/class-dynamicpackages-public.php:486
 msgid "Featured"
 msgstr "Destacado"
 
@@ -720,38 +820,35 @@ msgstr "Destacado"
 msgid "Filter package list"
 msgstr "Filtrar lista de paquetes"
 
-#: public/class-dynamicpackages-location-category.php:129
-#: public/class-dynamicpackages-location-category.php:234
+#: public/class-dynamicpackages-location-category.php:144
+#: public/class-dynamicpackages-location-category.php:249
 msgid "Find Packages"
 msgstr "Encontrar paquetes"
 
-#: includes/class-dynamicpackages-validators.php:762
+#: includes/class-dynamicpackages-validators.php:767
 msgid "First name is empty."
 msgstr "El primer nombre no es válido."
 
-#: admin/class-dynamicpackages-metaboxes.php:725
+#: admin/class-dynamicpackages-metaboxes.php:728
 msgid "fixed prices"
 msgstr "precio fijo"
 
 #: gateways/class-dynamicpackages-gateways.php:498
-msgid "Force Availability"
-msgstr ""
-
 #: gateways/class-dynamicpackages-gateways.php:558
-msgid "Force availability"
-msgstr "Forzar disponibilidad"
+msgid "Force Availability"
+msgstr "Forzar disponibilida"
 
 #: gateways/class-dynamicpackages-gateways.php:506
 msgid "Force Both"
-msgstr ""
+msgstr "Forzar ambos"
 
-#: admin/class-dynamicpackages-metaboxes.php:612
+#: admin/class-dynamicpackages-metaboxes.php:615
 msgid "Force Enabled Dates"
 msgstr "Forzar habilitar fechas"
 
 #: gateways/class-dynamicpackages-gateways.php:502
 msgid "Force Payment"
-msgstr ""
+msgstr "Forzar pago"
 
 #: dy-core/helpers/getters.php:213
 msgid "Fri"
@@ -765,11 +862,11 @@ msgstr "Viernes"
 #: admin/class-dynamicpackages-metaboxes.php:237
 #: admin/class-dynamicpackages-metaboxes.php:257
 #: admin/class-dynamicpackages-admin.php:191
-#: public/class-dynamicpackages-public.php:1046
+#: public/class-dynamicpackages-public.php:1037 public/partials/archive.php:252
 msgid "From"
 msgstr "Desde"
 
-#: admin/class-dynamicpackages-metaboxes.php:505
+#: admin/class-dynamicpackages-metaboxes.php:508
 msgid "Full Payment"
 msgstr "Precio completo"
 
@@ -792,7 +889,7 @@ msgstr "Pagos completos y depositos"
 msgid "Gateway Settings"
 msgstr "Configuración de plataforma de pagos"
 
-#: includes/class-dynamicpackages-submit.php:484
+#: includes/class-dynamicpackages-submit.php:495
 msgid "General Inquiry"
 msgstr "Solicitud general"
 
@@ -806,7 +903,7 @@ msgstr "Solicitud general"
 msgid "General Settings"
 msgstr "Configuración General"
 
-#: public/class-dynamicpackages-public.php:944
+#: public/class-dynamicpackages-public.php:940
 msgid "Get a"
 msgstr "Obtén un"
 
@@ -819,7 +916,7 @@ msgstr ""
 "llena el formulario a continuación, y tu cotizació estará en tu bandeja de "
 "entrada en un abrir y cerrar de ojos."
 
-#: admin/class-dynamicpackages-metaboxes.php:496
+#: admin/class-dynamicpackages-metaboxes.php:499
 msgid "get more leads even if the prices are not defined"
 msgstr "obtén más solicitudes aún si los precios no esta definidos"
 
@@ -831,19 +928,19 @@ msgstr "Deshabilitar fechas globalmente"
 msgid "Go back"
 msgstr "Volver"
 
-#: includes/class-dynamicpackages-reviews.php:142
+#: includes/class-dynamicpackages-reviews.php:162
 msgid "Good"
 msgstr "Bueno"
 
-#: admin/class-dynamicpackages-metaboxes.php:753
+#: admin/class-dynamicpackages-metaboxes.php:756
 msgid "Green"
 msgstr "Verde"
 
-#: admin/class-dynamicpackages-metaboxes.php:749
+#: admin/class-dynamicpackages-metaboxes.php:752
 msgid "Grey"
 msgstr "Gris"
 
-#: includes/class-dynamicpackages-submit.php:452
+#: includes/class-dynamicpackages-submit.php:463
 #: public/email-templates/estimates.php:8
 #, php-format
 msgid "Hello %s,"
@@ -857,7 +954,7 @@ msgstr "Enconder días habilitados"
 msgid "Hide Max. Persons"
 msgstr "Esconder máx. número de personas"
 
-#: admin/class-dynamicpackages-metaboxes.php:667
+#: admin/class-dynamicpackages-metaboxes.php:670
 msgid "Hide Package"
 msgstr "Ocultar paquete"
 
@@ -869,8 +966,8 @@ msgstr "Esconder descripción de paquetes (extracto)"
 msgid "Hide Start Address"
 msgstr "Esconder dirección de inicio"
 
-#: public/class-dynamicpackages-location-category.php:84
-#: public/class-dynamicpackages-forms.php:129
+#: public/class-dynamicpackages-location-category.php:85
+#: public/class-dynamicpackages-forms.php:75
 msgid "high to low"
 msgstr "caros a baratos"
 
@@ -878,19 +975,26 @@ msgstr "caros a baratos"
 msgid "Home"
 msgstr "Inicio"
 
-#: includes/class-dynamicpackages-utilities.php:291
-#: public/class-dynamicpackages-forms.php:309
+#: includes/class-dynamicpackages-utilities.php:289
+#: public/class-dynamicpackages-forms.php:257
 #, fuzzy
 msgid "hour"
 msgid_plural "hours"
 msgstr[0] "hora"
 msgstr[1] "horas"
 
-#: admin/class-dynamicpackages-metaboxes.php:702
+#: admin/class-dynamicpackages-metaboxes.php:312
+msgid ""
+"Hourly coupons with an expiration date and Bookings After Expires turned off "
+"are inactive. Set a Departure Hour or enable Book by Hour with a valid time "
+"range to activate them."
+msgstr ""
+
+#: admin/class-dynamicpackages-metaboxes.php:705
 msgid "Hours"
 msgstr "Horas"
 
-#: public/class-dynamicpackages-forms.php:313
+#: public/class-dynamicpackages-forms.php:261
 msgid "hours"
 msgstr "horas"
 
@@ -916,21 +1020,21 @@ msgstr "¿Incluir?"
 msgid "Included"
 msgstr "Incluido"
 
-#: public/class-dynamicpackages-public.php:297
+#: public/class-dynamicpackages-public.php:301
 msgid "Included:"
 msgstr "Incluye:"
 
-#: admin/class-dynamicpackages-metaboxes.php:495
+#: admin/class-dynamicpackages-metaboxes.php:498
 msgid "Increase maximum number of participants by"
 msgstr "Incrementar el número máximo de participantes por"
 
-#: public/class-dynamicpackages-public.php:391
+#: public/class-dynamicpackages-public.php:395
 msgid "infant"
 msgid_plural "infants"
 msgstr[0] "infante"
 msgstr[1] "infantes"
 
-#: includes/class-dynamicpackages-validators.php:778
+#: includes/class-dynamicpackages-validators.php:783
 msgid "Inquiry is empty."
 msgstr "Solicitud está vacía."
 
@@ -964,19 +1068,19 @@ msgstr ""
 "Código de seguridad invalido (los 3 números en la parte de posterior de la "
 "tarjeta)."
 
-#: includes/class-dynamicpackages-validators.php:872
+#: includes/class-dynamicpackages-validators.php:887
 msgid "Invalid duration."
 msgstr "Duración no válida."
 
-#: includes/class-dynamicpackages-validators.php:750
+#: includes/class-dynamicpackages-validators.php:755
 msgid "Invalid email."
 msgstr "Email inválido."
 
-#: includes/class-dynamicpackages-validators.php:862
+#: includes/class-dynamicpackages-validators.php:877
 msgid "Invalid end_date."
 msgstr "Fecha de finalización invalida."
 
-#: includes/class-dynamicpackages-validators.php:868
+#: includes/class-dynamicpackages-validators.php:883
 msgid "Invalid end_hour."
 msgstr "Hora de finalización invalida."
 
@@ -1000,11 +1104,11 @@ msgstr "Acceso de pago no válido o caducado."
 msgid "Invalid or expired transaction ID."
 msgstr "ID de transacción no válido o caducado."
 
-#: includes/class-dynamicpackages-validators.php:274
+#: includes/class-dynamicpackages-validators.php:279
 msgid "Invalid param: pax_regular."
 msgstr "Parámetro no válido: pax_regular."
 
-#: includes/class-dynamicpackages-validators.php:875
+#: includes/class-dynamicpackages-validators.php:890
 msgid "Invalid pax_num."
 msgstr "Número de pax no válido."
 
@@ -1012,33 +1116,33 @@ msgstr "Número de pax no válido."
 msgid "Invalid payment access."
 msgstr "Acceso de pago no válido."
 
-#: includes/class-dynamicpackages-validators.php:754
+#: includes/class-dynamicpackages-validators.php:759
 msgid "Invalid repeated email."
 msgstr "Email repetido inválido."
 
-#: includes/class-dynamicpackages-validators.php:250
+#: includes/class-dynamicpackages-validators.php:255
 #, php-format
 msgid "Invalid request parameter: %s."
 msgstr "Parámetros inválidos: %s."
 
-#: includes/class-dynamicpackages-validators.php:747
+#: includes/class-dynamicpackages-validators.php:752
 msgid "Invalid Request."
 msgstr "Solicitud inválida."
 
-#: includes/class-dynamicpackages-validators.php:850
+#: includes/class-dynamicpackages-validators.php:865
 msgid "Invalid start_date."
 msgstr "Fecha de reserva no válida."
 
-#: includes/class-dynamicpackages-validators.php:857
+#: includes/class-dynamicpackages-validators.php:872
 msgid "Invalid start_hour."
 msgstr "Invalid start_hour."
 
-#: includes/class-dynamicpackages-validators.php:878
+#: includes/class-dynamicpackages-validators.php:893
 msgid "Invalid terms_conditions."
 msgstr "Términos y condiciones no válidos."
 
 #: includes/class-dynamicpackages-submit.php:52
-#: includes/class-dynamicpackages-submit.php:194
+#: includes/class-dynamicpackages-submit.php:205
 msgid "Invalid tx_id."
 msgstr "Inválida tx_id."
 
@@ -1047,7 +1151,7 @@ msgstr "Inválida tx_id."
 msgid "Invoice"
 msgstr "Factura"
 
-#: includes/class-dynamicpackages-reviews.php:642
+#: includes/class-dynamicpackages-reviews.php:678
 msgid "is rated"
 msgstr "está evaluado"
 
@@ -1056,7 +1160,7 @@ msgstr "está evaluado"
 msgid "It is not allowed to book for third parties."
 msgstr "No está permitido reservar para terceros."
 
-#: public/class-dynamicpackages-public.php:750
+#: public/class-dynamicpackages-public.php:754
 #: public/email-templates/estimates-pdf.php:23
 #: public/email-templates/estimates.php:40
 msgid "Itinerary"
@@ -1066,13 +1170,13 @@ msgstr "Itinerario"
 msgid "jaimelias"
 msgstr "jaimelias"
 
-#: public/class-dynamicpackages-forms.php:383
+#: public/class-dynamicpackages-forms.php:283
 msgid "JavaScript is required to check availability and continue booking."
 msgstr ""
 "Se requiere JavaScript para consultar la disponibilidad y continuar con la "
 "reserva."
 
-#: public/partials/quote-form.php:197
+#: public/partials/quote-form.php:227
 msgid "JavaScript is required to submit this request securely."
 msgstr "Se requiere JavaScript para enviar esta solicitud de forma segura."
 
@@ -1080,24 +1184,24 @@ msgstr "Se requiere JavaScript para enviar esta solicitud de forma segura."
 msgid "KYC Form URL"
 msgstr "Url del formulario KYC"
 
-#: admin/class-dynamicpackages-metaboxes.php:737
-#: public/class-dynamicpackages-public.php:483
+#: admin/class-dynamicpackages-metaboxes.php:740
+#: public/class-dynamicpackages-public.php:487
 msgid "Last Minute Deal"
 msgstr "Oferta de último minuto"
 
-#: public/partials/quote-form.php:87
+#: public/partials/quote-form.php:88
 msgid "Last Name"
 msgstr "Apellido"
 
-#: includes/class-dynamicpackages-validators.php:766
+#: includes/class-dynamicpackages-validators.php:771
 msgid "Lastname is empty."
 msgstr "El segundo nombre no es válido."
 
-#: includes/class-dynamicpackages-reviews.php:473
+#: includes/class-dynamicpackages-reviews.php:493
 msgid "Leave a Review"
 msgstr "Dejar un testimonio"
 
-#: admin/class-dynamicpackages-metaboxes.php:699
+#: admin/class-dynamicpackages-metaboxes.php:702
 msgid "Length Unit"
 msgstr "Unidad de tiempo"
 
@@ -1109,8 +1213,17 @@ msgstr "Enlace copiado."
 msgid "Links expire 24 hours after this page loads."
 msgstr "Enlace expira en 24 horas despues de cargar esta página."
 
-#: public/class-dynamicpackages-location-category.php:83
-#: public/class-dynamicpackages-forms.php:125
+#: public/partials/quote-form.php:171
+msgid "Loading countries…"
+msgstr ""
+
+#: public/class-dynamicpackages-location-category.php:103
+#: public/class-dynamicpackages-forms.php:473
+msgid "Location"
+msgstr ""
+
+#: public/class-dynamicpackages-location-category.php:84
+#: public/class-dynamicpackages-forms.php:74
 msgid "low to high"
 msgstr "baratos a caros"
 
@@ -1135,12 +1248,12 @@ msgstr "Máximo de fechas deshabilitadas"
 msgid "Max. Duration"
 msgstr "Duración máxima"
 
-#: admin/class-dynamicpackages-metaboxes.php:715
+#: admin/class-dynamicpackages-metaboxes.php:718
 msgid "Maximum Duration"
 msgstr "Duración máxima"
 
 #: admin/class-dynamicpackages-add-ons.php:138
-#: admin/class-dynamicpackages-metaboxes.php:481
+#: admin/class-dynamicpackages-metaboxes.php:484
 msgid "Maximum Number of participants"
 msgstr "Número máximo de participantes"
 
@@ -1166,18 +1279,18 @@ msgstr "Cantidad Min."
 msgid "Min. Duration"
 msgstr "Duración min."
 
-#: admin/class-dynamicpackages-metaboxes.php:475
+#: admin/class-dynamicpackages-metaboxes.php:478
 msgid "Minimum Number of participants"
 msgstr "Número mínimo de participantes"
 
-#: includes/class-dynamicpackages-utilities.php:290
+#: includes/class-dynamicpackages-utilities.php:288
 #, fuzzy
 msgid "minute"
 msgid_plural "minutes"
 msgstr[0] "minuto"
 msgstr[1] "minutos"
 
-#: admin/class-dynamicpackages-metaboxes.php:701
+#: admin/class-dynamicpackages-metaboxes.php:704
 msgid "Minutes"
 msgstr "Minutos"
 
@@ -1189,25 +1302,25 @@ msgstr "Lun"
 msgid "Monday"
 msgstr "Lunes"
 
-#: admin/class-dynamicpackages-metaboxes.php:432
+#: admin/class-dynamicpackages-metaboxes.php:435
 msgid "Move down"
 msgstr "Mover abajo"
 
-#: admin/class-dynamicpackages-metaboxes.php:431
+#: admin/class-dynamicpackages-metaboxes.php:434
 msgid "Move up"
 msgstr "Mover arriba"
 
-#: admin/class-dynamicpackages-metaboxes.php:692
+#: admin/class-dynamicpackages-metaboxes.php:695
 msgid "Multi-day"
 msgstr "Varios días"
 
 #: admin/class-dynamicpackages-metaboxes.php:256
-#: public/partials/quote-form.php:75
+#: public/partials/quote-form.php:76
 msgid "Name"
 msgstr "Nombre"
 
-#: admin/class-dynamicpackages-metaboxes.php:734
-#: public/class-dynamicpackages-public.php:480
+#: admin/class-dynamicpackages-metaboxes.php:737
+#: public/class-dynamicpackages-public.php:484
 msgid "New"
 msgstr "Nuevo"
 
@@ -1220,45 +1333,62 @@ msgstr "Nuevo nombre de %s"
 msgid "New Package"
 msgstr "Nuevo paquete"
 
-#: public/class-dynamicpackages-location-category.php:82
-#: public/class-dynamicpackages-forms.php:121
+#: public/class-dynamicpackages-location-category.php:83
+#: public/class-dynamicpackages-forms.php:73
 msgid "Newest"
 msgstr "Nuevos"
 
-#: public/class-dynamicpackages-public.php:901
-#: public/class-dynamicpackages-location-category.php:88
-#: public/class-dynamicpackages-forms.php:145
+#: public/class-dynamicpackages-forms.php:564
+msgid "Next"
+msgstr ""
+
+#: public/class-dynamicpackages-public.php:905
+#: public/class-dynamicpackages-location-category.php:89
+#: public/class-dynamicpackages-forms.php:79
 msgid "next 30 days"
 msgstr "próximos 30 días"
 
-#: public/class-dynamicpackages-public.php:900
-#: public/class-dynamicpackages-location-category.php:87
-#: public/class-dynamicpackages-forms.php:141
+#: public/class-dynamicpackages-public.php:904
+#: public/class-dynamicpackages-location-category.php:88
+#: public/class-dynamicpackages-forms.php:78
 msgid "next 7 days"
 msgstr "próximos 7 días"
 
-#: includes/class-dynamicpackages-utilities.php:293
+#: includes/class-dynamicpackages-utilities.php:291
 #, fuzzy
 msgid "night"
 msgid_plural "nights"
 msgstr[0] "noche"
 msgstr[1] "noches"
 
-#: admin/class-dynamicpackages-metaboxes.php:704
-#: public/class-dynamicpackages-forms.php:286
+#: admin/class-dynamicpackages-metaboxes.php:707
+#: public/class-dynamicpackages-forms.php:242
 msgid "Nights"
 msgstr "Noches"
 
 #: admin/class-dynamicpackages-add-ons.php:243
-#: admin/class-dynamicpackages-metaboxes.php:458
-#: admin/class-dynamicpackages-metaboxes.php:584
-#: admin/class-dynamicpackages-metaboxes.php:669
-#: admin/class-dynamicpackages-metaboxes.php:725
+#: admin/class-dynamicpackages-metaboxes.php:461
+#: admin/class-dynamicpackages-metaboxes.php:587
+#: admin/class-dynamicpackages-metaboxes.php:672
+#: admin/class-dynamicpackages-metaboxes.php:728
 #: gateways/matrix/yappy/yappy_v2.php:943
 msgid "No"
 msgstr "No"
 
-#: includes/class-dynamicpackages-validators.php:303
+#: public/partials/quote-form.php:172
+msgid "No matching countries."
+msgstr ""
+
+#: public/partials/archive.php:272
+msgid "No packages found."
+msgstr ""
+
+#: public/partials/archive.php:270
+msgid ""
+"No packages match your filters. Try another keyword or clear the filters."
+msgstr ""
+
+#: includes/class-dynamicpackages-validators.php:308
 msgid ""
 "No valid package_increase_persons configured — treat as invalid rather than "
 "auto-passing."
@@ -1266,7 +1396,7 @@ msgstr ""
 "No se ha configurado ningún package_increase_persons válido; tratar como "
 "inválido en lugar de pasarlo automáticamente."
 
-#: includes/class-dynamicpackages-validators.php:295
+#: includes/class-dynamicpackages-validators.php:300
 msgid ""
 "No valid package_max_persons configured — treat as invalid rather than auto-"
 "passing."
@@ -1274,7 +1404,7 @@ msgstr ""
 "No se ha configurado un valor válido para package_max_persons; tratar como "
 "inválido en lugar de permitir su paso automáticamente."
 
-#: includes/class-dynamicpackages-validators.php:287
+#: includes/class-dynamicpackages-validators.php:292
 msgid ""
 "No valid package_min_persons configured — treat as invalid rather than auto-"
 "passing."
@@ -1282,7 +1412,7 @@ msgstr ""
 "No se ha configurado un valor válido para package_min_persons; tratar como "
 "inválido en lugar de permitir su aprobación automática."
 
-#: admin/class-dynamicpackages-post-type.php:84 public/partials/archive.php:382
+#: admin/class-dynamicpackages-post-type.php:84
 msgid "Not found"
 msgstr "No encontrado"
 
@@ -1296,7 +1426,7 @@ msgstr "No encontrado en papelera"
 msgid "Not Included"
 msgstr "No incluido"
 
-#: public/class-dynamicpackages-public.php:307
+#: public/class-dynamicpackages-public.php:311
 msgid "Not Included:"
 msgstr "No incluye"
 
@@ -1309,11 +1439,11 @@ msgstr "Notas"
 msgid "now"
 msgstr "ya"
 
-#: admin/class-dynamicpackages-metaboxes.php:311
+#: admin/class-dynamicpackages-metaboxes.php:314
 msgid "Number of coupons"
 msgstr "Número de cupones"
 
-#: admin/class-dynamicpackages-metaboxes.php:515
+#: admin/class-dynamicpackages-metaboxes.php:518
 msgid "Number of Special Seasons"
 msgstr "Número de temporadas especiales"
 
@@ -1321,41 +1451,41 @@ msgstr "Número de temporadas especiales"
 msgid "off"
 msgstr "descuento"
 
-#: public/class-dynamicpackages-public.php:946
+#: public/class-dynamicpackages-public.php:942
 msgid "off using the coupon code"
 msgstr "de descuento usando el cupón"
 
-#: admin/class-dynamicpackages-metaboxes.php:735
-#: public/class-dynamicpackages-public.php:481
+#: admin/class-dynamicpackages-metaboxes.php:738
+#: public/class-dynamicpackages-public.php:485
 msgid "Offer"
 msgstr "Oferta"
 
-#: public/class-dynamicpackages-public.php:959
+#: public/class-dynamicpackages-public.php:956
 msgid "Offer expires on"
 msgstr "Oferta expira"
 
-#: admin/class-dynamicpackages-metaboxes.php:691
+#: admin/class-dynamicpackages-metaboxes.php:694
 msgid "One day"
 msgstr "Un día"
 
-#: public/class-dynamicpackages-public.php:439
-#: public/class-dynamicpackages-forms.php:236
+#: public/class-dynamicpackages-public.php:443
+#: public/class-dynamicpackages-forms.php:188
 msgid "One-way"
 msgstr "Una vía"
 
-#: public/class-dynamicpackages-public.php:232
+#: public/class-dynamicpackages-public.php:236
 msgid "one-way"
 msgstr "una vía"
 
-#: admin/class-dynamicpackages-metaboxes.php:374
+#: admin/class-dynamicpackages-metaboxes.php:377
 msgid "One-way Surcharge"
 msgstr "Recargo una vía"
 
-#: public/class-dynamicpackages-public.php:168
+#: public/class-dynamicpackages-public.php:172
 msgid "Online Booking"
 msgstr "Reservar en línea"
 
-#: includes/class-dynamicpackages-validators.php:842
+#: includes/class-dynamicpackages-validators.php:857
 msgid "Online payment is unavailable for this booking."
 msgstr "El pago en línea no está disponible para esta reserva."
 
@@ -1379,7 +1509,7 @@ msgstr "Sólo depósitos"
 msgid "or"
 msgstr "o"
 
-#: admin/class-dynamicpackages-metaboxes.php:761
+#: admin/class-dynamicpackages-metaboxes.php:764
 msgid "Orange"
 msgstr "Anaranjado"
 
@@ -1387,7 +1517,7 @@ msgstr "Anaranjado"
 msgid "Our payment address is as follows:"
 msgstr "Nuestra dirección de pago en la siguiente:"
 
-#: includes/class-dynamicpackages-submit.php:453
+#: includes/class-dynamicpackages-submit.php:464
 #, php-format
 msgid ""
 "Our staff will be in touch with you very soon with more information about "
@@ -1422,19 +1552,23 @@ msgstr "Descripción del paquete"
 msgid "Package List Settings"
 msgstr "Configuración de lista de paquetes"
 
-#: admin/class-dynamicpackages-metaboxes.php:689
+#: public/class-dynamicpackages-forms.php:584
+msgid "Package pages"
+msgstr ""
+
+#: admin/class-dynamicpackages-metaboxes.php:692
 msgid "Package Type"
 msgstr "Tipo de Paquete"
 
 #: admin/class-dynamicpackages-post-type.php:71
 #: admin/class-dynamicpackages-post-type.php:73
-#: public/class-dynamicpackages-public.php:520
+#: public/class-dynamicpackages-public.php:524
 msgid "Packages"
 msgstr "Paquetes"
 
 #. %s: location name (wrapped in span.linkcolor)
-#: public/class-dynamicpackages-location-category.php:114
-#: public/class-dynamicpackages-location-category.php:225
+#: public/class-dynamicpackages-location-category.php:129
+#: public/class-dynamicpackages-location-category.php:240
 #, php-format
 #| msgid "Packages in"
 msgid "Packages in %s"
@@ -1448,11 +1582,11 @@ msgstr "Lista de paquetes"
 msgid "Packages list navigation"
 msgstr "Navegar lista de paquetes"
 
-#: public/class-dynamicpackages-location-category.php:190
+#: public/class-dynamicpackages-location-category.php:205
 msgid "Page"
 msgstr "Página"
 
-#: public/class-dynamicpackages-location-category.php:304
+#: public/class-dynamicpackages-location-category.php:319
 msgid "Page %d"
 msgstr "Página %d"
 
@@ -1475,7 +1609,7 @@ msgstr "Pagado"
 msgid "Parent %s"
 msgstr "%s Superior"
 
-#: admin/class-dynamicpackages-metaboxes.php:653
+#: admin/class-dynamicpackages-metaboxes.php:656
 msgid "Parent Category Title"
 msgstr "Título de la categoría principal"
 
@@ -1507,7 +1641,7 @@ msgstr "Paga con %s gracias a %s"
 msgid "Pay with Paypal"
 msgstr "Paga con Paypal"
 
-#: admin/class-dynamicpackages-metaboxes.php:503
+#: admin/class-dynamicpackages-metaboxes.php:506
 #: gateways/matrix/yappy/yappy_v2.php:184
 #: gateways/matrix/yappy/yappy_v2.php:199
 #: gateways/matrix/paguelo_facil/paguelo_facil_on.php:300
@@ -1551,55 +1685,55 @@ msgstr ""
 "La preparación del pago está incompleta. Por favor, póngase en contacto con "
 "nosotros."
 
-#: public/class-dynamicpackages-forms.php:432
+#: public/class-dynamicpackages-forms.php:332
 msgid "People"
 msgstr "Personas"
 
-#: public/class-dynamicpackages-public.php:227
+#: public/class-dynamicpackages-public.php:231
 msgid "per"
 msgstr "por"
 
-#: public/class-dynamicpackages-public.php:231
+#: public/class-dynamicpackages-public.php:235
 #| msgid "Per Day"
 msgid "per day"
 msgstr "por día"
 
-#: public/class-dynamicpackages-public.php:230
+#: public/class-dynamicpackages-public.php:234
 #| msgid "Per Hour"
 msgid "per hour"
 msgstr "por hora"
 
 #: admin/class-dynamicpackages-add-ons.php:222
-#: public/class-dynamicpackages-public.php:221
+#: public/class-dynamicpackages-public.php:225
 msgid "per person"
 msgstr "por persona"
 
-#: public/class-dynamicpackages-public.php:751
+#: public/class-dynamicpackages-public.php:755
 msgid "pers. max."
 msgstr "pers. máx."
 
-#: includes/class-dynamicpackages-validators.php:770
+#: includes/class-dynamicpackages-validators.php:775
 msgid "Phone is empty."
 msgstr "Teléfono no es inválido."
 
-#: public/partials/quote-form.php:155
+#: public/partials/quote-form.php:185
 msgid "Phone Number"
 msgstr "Número de teléfono"
 
-#: public/class-dynamicpackages-public.php:267
+#: public/class-dynamicpackages-public.php:271
 msgid "Places of Interest:"
 msgstr "Lugares de interés:"
 
 #: public/class-dynamicpackages-booking-page.php:77
-#: public/class-dynamicpackages-forms.php:194
+#: public/class-dynamicpackages-forms.php:146
 msgid "Please check the following fields"
 msgstr "Por favor seleccione los siguientes campos"
 
-#: public/class-dynamicpackages-forms.php:194 public/partials/quote-form.php:30
+#: public/class-dynamicpackages-forms.php:146 public/partials/quote-form.php:31
 msgid "Please check this value."
 msgstr "Por favor seleccione este valor."
 
-#: public/class-dynamicpackages-forms.php:194 public/partials/quote-form.php:29
+#: public/class-dynamicpackages-forms.php:146 public/partials/quote-form.php:30
 msgid "Please complete this field."
 msgstr "Por favor complete este campo."
 
@@ -1633,11 +1767,11 @@ msgstr ""
 "Por favor intenta de nuevo en unos minutos. Nuestro personal estará en "
 "contacto muy pronto."
 
-#: includes/class-dynamicpackages-validators.php:809
+#: includes/class-dynamicpackages-validators.php:814
 msgid "Please you must accept our Terms & Conditions before booking"
 msgstr "Debes aceptar nuestros términos y condiciones antes de reservar"
 
-#: includes/class-dynamicpackages-reviews.php:474
+#: includes/class-dynamicpackages-reviews.php:494
 msgid "Post a Review"
 msgstr "Publicar testimonio"
 
@@ -1649,9 +1783,13 @@ msgstr ""
 "Presiona el botón de Yappy y aprueba el pago en la aplicación Yappy. "
 "Dispondrás de cinco minutos tras la creación del pedido."
 
+#: public/class-dynamicpackages-forms.php:563
+msgid "Previous"
+msgstr ""
+
 #: public/class-dynamicpackages-tables.php:226
-#: public/class-dynamicpackages-forms.php:124
-#: public/class-dynamicpackages-forms.php:128
+#: public/class-dynamicpackages-forms.php:74
+#: public/class-dynamicpackages-forms.php:75
 msgid "Price"
 msgstr "Precio"
 
@@ -1663,7 +1801,7 @@ msgstr "Precio fijo"
 msgid "Prices"
 msgstr "Precios"
 
-#: public/class-dynamicpackages-public.php:572
+#: public/class-dynamicpackages-public.php:576
 #, php-format
 msgid "Prices %s"
 msgstr "Precios %s"
@@ -1681,7 +1819,7 @@ msgstr "Control de precios"
 msgid "Proceed"
 msgstr "Proceder"
 
-#: admin/class-dynamicpackages-metaboxes.php:678
+#: admin/class-dynamicpackages-metaboxes.php:681
 msgid "Product"
 msgstr "Producto"
 
@@ -1689,7 +1827,7 @@ msgstr "Producto"
 msgid "Publish"
 msgstr "Publicar"
 
-#: admin/class-dynamicpackages-metaboxes.php:757
+#: admin/class-dynamicpackages-metaboxes.php:760
 msgid "Purple"
 msgstr "Purpura"
 
@@ -1706,19 +1844,19 @@ msgid "Rated"
 msgstr "Calificado"
 
 #: admin/class-dynamicpackages-metaboxes.php:28
-#: public/class-dynamicpackages-public.php:546
+#: public/class-dynamicpackages-public.php:550
 msgid "Rates"
 msgstr "Precios"
 
-#: includes/class-dynamicpackages-reviews.php:137
+#: includes/class-dynamicpackages-reviews.php:157
 msgid "Rating"
 msgstr "Calificación"
 
-#: admin/class-dynamicpackages-metaboxes.php:759
+#: admin/class-dynamicpackages-metaboxes.php:762
 msgid "Red"
 msgstr "Rojo"
 
-#: admin/class-dynamicpackages-metaboxes.php:350
+#: admin/class-dynamicpackages-metaboxes.php:353
 msgid "Redirect URL"
 msgstr "Redirigir a URL"
 
@@ -1732,23 +1870,23 @@ msgstr "Regular"
 msgid "Regular Price %s"
 msgstr "Precio regular %s"
 
-#: public/class-dynamicpackages-forms.php:194 public/partials/quote-form.php:23
+#: public/class-dynamicpackages-forms.php:146 public/partials/quote-form.php:24
 msgid "Reload availability"
 msgstr "Recargar disponibilidad"
 
-#: admin/class-dynamicpackages-metaboxes.php:433
+#: admin/class-dynamicpackages-metaboxes.php:436
 msgid "Remove"
 msgstr "Remover"
 
-#: admin/class-dynamicpackages-metaboxes.php:693
+#: admin/class-dynamicpackages-metaboxes.php:696
 msgid "Rental (per day)"
 msgstr "Alquiler (por día)"
 
-#: admin/class-dynamicpackages-metaboxes.php:694
+#: admin/class-dynamicpackages-metaboxes.php:697
 msgid "Rental (per hour)"
 msgstr "Alquiler (por hora)"
 
-#: public/partials/quote-form.php:115
+#: public/partials/quote-form.php:116
 msgid "Repeat Email"
 msgstr "Repetir email"
 
@@ -1768,27 +1906,27 @@ msgstr "Solicitar cotización"
 msgid "Retry payment"
 msgstr "Reintentar pago"
 
-#: admin/class-dynamicpackages-metaboxes.php:394
-#: public/class-dynamicpackages-public.php:428
-#: public/class-dynamicpackages-public.php:716
+#: admin/class-dynamicpackages-metaboxes.php:397
+#: public/class-dynamicpackages-public.php:432
+#: public/class-dynamicpackages-public.php:720
 msgid "Return"
 msgstr "Regreso"
 
-#: public/class-dynamicpackages-public.php:742
+#: public/class-dynamicpackages-public.php:746
 #, php-format
 msgid "Return (%s – %s)"
 msgstr "Regreso (%s – %s)"
 
-#: admin/class-dynamicpackages-metaboxes.php:396
+#: admin/class-dynamicpackages-metaboxes.php:399
 msgid "Return Hour"
 msgstr "Hora de regreso"
 
-#: public/class-dynamicpackages-forms.php:271
-#: public/class-dynamicpackages-forms.php:274
+#: public/class-dynamicpackages-forms.php:223
+#: public/class-dynamicpackages-forms.php:226
 msgid "Return Time"
 msgstr "Hora de regreso"
 
-#: public/class-dynamicpackages-public.php:777
+#: public/class-dynamicpackages-public.php:781
 msgid "Returning"
 msgstr "Regreso"
 
@@ -1796,8 +1934,8 @@ msgstr "Regreso"
 msgid "Review(s)"
 msgstr "Testimonio(s)"
 
-#: includes/class-dynamicpackages-reviews.php:71
-#: includes/class-dynamicpackages-reviews.php:645
+#: includes/class-dynamicpackages-reviews.php:91
+#: includes/class-dynamicpackages-reviews.php:681
 msgid "reviews"
 msgstr "testimonios"
 
@@ -1805,12 +1943,12 @@ msgstr "testimonios"
 msgid "Reviews are closed."
 msgstr "Los testimonios están cerrados."
 
-#: public/class-dynamicpackages-public.php:448
-#: public/class-dynamicpackages-forms.php:236
+#: public/class-dynamicpackages-public.php:452
+#: public/class-dynamicpackages-forms.php:188
 msgid "Round trip"
 msgstr "Ida y vuelta"
 
-#: public/class-dynamicpackages-forms.php:239
+#: public/class-dynamicpackages-forms.php:191
 msgid "Route (Origin - Destination)"
 msgstr "Ruta (Origen - Destino)"
 
@@ -1822,30 +1960,34 @@ msgstr "Sab"
 msgid "Saturday"
 msgstr "Sabado"
 
-#: public/class-dynamicpackages-public.php:706
+#: public/class-dynamicpackages-public.php:710
 msgid "Schedule"
 msgstr "Horario"
 
-#: admin/class-dynamicpackages-metaboxes.php:675
+#: admin/class-dynamicpackages-metaboxes.php:678
 msgid "Schema Type"
 msgstr "Tipo de schema"
-
-#: public/class-dynamicpackages-forms.php:69
-msgid "Search"
-msgstr "Buscar"
 
 #: admin/class-dynamicpackages-post-type.php:126
 #, php-format
 msgid "Search %s"
 msgstr "Buscar %s"
 
-#: public/class-dynamicpackages-forms.php:65
-msgid "Search Keyword"
-msgstr "Buscar palabra"
+#: public/class-dynamicpackages-forms.php:47
+msgid "Search & sort"
+msgstr ""
+
+#: public/partials/quote-form.php:163
+msgid "Search by country, ISO code or calling number"
+msgstr "Search by country, ISO code or calling number"
 
 #: admin/class-dynamicpackages-post-type.php:83
 msgid "Search Package"
 msgstr "Buscar paquete"
+
+#: public/class-dynamicpackages-forms.php:56
+msgid "Search packages"
+msgstr ""
 
 #: gateways/matrix/yappy/yappy_v2.php:968
 msgid "Secret Key (Base64)"
@@ -1872,7 +2014,7 @@ msgstr "Servicio"
 msgid "Service Fee"
 msgstr "Cargo por servicio"
 
-#: admin/class-dynamicpackages-metaboxes.php:403
+#: admin/class-dynamicpackages-metaboxes.php:406
 msgid "Short Departure Address"
 msgstr "Dirección de regreso corta"
 
@@ -1885,7 +2027,7 @@ msgstr "Dirección de regreso corta"
 msgid "Show"
 msgstr "Mostrar"
 
-#: admin/class-dynamicpackages-metaboxes.php:730
+#: admin/class-dynamicpackages-metaboxes.php:733
 msgid "Show Badge"
 msgstr "Mostrar cinta"
 
@@ -1894,24 +2036,23 @@ msgstr "Mostrar cinta"
 msgid "Show Package"
 msgstr "Mostrar paquete"
 
-#: admin/class-dynamicpackages-metaboxes.php:455
+#: admin/class-dynamicpackages-metaboxes.php:458
 msgid "Show Price Table"
 msgstr "Mostrar tabla de precios"
 
-#: admin/class-dynamicpackages-metaboxes.php:722
+#: admin/class-dynamicpackages-metaboxes.php:725
 msgid "Show Prices Per Person"
 msgstr "Mostrar precios por persona"
 
-#: public/class-dynamicpackages-public.php:1023
+#: public/class-dynamicpackages-public.php:1014
 msgid "Similar packages"
 msgstr "Paquetes similares"
 
-#: public/class-dynamicpackages-forms.php:116
-#: public/class-dynamicpackages-forms.php:118
+#: public/class-dynamicpackages-forms.php:91
 msgid "Sort by"
 msgstr "Ordenar por"
 
-#: public/class-dynamicpackages-public.php:627 public/partials/archive.php:328
+#: public/class-dynamicpackages-public.php:631
 msgid "Starting at"
 msgstr "Desde"
 
@@ -1924,11 +2065,11 @@ msgstr "Paso"
 msgid "Submit"
 msgstr "Enviar"
 
-#: public/partials/quote-form.php:25
+#: public/partials/quote-form.php:26
 msgid "Submitting your request…"
 msgstr "Enviando tu solicitud…"
 
-#: admin/class-dynamicpackages-metaboxes.php:653
+#: admin/class-dynamicpackages-metaboxes.php:656
 msgid "Subpackage Short Title"
 msgstr "Título corto del subpaquete"
 
@@ -1950,7 +2091,7 @@ msgstr "Domingo"
 msgid "Support via Whatsapp"
 msgstr "Soporte via Whatsapp"
 
-#: admin/class-dynamicpackages-metaboxes.php:527
+#: admin/class-dynamicpackages-metaboxes.php:530
 msgid "Surcharge per day of the week"
 msgstr "Recargo por día de semana"
 
@@ -1962,7 +2103,7 @@ msgstr "Tómese su tiempo para revisar nuestra factura en detalle."
 msgid "Terms & Conditions"
 msgstr "Términos y Condiciones"
 
-#: public/class-dynamicpackages-public.php:287
+#: public/class-dynamicpackages-public.php:291
 msgid "Terms & Conditions:"
 msgstr "Términos y Condiciones:"
 
@@ -1970,7 +2111,7 @@ msgstr "Términos y Condiciones:"
 msgid "Thank you for choosing Paypal"
 msgstr "Gracias por elegir Paypal"
 
-#: includes/class-dynamicpackages-submit.php:170
+#: includes/class-dynamicpackages-submit.php:181
 msgid "Thank you for contacting us. Our staff will be in touch with you soon."
 msgstr "Gracias por contactarnos, nuestro staff estará en contacto muy pronto."
 
@@ -1996,7 +2137,7 @@ msgstr "Gracias por tu %s de %s."
 msgid "Thank You for Your %s of %s: %s"
 msgstr "Gracias por tu %s de %s: %s"
 
-#: includes/class-dynamicpackages-submit.php:171
+#: includes/class-dynamicpackages-submit.php:182
 #: public/email-templates/estimates.php:9
 msgid "Thank You for Your Request"
 msgstr "Gracias por tu solicitud"
@@ -2027,6 +2168,12 @@ msgstr ""
 msgid "the deposit"
 msgstr "el deposito"
 
+#: includes/class-dynamicpackages-validators.php:833
+msgid ""
+"The minimum stay for these dates exceeds the maximum duration of this "
+"package. Please choose another arrival date."
+msgstr ""
+
 #: gateways/class-dynamicpackages-gateways.php:439
 msgid "The network you selected is"
 msgstr "La red que haz elegido es"
@@ -2051,7 +2198,7 @@ msgstr ""
 "La comisión de PayPal ha cambiado. Por favor, revisa el presupuesto "
 "actualizado antes de realizar el pago."
 
-#: public/class-dynamicpackages-forms.php:194
+#: public/class-dynamicpackages-forms.php:146
 msgid "The return date must be on or after the departure date."
 msgstr "La fecha de regreso debe ser igual o posterior a la fecha de salida."
 
@@ -2063,8 +2210,8 @@ msgstr ""
 "El horario o el cupón de esta reserva han cambiado. Por favor, solicita un "
 "nuevo enlace de reserva."
 
-#: includes/class-dynamicpackages-validators.php:913
-#: public/partials/quote-form.php:21
+#: includes/class-dynamicpackages-validators.php:920
+#: public/partials/quote-form.php:22
 msgid "The selected dates are no longer available. Please choose another date."
 msgstr ""
 "Las fechas seleccionadas ya no están disponibles. Por favor, elija otra "
@@ -2106,7 +2253,7 @@ msgstr ""
 msgid "This coupon expires on %s."
 msgstr "Este cupón expira el %s."
 
-#: public/class-dynamicpackages-public.php:953
+#: public/class-dynamicpackages-public.php:947
 #, php-format
 msgid "This coupon is valid for booking of minimum %s %s."
 msgstr "Este cupón es válido para reservas de mínimo %s %s."
@@ -2170,7 +2317,7 @@ msgstr "Jue"
 msgid "Thursday"
 msgstr "Jueves"
 
-#: public/class-dynamicpackages-location-category.php:44
+#: public/class-dynamicpackages-location-category.php:45
 msgid "Title Modifier"
 msgstr "Modificador del título"
 
@@ -2181,7 +2328,7 @@ msgstr "Modificador del título"
 msgid "To"
 msgstr "Hasta"
 
-#: admin/class-dynamicpackages-metaboxes.php:573
+#: admin/class-dynamicpackages-metaboxes.php:576
 msgid "to"
 msgstr "a"
 
@@ -2254,25 +2401,25 @@ msgstr ""
 "en el punto de encuentro, ya sea por la empresa o por las autoridades "
 "locales competentes."
 
-#: public/class-dynamicpackages-forms.php:133
+#: public/class-dynamicpackages-forms.php:76
 msgid "Today"
 msgstr "Hoy"
 
-#: public/class-dynamicpackages-public.php:898
-#: public/class-dynamicpackages-location-category.php:85
+#: public/class-dynamicpackages-public.php:902
+#: public/class-dynamicpackages-location-category.php:86
 msgid "today"
 msgstr "hoy"
 
-#: public/class-dynamicpackages-forms.php:137
+#: public/class-dynamicpackages-forms.php:77
 msgid "Tomorrow"
 msgstr "Mañana"
 
-#: public/class-dynamicpackages-public.php:899
-#: public/class-dynamicpackages-location-category.php:86
+#: public/class-dynamicpackages-public.php:903
+#: public/class-dynamicpackages-location-category.php:87
 msgid "tomorrow"
 msgstr "mañana"
 
-#: includes/class-dynamicpackages-validators.php:540
+#: includes/class-dynamicpackages-validators.php:545
 msgid "Too many submissions. Please try again later."
 msgstr "Demasiados envíos. Inténtalo de nuevo más tarde."
 
@@ -2282,19 +2429,23 @@ msgstr "Demasiados envíos. Inténtalo de nuevo más tarde."
 msgid "Total"
 msgstr "Total"
 
-#: public/partials/quote-form.php:33
+#: public/partials/quote-form.php:34
 #, php-format
 msgid "Total: %1$s. Due now: %2$s. Outstanding: %3$s."
 msgstr "Total: %1$s. A pagar ahora: %2$s. Pendiente: %3$s."
 
-#: admin/class-dynamicpackages-metaboxes.php:371
-#: admin/class-dynamicpackages-metaboxes.php:695
+#: admin/class-dynamicpackages-metaboxes.php:374
+#: admin/class-dynamicpackages-metaboxes.php:698
 msgid "Transport"
 msgstr "Transporte"
 
 #: admin/class-dynamicpackages-add-ons.php:130
 msgid "Transport (charged each way)"
 msgstr "Transporte (cobrado ida y vuelta)"
+
+#: public/partials/quote-form.php:174
+msgid "Try again"
+msgstr ""
 
 #: dy-core/helpers/getters.php:210
 msgid "Tue"
@@ -2304,7 +2455,7 @@ msgstr "Mar"
 msgid "Tuesday"
 msgstr "Martes"
 
-#: admin/class-dynamicpackages-metaboxes.php:755
+#: admin/class-dynamicpackages-metaboxes.php:758
 msgid "Turquoise"
 msgstr "Turquesa"
 
@@ -2312,7 +2463,7 @@ msgstr "Turquesa"
 msgid "Type of Add-on"
 msgstr "Tipo de complemento"
 
-#: public/class-dynamicpackages-forms.php:235
+#: public/class-dynamicpackages-forms.php:187
 msgid "Type of trip"
 msgstr "Tipo de viaje"
 
@@ -2320,11 +2471,11 @@ msgstr "Tipo de viaje"
 msgid "Unable to copy the link. Please try again."
 msgstr "No se pudo copiar el enlace. Por favor, inténtalo de nuevo."
 
-#: public/class-dynamicpackages-forms.php:194
+#: public/class-dynamicpackages-forms.php:146
 msgid "Unable to load availability. Please retry."
 msgstr "No es posible cargar la disponibilidad. Por favor, inténtalo de nuevo."
 
-#: includes/class-dynamicpackages-submit.php:146
+#: includes/class-dynamicpackages-submit.php:157
 msgid ""
 "Unable to prepare the pending payment. Please contact us before trying again."
 msgstr ""
@@ -2339,7 +2490,7 @@ msgstr "No se pudo preparar el pago con Yappy. Por favor, contáctenos."
 msgid "Unable to store the payment request."
 msgstr "No se pudo guardar la solicitud de pago."
 
-#: includes/class-dynamicpackages-submit.php:164
+#: includes/class-dynamicpackages-submit.php:175
 msgid ""
 "Unable to store the transaction result. Please contact us before submitting "
 "again."
@@ -2347,16 +2498,16 @@ msgstr ""
 "No se pudo guardar el resultado de la transacción. Por favor, póngase en "
 "contacto con nosotros antes de volver a enviarla."
 
-#: public/partials/quote-form.php:28
+#: public/partials/quote-form.php:29
 msgid "Unable to submit your request. Please try again."
 msgstr "No es posible enviar su solicitud. Por favor, inténtelo de nuevo."
 
-#: includes/class-dynamicpackages-validators.php:379
+#: includes/class-dynamicpackages-validators.php:384
 msgid "Unable to validate this submission. Please try again later."
 msgstr "No se pudo validar este envío. Inténtelo de nuevo más tarde."
 
-#: includes/class-dynamicpackages-validators.php:900
-#: public/partials/quote-form.php:22
+#: includes/class-dynamicpackages-validators.php:915
+#: public/partials/quote-form.php:23
 msgid "Unable to verify availability. Please reload and try again."
 msgstr ""
 "No es posible verificar la disponibilidad. Por favor, recarga la página e "
@@ -2398,7 +2549,7 @@ msgstr "Precio de duración variable"
 msgid "Variable duration price + 1"
 msgstr "Precio de duración variable + 1"
 
-#: admin/class-dynamicpackages-metaboxes.php:553
+#: admin/class-dynamicpackages-metaboxes.php:556
 msgid "Variable Duration Prices - Per Person"
 msgstr "Precio de duración variable - Por persona"
 
@@ -2412,22 +2563,26 @@ msgstr ""
 "diarios. Si el paquete se calcula por noche, se agregará 1 día adicional a "
 "este complemento siempre que este sea variable."
 
-#: public/partials/quote-form.php:195
+#: public/partials/quote-form.php:225
 msgid ""
 "Verification is unavailable. Please contact us to complete your request."
 msgstr ""
 "La verificación no está disponible. Por favor, póngase en contacto con "
 "nosotros para completar su solicitud."
 
-#: public/partials/quote-form.php:26
+#: public/partials/quote-form.php:27
 msgid "Verification is unavailable. Please reload the page and try again."
 msgstr ""
 "La verificación no está disponible. Por favor, recarga la página e inténtalo "
 "de nuevo."
 
-#: includes/class-dynamicpackages-reviews.php:145
+#: includes/class-dynamicpackages-reviews.php:165
 msgid "Very Bad"
 msgstr "Muy mal"
+
+#: public/partials/archive.php:273
+msgid "View all packages"
+msgstr ""
 
 #: admin/class-dynamicpackages-post-type.php:82
 msgid "View Package"
@@ -2442,7 +2597,7 @@ msgstr "Esperando a que Yappy confirme tu pago."
 msgid "We accept"
 msgstr "Aceptamos"
 
-#: includes/class-dynamicpackages-validators.php:591
+#: includes/class-dynamicpackages-validators.php:596
 #, php-format
 msgid "We cannot accept this submission right now. Please try again in %s."
 msgstr ""
@@ -2478,14 +2633,15 @@ msgstr "Mie"
 msgid "Wednesday"
 msgstr "Miércoles"
 
-#: includes/class-dynamicpackages-utilities.php:294
+#: includes/class-dynamicpackages-utilities.php:292
 #, fuzzy
 msgid "week"
 msgid_plural "weeks"
 msgstr[0] "semana"
 msgstr[1] "semanas"
 
-#: admin/class-dynamicpackages-metaboxes.php:705
+#: admin/class-dynamicpackages-metaboxes.php:708
+#: public/class-dynamicpackages-forms.php:241
 msgid "Weeks"
 msgstr "Semanas"
 
@@ -2493,7 +2649,7 @@ msgstr "Semanas"
 msgid "Whatsapp Advisory"
 msgstr "Asesoría por Whatsapp"
 
-#: includes/class-dynamicpackages-submit.php:462
+#: includes/class-dynamicpackages-submit.php:473
 #, php-format
 msgid "When is a good time to call you at %s? Or do you prefer Whatsapp?"
 msgstr "¿Cuándo es buen momento para llamarte al %s, o prefieres Whatsapp?"
@@ -2503,7 +2659,7 @@ msgstr "¿Cuándo es buen momento para llamarte al %s, o prefieres Whatsapp?"
 msgid "When paying with %s you must make sure that you use the %s network."
 msgstr "Cuando pagues por %s asegurate de utilizar la red %s."
 
-#: admin/class-dynamicpackages-metaboxes.php:745
+#: admin/class-dynamicpackages-metaboxes.php:748
 msgid "White"
 msgstr "Blanco"
 
@@ -2543,7 +2699,7 @@ msgstr "Yappy rechazó el identificador del pedido."
 msgid "Yappy rejected the payment amount."
 msgstr "Yappy rechazó el monto del pago."
 
-#: public/partials/quote-form.php:27 gateways/matrix/yappy/yappy_v2.php:109
+#: public/partials/quote-form.php:28 gateways/matrix/yappy/yappy_v2.php:109
 msgid "Yappy requires a Panamanian phone number with eight digits."
 msgstr "Yappy requiere un número de teléfono panameño de ocho dígitos."
 
@@ -2559,29 +2715,29 @@ msgstr ""
 msgid "Yappy V2 Production Credentials"
 msgstr "Credenciales de producción de Yappy V2"
 
-#: admin/class-dynamicpackages-metaboxes.php:487
-#: admin/class-dynamicpackages-metaboxes.php:492
+#: admin/class-dynamicpackages-metaboxes.php:490
+#: admin/class-dynamicpackages-metaboxes.php:495
 msgid "year old"
 msgstr "años"
 
-#: public/class-dynamicpackages-public.php:397
-#: public/class-dynamicpackages-public.php:408
-#: public/class-dynamicpackages-forms.php:463
-#: public/class-dynamicpackages-forms.php:504
+#: public/class-dynamicpackages-public.php:401
+#: public/class-dynamicpackages-public.php:412
+#: public/class-dynamicpackages-forms.php:363
+#: public/class-dynamicpackages-forms.php:404
 #: gateways/partials/checkout-page.php:92
 #: gateways/partials/checkout-page.php:109
 msgid "years old"
 msgstr "años"
 
-#: admin/class-dynamicpackages-metaboxes.php:763
+#: admin/class-dynamicpackages-metaboxes.php:766
 msgid "Yellow"
 msgstr "Amarillo"
 
 #: admin/class-dynamicpackages-add-ons.php:245
-#: admin/class-dynamicpackages-metaboxes.php:457
-#: admin/class-dynamicpackages-metaboxes.php:585
-#: admin/class-dynamicpackages-metaboxes.php:670
-#: admin/class-dynamicpackages-metaboxes.php:724
+#: admin/class-dynamicpackages-metaboxes.php:460
+#: admin/class-dynamicpackages-metaboxes.php:588
+#: admin/class-dynamicpackages-metaboxes.php:673
+#: admin/class-dynamicpackages-metaboxes.php:727
 #: gateways/matrix/yappy/yappy_v2.php:943
 msgid "Yes"
 msgstr "Si"
@@ -2596,13 +2752,13 @@ msgstr "Haz elegido %s %s, pero el mínimo es de %s %s."
 msgid "You have chosen %s as your payment method!"
 msgstr "¡Haz elegido %s cómo tu método de pago!"
 
-#: includes/class-dynamicpackages-validators.php:317
+#: includes/class-dynamicpackages-validators.php:322
 msgid ""
 "You have exceeded the maximum number of participants allowed for this package"
 msgstr ""
 "Has superado el número máximo de participantes permitido para este paquete."
 
-#: includes/class-dynamicpackages-validators.php:311
+#: includes/class-dynamicpackages-validators.php:316
 msgid ""
 "You have not reached the minimum number of participants required for this "
 "package."
@@ -2610,21 +2766,30 @@ msgstr ""
 "No has alcanzado el número mínimo de participantes requerido para este "
 "paquete."
 
-#: includes/class-dynamicpackages-validators.php:107
-msgid ""
-"Your booking price or payment options have changed. Return to the booking "
-"page and review the updated quote before paying."
-msgstr ""
-"El precio de tu reserva o las opciones de pago han cambiado. Regresa a la "
-"página de reserva y revisa el presupuesto actualizado antes de realizar el "
-"pago."
-
 #: gateways/matrix/paguelo_facil/paguelo_facil_on.php:330
 #, php-format
 #| msgid "Your Payment to %s for %s%s was Declined"
 msgid "Your Payment to %s for %s was Declined"
 msgstr "Tu pago a %s por %s fue declinado"
 
-#: includes/class-dynamicpackages-reviews.php:342
+#: includes/class-dynamicpackages-reviews.php:362
 msgid "Your review is awaiting moderation."
 msgstr "Tu testimonio espera moderación."
+
+#: includes/class-dynamicpackages-validators.php:103
+msgid ""
+"Your stay has changed. Please review the new dates before requesting a quote."
+msgstr ""
+
+#: includes/class-dynamicpackages-validators.php:112
+#, fuzzy
+#| msgid ""
+#| "Your booking price or payment options have changed. Return to the booking "
+#| "page and review the updated quote before paying."
+msgid ""
+"Your stay, price or payment options have changed. Return to the booking page "
+"and review the updated quote before paying."
+msgstr ""
+"El precio de tu reserva o las opciones de pago han cambiado. Regresa a la "
+"página de reserva y revisa el presupuesto actualizado antes de realizar el "
+"pago."

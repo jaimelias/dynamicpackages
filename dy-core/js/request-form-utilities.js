@@ -53,7 +53,7 @@ const fixInputSpecialTypes = () => {
 const emptyCountryLists = () => jQuery('select.countrylist').filter((_, field) => field.options.length <= 1);
 
 const countryRequests = new Map();
-const callingCodePickers = new WeakMap();
+const countryPickers = new WeakMap();
 const countryLanguages = ['de', 'en', 'es', 'fr', 'it', 'ja'];
 
 const fetchCountryCodes = async (lang, attempt = 0) => {
@@ -67,17 +67,17 @@ const fetchCountryCodes = async (lang, attempt = 0) => {
 	// Localized country names in the directory contain named and numeric HTML entities.
 	const decoder = document.createElement('textarea');
 	const countries = (await response.json())
-		.filter(row => row[0] && row[1] && row[2])
+		.filter(([iso, , prefix]) => /^[A-Z]{2}$/.test(iso) && prefix)
 		.map(([iso, name, prefix, flag]) => {
-			decoder.innerHTML = name.replaceAll('<', '&lt;');
+			decoder.innerHTML = (name || '').replaceAll('<', '&lt;');
 			return {iso, name: decoder.value, prefix, flag, digits: prefix.replace(/\D/g, '')};
 		});
 	if (!countries.length) throw new Error('Empty country directory');
-	return countries.sort((a, b) => a.name.localeCompare(b.name, lang));
+	return createCountryDirectory(countries, countryLanguages, lang);
 };
 
 const countryDropdown = () => {
-	const inputs = document.querySelectorAll('input.countryCallingCode');
+	const inputs = document.querySelectorAll('input.countryCallingCode, input.countrylist');
 	const lists = emptyCountryLists();
 	if (!inputs.length && !lists.length) return;
 
@@ -87,17 +87,19 @@ const countryDropdown = () => {
 		countryRequests.set(lang, fetchCountryCodes(lang).catch(error => {
 			countryRequests.delete(lang);
 			console.error('countryDropdown error:', error);
-			return [];
+			return null;
 		}));
 	}
 	const request = countryRequests.get(lang);
 	inputs.forEach(field => {
-		if (!callingCodePickers.has(field)) {
-			callingCodePickers.set(field, createCallingCodePicker(field, countryLanguages, countryDropdown));
+		if (!countryPickers.has(field)) {
+			countryPickers.set(field, createCountryPicker(field, countryDropdown));
 		}
-		callingCodePickers.get(field).load(request);
+		countryPickers.get(field).load(request);
 	});
-	if (lists.length) request.then(renderCountryLists);
+	if (lists.length) request.then(directory => {
+		if (directory) renderCountryLists(directory.countries);
+	});
 	return request;
 };
 
@@ -131,10 +133,13 @@ const isValidValue = ({ name, value, thisForm }) => {
 		return isEmail(value);
 	  case 'repeat_email':
 		return isEmail(value) && value === jQuery(thisForm).find('input[name="email"]').val();
-		case 'country_calling_code': {
-			const field = jQuery(thisForm).find('input.countryCallingCode')[0];
-			return callingCodePickers.get(field)?.isValid(value) === true;
-		}
+	  case 'country':
+	  case 'country_calling_code': {
+		const selector = name === 'country' ? '.countrylist' : 'input.countryCallingCode';
+		const field = jQuery(thisForm).find(selector)[0];
+		if (field?.selectedOptions) return field.value === value;
+		return countryPickers.get(field)?.isValid(value) === true;
+	  }
 	  case 'inquiry':
 		return !isSpam(value);
 	  default:

@@ -189,8 +189,14 @@ const reValidateDate = async () => {
 const setCardFields = active => {
 	const fields = jQuery('.dy_card_form_fields').toggleClass('hidden', !active).find('[name]');
 	fields.toggleClass('required', active);
-	// Hidden controls still participate in formToArray, including disabled inputs.
+	// Clear card details on deactivation. The picker keeps the saved ISO for a later return.
 	if (!active) fields.val('').removeClass('invalid_field');
+	fields.filter('input.countrylist').each((_, field) => {
+		if (field.required === active) return;
+		field.required = active;
+		field.disabled = !active;
+		countryPickers.get(field)?.refresh();
+	});
 };
 
 const selectGateway = () => {
@@ -388,8 +394,8 @@ const checkoutFormSubmit = async () => {
 	if (thisForm.attr('data-availability-blocked') === 'true' || thisForm.attr('aria-busy') === 'true') return false;
 	const invalids = dyPackageFormFeedback.get(thisForm[0]).report();
 	if (invalids.length > 0) {
-		// A browser can autofill the prefix before its directory has loaded.
-		if (invalids.includes('country_calling_code') || (invalids.includes('country') && !thisForm.find('[name="country"]').val())) {
+		// Either country field may have been autofilled before its directory loaded.
+		if (invalids.includes('country_calling_code') || invalids.includes('country')) {
 			countryDropdown();
 		}
 		return false;

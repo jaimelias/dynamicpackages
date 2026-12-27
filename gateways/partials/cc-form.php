@@ -43,14 +43,28 @@
 					<?php echo esc_html__('Country', 'dynamicpackages'); ?>
 				</label>
 
-				<select
-					name="country"
-					id="country"
-					class="countrylist bottom-20"
-					autocomplete="section-payment billing country"
-				>
-					<option value="">--</option>
-				</select>
+				<?php $country_picker_id = wp_unique_id('dy-billing-country-'); ?>
+				<div class="dy-calling-code dy-billing-country bottom-20">
+					<input
+						type="text"
+						name="country"
+						id="country"
+						class="countrylist"
+						role="combobox"
+						aria-haspopup="dialog"
+						aria-expanded="false"
+						aria-controls="<?php echo esc_attr($country_picker_id); ?>"
+						aria-describedby="<?php echo esc_attr($country_picker_id . '-choice'); ?>"
+						autocomplete="section-payment billing country"
+						inputmode="none"
+						placeholder="<?php echo esc_attr__('Choose country', 'dynamicpackages'); ?>"
+						disabled
+					>
+					<?php
+					$include_calling_codes = false;
+					require dirname(__DIR__, 2) . '/public/partials/country-picker.php';
+					?>
+				</div>
 			</div>
 		</div>
 

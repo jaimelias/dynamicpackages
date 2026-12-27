@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: Travel Packages\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2022-05-25 20:09-0500\n"
-"PO-Revision-Date: 2026-12-25 19:44+0000\n"
+"PO-Revision-Date: 2026-12-25 19:50+0000\n"
 "Last-Translator: \n"
 "Language-Team: Español\n"
 "Language: es_ES\n"
@@ -130,7 +130,7 @@ msgstr "Agregar nuevo paquete"
 
 #: admin/class-dynamicpackages-metaboxes.php:446
 msgid "Add time"
-msgstr ""
+msgstr "Agregar horario"
 
 #: public/class-dynamicpackages-add-calendar.php:58
 msgid "Add to calendar"
@@ -180,11 +180,12 @@ msgstr ""
 
 #: gateways/class-dynamicpackages-gateways.php:507
 msgid "Allow the selected dates and enable online payment."
-msgstr ""
+msgstr "Habilita las fechas seleccionadas y permite el pago en línea."
 
 #: gateways/class-dynamicpackages-gateways.php:499
 msgid "Allow the selected dates and keep the package’s usual payment settings."
 msgstr ""
+"Allow the selected dates and keep the package’s usual payment settings."
 
 #: gateways/matrix/yappy/yappy_v2.php:233
 #: gateways/matrix/paguelo_facil/paguelo_facil_on.php:678
@@ -313,7 +314,7 @@ msgstr "CCLW"
 
 #: public/class-dynamicpackages-forms.php:215
 msgid "Check-in"
-msgstr ""
+msgstr "Check-in"
 
 #: admin/class-dynamicpackages-metaboxes.php:427
 msgid "Check-in Hour"
@@ -357,7 +358,7 @@ msgstr "Niños gratis hasta"
 
 #: public/partials/quote-form.php:24
 msgid "Choose another date"
-msgstr ""
+msgstr "Elija otra fecha"
 
 #: gateways/class-dynamicpackages-gateways.php:432
 msgid "Choose Network"
@@ -416,7 +417,7 @@ msgstr "¡Copiado al portapapeles!"
 
 #: gateways/class-dynamicpackages-gateways.php:527
 msgid "Copy Link"
-msgstr ""
+msgstr "Copiar enlace"
 
 #: public/class-dynamicpackages-booking-page.php:78
 msgid "Correct fields"
@@ -427,6 +428,8 @@ msgid ""
 "Could not save a schedule. Check that each row has a unique departure time "
 "and a valid or empty check-in time."
 msgstr ""
+"No se pudo guardar el horario. Comprueba que cada fila tenga una hora de "
+"salida única y una hora de registro válida o vacía."
 
 #: gateways/partials/cc-form.php:43
 msgid "Country"
@@ -434,7 +437,7 @@ msgstr "País"
 
 #: public/partials/quote-form.php:140
 msgid "Country calling code"
-msgstr ""
+msgstr "Código de llamada de país"
 
 #: includes/class-dynamicpackages-validators.php:774
 msgid "Country Calling Code is empty."
@@ -451,7 +454,7 @@ msgstr "Cupón %s activado. %s de descuento aplicado a la tarifa."
 
 #: public/class-dynamicpackages-forms.php:379
 msgid "Coupon code"
-msgstr ""
+msgstr "Código de cupón"
 
 #: admin/class-dynamicpackages-metaboxes.php:52
 msgid "Coupons"
@@ -459,7 +462,7 @@ msgstr "Cupones"
 
 #: gateways/class-dynamicpackages-gateways.php:513
 msgid "Create authorized link"
-msgstr ""
+msgstr "Crear enlace de pagos autorizado"
 
 #. %s: HTTPS domain URL registered in the Yappy Portal
 #: gateways/matrix/yappy/yappy_v2.php:1004
@@ -654,6 +657,8 @@ msgstr "Permitir reservas automaticas"
 #: gateways/class-dynamicpackages-gateways.php:503
 msgid "Enable online payment. The usual date restrictions still apply."
 msgstr ""
+"Habilita el pago en línea. Siguen aplicándose las restricciones de fecha "
+"habituales."
 
 #: gateways/matrix/yappy/yappy_v2.php:940
 msgid "Enabled"
@@ -661,7 +666,7 @@ msgstr "Enabled"
 
 #: public/partials/quote-form.php:32
 msgid "Enter a valid email address."
-msgstr ""
+msgstr "Introduce una dirección de correo electrónico válida."
 
 #: public/class-dynamicpackages-forms.php:379
 msgid "Enter coupon code"
@@ -669,7 +674,7 @@ msgstr "Ingresa el cupón"
 
 #: public/partials/quote-form.php:31
 msgid "Enter the same email address."
-msgstr ""
+msgstr "Introduce la misma dirección de correo electrónico."
 
 #: gateways/matrix/yappy/yappy_direct.php:165
 msgid "Enter your Banco General Yappy app."
@@ -734,16 +739,13 @@ msgid "fixed prices"
 msgstr "precio fijo"
 
 #: gateways/class-dynamicpackages-gateways.php:498
-msgid "Force Availability"
-msgstr ""
-
 #: gateways/class-dynamicpackages-gateways.php:558
-msgid "Force availability"
-msgstr "Forzar disponibilidad"
+msgid "Force Availability"
+msgstr "Forzar disponibilida"
 
 #: gateways/class-dynamicpackages-gateways.php:506
 msgid "Force Both"
-msgstr ""
+msgstr "Forzar ambos"
 
 #: admin/class-dynamicpackages-metaboxes.php:612
 msgid "Force Enabled Dates"
@@ -751,7 +753,7 @@ msgstr "Forzar habilitar fechas"
 
 #: gateways/class-dynamicpackages-gateways.php:502
 msgid "Force Payment"
-msgstr ""
+msgstr "Forzar pago"
 
 #: dy-core/helpers/getters.php:213
 msgid "Fri"
@@ -974,7 +976,7 @@ msgstr "Email inválido."
 
 #: includes/class-dynamicpackages-validators.php:862
 msgid "Invalid end_date."
-msgstr ""
+msgstr "Fecha de finalización invalida."
 
 #: includes/class-dynamicpackages-validators.php:868
 msgid "Invalid end_hour."
@@ -1069,10 +1071,12 @@ msgstr "jaimelias"
 #: public/class-dynamicpackages-forms.php:383
 msgid "JavaScript is required to check availability and continue booking."
 msgstr ""
+"Se requiere JavaScript para consultar la disponibilidad y continuar con la "
+"reserva."
 
 #: public/partials/quote-form.php:197
 msgid "JavaScript is required to submit this request securely."
-msgstr ""
+msgstr "Se requiere JavaScript para enviar esta solicitud de forma segura."
 
 #: admin/class-dynamicpackages-admin.php:153
 msgid "KYC Form URL"
@@ -1101,11 +1105,11 @@ msgstr "Unidad de tiempo"
 
 #: gateways/class-dynamicpackages-gateways.php:524
 msgid "Link copied."
-msgstr ""
+msgstr "Enlace copiado."
 
 #: gateways/class-dynamicpackages-gateways.php:530
 msgid "Links expire 24 hours after this page loads."
-msgstr ""
+msgstr "Enlace expira en 24 horas despues de cargar esta página."
 
 #: public/class-dynamicpackages-location-category.php:83
 #: public/class-dynamicpackages-forms.php:125
@@ -1189,11 +1193,11 @@ msgstr "Lunes"
 
 #: admin/class-dynamicpackages-metaboxes.php:432
 msgid "Move down"
-msgstr ""
+msgstr "Mover abajo"
 
 #: admin/class-dynamicpackages-metaboxes.php:431
 msgid "Move up"
-msgstr ""
+msgstr "Mover arriba"
 
 #: admin/class-dynamicpackages-metaboxes.php:692
 msgid "Multi-day"
@@ -1355,7 +1359,7 @@ msgstr "Reservar en línea"
 
 #: includes/class-dynamicpackages-validators.php:842
 msgid "Online payment is unavailable for this booking."
-msgstr ""
+msgstr "El pago en línea no está disponible para esta reserva."
 
 #: gateways/matrix/yappy/yappy_direct.php:245
 #: gateways/matrix/yappy/yappy_v2.php:962

@@ -1,16 +1,20 @@
-const createCallingCodeDirectory = (data, languages) => {
+const createCountryDirectory = (data, languages, lang) => {
 	const fold = text => text.normalize('NFKD').replace(/\p{M}/gu, '').trim().toLowerCase();
 	const prefixDigits = text => /^\+?[\d\s().-]+$/.test(text) ? text.replace(/\D/g, '').replace(/^00/, '') : '';
 
 	// Include translated names without fetching a second directory.
 	const regions = typeof Intl.DisplayNames === 'function'
 		? languages.map(lang => new Intl.DisplayNames(lang, {type: 'region'})) : [];
+	const localeIndex = languages.indexOf(lang);
 	const countries = data.map(country => {
-		const names = [country.name, ...regions.map(region => region.of(country.iso))];
-		return {...country, code: country.iso.toLowerCase(), names: [...new Set(names.map(fold))]};
-	});
+		const translations = regions.map(region => region.of(country.iso));
+		// Some localized directories omit a name even when the country is supported.
+		const name = country.name || translations[localeIndex] || country.iso;
+		const names = [...new Set([name, ...translations].map(fold))];
+		return {...country, name, code: country.iso.toLowerCase(), names};
+	}).sort((a, b) => a.name.localeCompare(b.name, lang));
 
-	const resolve = (value, iso) => {
+	const resolveCallingCode = (value, iso) => {
 		const digits = prefixDigits(value.trim());
 		if (!digits) return;
 		const matches = countries.filter(country => country.digits === digits);
@@ -19,10 +23,20 @@ const createCallingCodeDirectory = (data, languages) => {
 		return matches.find(country => country.iso === iso) || {digits};
 	};
 
-	const search = (text, selected) => {
+	// Address autofill can provide a localized name. Never commit a partial search.
+	const resolveCountry = value => {
+		const code = value.trim().toLowerCase();
+		if (/^[a-z]{2}$/.test(code)) return countries.find(country => country.code === code);
+		const name = fold(value);
+		if (!name) return;
+		const matches = countries.filter(country => country.names.includes(name));
+		if (matches.length === 1) return matches[0];
+	};
+
+	const search = (text, selected, includeCallingCodes = true) => {
 		const query = fold(text);
-		if (!query || query === '+') return {results: countries, active: countries.indexOf(selected)};
-		const digits = prefixDigits(query);
+		if (!query || (includeCallingCodes && query === '+')) return {results: countries, active: countries.indexOf(selected)};
+		const digits = includeCallingCodes && prefixDigits(query);
 		const exact = [], starts = [], contains = [];
 		for (const country of countries) {
 			if (digits) {
@@ -37,12 +51,13 @@ const createCallingCodeDirectory = (data, languages) => {
 		return {results, active: results.length && exact.length <= 1 ? 0 : -1};
 	};
 
-	return {resolve, search};
+	return {countries, resolveCountry, resolveCallingCode, search};
 };
 
-// Search text stays in the unnamed combobox. Only a directory prefix goes to checkout.
-const createCallingCodePicker = (field, languages, retry) => {
-	const group = field.closest('.dy-phone');
+// Only the selected billing ISO or telephone prefix belongs to the checkout form.
+const createCountryPicker = (field, retry) => {
+	const billing = field.classList.contains('countrylist');
+	const group = field.closest('.dy-phone, .dy-billing-country');
 	const label = group.querySelector('.dy-calling-label');
 	const choice = group.querySelector('.dy-calling-choice');
 	const panel = group.querySelector('.dy-calling-picker');
@@ -52,13 +67,15 @@ const createCallingCodePicker = (field, languages, retry) => {
 	const status = panel.querySelector('[role="status"]');
 	const retryButton = panel.querySelector('.dy-calling-retry');
 	const isoKey = field.name + '_iso';
+	// Pickers share directory records, but their options and selection are local.
+	const options = new WeakMap();
 	let source;
 	let directory;
 	let selected;
 	let results = [];
 	let active = -1;
 
-	// Chrome can pair the filter with the next phone input even with autocomplete off.
+	// Chrome can pair the filter with contact fields even with autocomplete off.
 	// Give it a separate form owner without moving the combobox out of the picker.
 	const filterForm = document.createElement('form');
 	filterForm.id = `${panel.id}-filter`;
@@ -69,10 +86,11 @@ const createCallingCodePicker = (field, languages, retry) => {
 	search.setAttribute('form', filterForm.id);
 	search.inputMode = 'search';
 
+	const valueOf = country => (billing ? country?.iso : country?.digits) || '';
 	const display = country => {
 		selected = country;
-		field.value = country?.digits || '';
-		label.textContent = country ? '+' : '';
+		field.value = valueOf(country);
+		label.textContent = billing ? country?.name || '' : country ? '+' : '';
 		if (country?.flag) label.dataset.flag = country.flag;
 		else delete label.dataset.flag;
 		choice.textContent = country?.name || '';
@@ -80,27 +98,31 @@ const createCallingCodePicker = (field, languages, retry) => {
 
 	const remember = () => {
 		dyFormSession.set(field.name, field.value || null);
-		dyFormSession.set(isoKey, selected?.iso || null);
+		if (!billing) dyFormSession.set(isoKey, selected?.iso || null);
 	};
 
 	// Autofill can run before the directory arrives, on history traversal or at submit.
 	const sync = () => {
-		if (!directory || field.value === (selected?.digits || '')) return;
-		display(directory.resolve(field.value, selected?.iso));
+		if (!directory || field.disabled || field.value === valueOf(selected)) return;
+		display(billing ? directory.resolveCountry(field.value) : directory.resolveCallingCode(field.value, selected?.iso));
 		remember();
 	};
 
-	const makeOption = country => {
+	const optionFor = country => {
+		if (options.has(country)) return options.get(country);
 		const option = document.createElement('li');
 		option.id = list.id + '-' + country.iso;
 		option.setAttribute('role', 'option');
-		for (const value of [country.flag, country.name, country.iso, '+' + country.prefix]) {
+		const parts = [country.flag, country.name, country.iso];
+		if (!billing) parts.push('+' + country.prefix);
+		for (const value of parts) {
 			const span = document.createElement('span');
 			span.textContent = value;
 			option.append(span);
 		}
 		option.firstElementChild.setAttribute('aria-hidden', 'true');
 		option.lastElementChild.dir = 'ltr';
+		options.set(country, option);
 		return option;
 	};
 
@@ -124,11 +146,11 @@ const createCallingCodePicker = (field, languages, retry) => {
 	const filter = () => {
 		clear.hidden = !search.value;
 		if (!directory) return;
-		const matches = directory.search(search.value, selected);
+		const matches = directory.search(search.value, selected, !billing);
 		highlight(-1);
 		results = matches.results;
 		list.replaceChildren(...results.map(country => {
-			const option = country.option ??= makeOption(country);
+			const option = optionFor(country);
 			option.setAttribute('aria-selected', String(country === selected));
 			return option;
 		}));
@@ -137,7 +159,7 @@ const createCallingCodePicker = (field, languages, retry) => {
 		highlight(matches.active, !search.value);
 	};
 
-	// Use the top layer when it can be tethered to the whole phone row.
+	// Anchor to the entire phone row or the billing field.
 	const anchored = 'popover' in HTMLElement.prototype && CSS.supports('position-area: block-end')
 		&& CSS.supports('inline-size: anchor-size(inline)');
 	if (anchored) {
@@ -249,7 +271,7 @@ const createCallingCodePicker = (field, languages, retry) => {
 	});
 	list.addEventListener('click', event => {
 		const option = event.target.closest('[role="option"]');
-		if (option) choose(results.find(country => country.option === option));
+		if (option) choose(results.find(country => options.get(country) === option));
 	});
 	clear.addEventListener('click', () => open());
 	retryButton.addEventListener('click', () => {
@@ -262,21 +284,16 @@ const createCallingCodePicker = (field, languages, retry) => {
 	document.addEventListener('pointerdown', dismiss);
 	document.addEventListener('focusin', dismiss);
 
-	const load = async request => {
-		if (source === request) return;
-		source = request;
-		status.textContent = status.dataset.loading;
-		retryButton.hidden = true;
-		const data = await request;
-		if (source !== request) return;
-		if (!data.length) {
-			status.textContent = status.dataset.error;
-			retryButton.hidden = false;
+	const refresh = () => {
+		// Leaving an on-site card gateway clears the control, not its saved country.
+		if (billing && field.disabled) {
+			close();
+			display();
 			return;
 		}
-		directory = createCallingCodeDirectory(data, languages);
+		if (!directory) return;
 		const value = field.value || dyFormSession.get(field.name) || '';
-		display(directory.resolve(value, dyFormSession.get(isoKey)));
+		display(billing ? directory.resolveCountry(value) : directory.resolveCallingCode(value, dyFormSession.get(isoKey)));
 		if (selected) {
 			remember();
 			notify();
@@ -284,5 +301,21 @@ const createCallingCodePicker = (field, languages, retry) => {
 		if (!panel.hidden) filter();
 	};
 
-	return {load, isValid: value => !!selected && selected.digits === value};
+	const load = async request => {
+		if (source === request) return;
+		source = request;
+		status.textContent = status.dataset.loading;
+		retryButton.hidden = true;
+		const data = await request;
+		if (source !== request) return;
+		if (!data) {
+			status.textContent = status.dataset.error;
+			retryButton.hidden = false;
+			return;
+		}
+		directory = data;
+		refresh();
+	};
+
+	return {load, refresh, isValid: value => !field.disabled && !!selected && valueOf(selected) === value};
 };

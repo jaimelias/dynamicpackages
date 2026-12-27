@@ -11,12 +11,12 @@
 	grid-template-columns: minmax(0, 1fr);
 }
 /* Overlay the flag and arrow on the themed input. Field errors get their own row. */
-.dy-calling-code input.countryCallingCode,
+.dy-calling-code > input,
 .dy-calling-label,
 .dy-calling-code::after {
 	grid-area: 1 / 1;
 }
-.dy-calling-code input.countryCallingCode {
+.dy-calling-code > input[role="combobox"] {
 	min-inline-size: 0;
 	padding-inline-end: 1.35em;
 	caret-color: transparent;
@@ -40,6 +40,21 @@
 .dy-calling-label[data-flag]::before {
 	content: attr(data-flag);
 	margin-inline-end: .25em;
+}
+/* The real input carries the two-letter billing value alongside its localized name. */
+.dy-billing-country {
+	position: relative;
+}
+.dy-billing-country > input.countrylist:not(:placeholder-shown) {
+	text-align: end;
+	padding-inline-end: 1.8em;
+}
+.dy-billing-country .dy-calling-label {
+	inline-size: auto;
+	margin-inline: .55em 4em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-align: start;
 }
 /* Leave room for all six digits even inside a narrow form column. */
 @container dy-phone (width < 15em) {
@@ -102,6 +117,21 @@
 	}
 	.dy-calling-picker[popover][data-above] {
 		position-area: block-start;
+	}
+}
+/* On narrow screens use the full field width, including the form's gutters. */
+@media (min-width: 48em) {
+	.dy-billing-country .dy-calling-picker:not([popover]) {
+		inset-inline: auto 0;
+		inline-size: max(100%, 21rem);
+	}
+	.dy-billing-country .dy-calling-picker[popover] {
+		inline-size: max(anchor-size(inline), 21rem);
+		position-area: block-end span-inline-start;
+		justify-self: end;
+	}
+	.dy-billing-country .dy-calling-picker[popover][data-above] {
+		position-area: block-start span-inline-start;
 	}
 }
 .dy-calling-search {
@@ -174,19 +204,23 @@
 	text-align: right;
 	white-space: nowrap;
 }
+.dy-billing-country [role="option"] {
+	grid-template-columns: 1.5em minmax(0, 1fr) 1.8em 1em;
+	min-block-size: 3rem;
+}
 /* Stack the ISO code below the name when the phone row is narrow. */
 @container dy-calling-picker (width < 21em) {
-	.dy-calling-picker [role="option"] {
+	.dy-phone [role="option"] {
 		grid-template-columns: 1.5em minmax(0, 1fr) max-content 1em;
 		gap: 0 .4em;
 		padding-inline: .5em;
 	}
-	.dy-calling-picker [role="option"] span:nth-child(3) {
+	.dy-phone [role="option"] span:nth-child(3) {
 		grid-area: 2 / 2;
 	}
-	.dy-calling-picker [role="option"] span:first-child,
-	.dy-calling-picker [role="option"] span:last-child,
-	.dy-calling-picker [role="option"]::after {
+	.dy-phone [role="option"] span:first-child,
+	.dy-phone [role="option"] span:last-child,
+	.dy-phone [role="option"]::after {
 		grid-row: 1 / 3;
 	}
 }
