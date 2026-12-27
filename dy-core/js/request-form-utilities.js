@@ -53,6 +53,9 @@ const fixInputSpecialTypes = () => {
 
 }; 
 
+// Check again when the request resolves in case another response already filled the select.
+const emptyCountrySelects = selector => jQuery(selector).filter((_, field) => field.options.length <= 1);
+
 const countryDropdown = () => {
   const { lang } = dyCoreArgs;
 
@@ -82,7 +85,7 @@ const countryDropdown = () => {
     throw new Error(`"${thisLang}.json" failed after ${MAX_RETRIES} retries`);
   };
 
-  if (jQuery('.countrylist, .countryCallingCode').length > 0) {
+  if (emptyCountrySelects('select.countrylist, select.countryCallingCode').length) {
     const thisLang = available.includes(lang) ? lang : 'en';
 
     fetchCountryCodes(thisLang)
@@ -111,37 +114,10 @@ const countryOptions = data => {
 
 
 const renderCountryCodes = ({className, data}) => {
+	const fields = emptyCountrySelects(`select.${className}`);
+	if (!fields.length || !data.length) return;
 
-
-	if(className === 'countryCallingCode')
-	{
-		jQuery(`select.${className}`).on('change blur', function() {
-			const allSelects = jQuery(this);
-		
-			allSelects.each(function() {
-				const field = jQuery(this);
-				const firstOption = field.find('option:eq(0)');
-				const selectedOption = field.find('option:selected');
-				const text = selectedOption.text();
-				const value = selectedOption.val();
-		
-				if (text && text !== '--') {
-					const arrText = text.split(" ");
-					if (arrText.length >= 2) {
-						const [flag, code] = arrText.slice(-2);
-						const modifiedTextContent = `${flag} ${code}`;
-							
-						firstOption.val(value).text(modifiedTextContent);
-
-						firstOption.prop('selected', true);
-					}
-				}
-			});
-		});		
-	}
-
-
-	jQuery(`.${className}`).each(function() {
+	fields.each(function() {
 		
 		const field = jQuery(this);
 		const name = jQuery(field).attr('name');
@@ -159,52 +135,57 @@ const renderCountryCodes = ({className, data}) => {
 
 			const optionValue = (hasCountryCallingCodes) ? countryCallingCode : countryCode;
 			const thisOption = jQuery('<option></option>').attr({'value': optionValue.replace('-', '')}).html(optionText);
+			if (hasCountryCallingCodes) thisOption.attr('data-country', countryCode);
 			jQuery(field).append(thisOption);
 
 		});
 
+		const countryKey = `${name}_iso`;
+		if (hasCountryCallingCodes) {
+			const placeholder = this.options[0];
+			let selectedCountry;
 
-		if (typeof Storage !== 'undefined')
-		{
+			field.on('change blur', () => {
+				if (this.selectedIndex <= 0) return;
 
-			const storedValue = sessionStorage.getItem(name);
+				// Several countries can share a calling code. Keep the exact option.
+				selectedCountry = this.options[this.selectedIndex];
+				placeholder.value = selectedCountry.value;
+				placeholder.text = selectedCountry.text.split(' ').slice(-2).join(' ');
+				placeholder.selected = true;
 
-			if(!storedValue){
-				return false;
-			}
-
-			jQuery(field).find(`option[value="${storedValue}"]`).prop('selected', true).trigger('change');
-		}
-
-	});
-
-
-
-	if(className === 'countryCallingCode')
-	{
-		jQuery(`select.${className}`).on('mousedown', function() {
-
-			const allSelects = jQuery(this);
-		
-			allSelects.each(function() {
-				const field = jQuery(this);
-				const firstOption = field.find('option:eq(0)');
-				const value = jQuery(firstOption).val();
-		
-				if (firstOption.text() !== '--') {
-					firstOption.val('');
-					firstOption.text('--');
-					firstOption.trigger('change');
-
-					jQuery(field).find(`option[value="${value}"]`).prop('selected', true);
+				if (typeof Storage !== 'undefined') {
+					sessionStorage.setItem(countryKey, selectedCountry.dataset.country);
 				}
 			});
-		
-		});		
-	}
 
-	
+			field.on('mousedown', () => {
+				if (!selectedCountry || !placeholder.selected) return;
+				placeholder.value = '';
+				placeholder.text = '--';
+				selectedCountry.selected = true;
+				selectedCountry = null;
+			});
+		}
 
+		if (typeof Storage === 'undefined') return;
+		const storedValue = sessionStorage.getItem(name);
+		if (!storedValue) return;
+
+		let matches = field.find('option').filter((_, option) => option.value === storedValue);
+		if (hasCountryCallingCodes && matches.length > 1) {
+			const country = sessionStorage.getItem(countryKey);
+			matches = matches.filter((_, option) => option.dataset.country === country);
+			if (!matches.length) {
+				// A previously saved number alone cannot identify the flag.
+				this.options[0].value = storedValue;
+				this.options[0].text = `+${storedValue}`;
+				this.selectedIndex = 0;
+				return;
+			}
+		}
+		matches.prop('selected', true).trigger('change');
+	});
 }
 
 

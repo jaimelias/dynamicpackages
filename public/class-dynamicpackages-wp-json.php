@@ -164,39 +164,25 @@ class Dynamicpackages_WP_JSON
 			}
 		}
 		
-		$enabled_dates = [];
-		
-		if(is_array($get_enabled_dates))
-		{
-			if(array_key_exists('enabled_dates', $get_enabled_dates))
-			{		
-				$get_enabled_dates = $get_enabled_dates['enabled_dates'];
-									
-				for($x = 0; $x < count($get_enabled_dates); $x++){
-					$enabled_dates[] = $get_enabled_dates[$x];
-				}
-			}				
-		}
-		
+		$enabled_dates = $get_enabled_dates['enabled_dates'] ?? [];
 		if(is_array($enabled_dates))
 		{
-			for($x = 0; $x < count($enabled_dates); $x++)
+			foreach ($enabled_dates as $row)
 			{
-
-				if(!is_valid_date($enabled_dates[$x][0]))
-				{
+				if (!is_array($row)) continue;
+				$from_date = $row[0] ?? '';
+				$to_date = $row[1] ?? '';
+				if ($to_date === '') $to_date = $from_date;
+				if (!is_string($from_date) || !is_string($to_date)
+					|| str_contains($from_date, "\0") || str_contains($to_date, "\0")
+					|| !is_valid_date($from_date) || !is_valid_date($to_date)) {
 					continue;
 				}
 
-				$from_date = $enabled_dates[$x][0] . ' 00:00:00';
-				$to_date = (!is_valid_date($enabled_dates[$x][1])) 
-					? $enabled_dates[$x][0] . ' 00:00:00'
-					: $enabled_dates[$x][1] . ' 00:00:00';
-
 				$period = new DatePeriod(
-					new DateTime($enabled_dates[$x][0]),
+					new DateTime($from_date),
 					new DateInterval('P1D'),
-					new DateTime(date('Y-m-d H:i:s', strtotime($enabled_dates[$x][1] . ' +1 day')))
+					(new DateTime($to_date))->modify('+1 day')
 				);
 								
 				foreach ($period as $key => $value)
