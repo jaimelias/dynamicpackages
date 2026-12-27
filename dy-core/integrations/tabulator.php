@@ -42,7 +42,7 @@ if (!function_exists('dy_table')) {
         wp_enqueue_style('dy-table-adapter', $url . 'css/dy-table.css', ['dy-tabulator'], (string) filemtime($dir . '/css/dy-table.css'));
         wp_register_script('dy-tabulator', $tabulator . 'js/tabulator.min.js', [], '6.3.1', true);
         wp_register_script('dy-table-formulas', $formula, [], '2.6.0', true);
-        // Isolate the pinned formula engine from the one used by legacy grids.
+        // Preserve any HyperFormula instance loaded by another plugin.
         wp_add_inline_script('dy-table-formulas', 'window.dyTablePreviousFormula = window.HyperFormula; window.HyperFormula = undefined;', 'before');
         wp_add_inline_script('dy-table-formulas', 'window.dyTableFormulaEngine = window.HyperFormula?.HyperFormula ?? window.HyperFormula; window.HyperFormula = window.dyTablePreviousFormula; delete window.dyTablePreviousFormula;', 'after');
         wp_enqueue_script('dy-table-adapter', $url . 'js/dy-table.js', ['dy-tabulator', 'dy-table-formulas', 'picker-date-js'], (string) filemtime($dir . '/js/dy-table.js'), true);

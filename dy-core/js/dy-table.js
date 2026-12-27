@@ -117,7 +117,7 @@
         if (!rows.some(row => row.some(isFormula))) return rows;
         if (!window.dyTableFormulaEngine) return null;
 
-        // The previous editor saved the calculated values returned by Handsontable.getData().
+        // Preserve the stored row format by saving calculated values instead of formulas.
         let engine;
         try {
             engine = window.dyTableFormulaEngine.buildFromArray(rows, {licenseKey: 'gpl-v3'});

@@ -29,7 +29,7 @@ class Dy_Core_Init {
         new dy_errors();
         new DY_SendGrid();
         new Dynamic_Sitemap();
-        new Dynamic_Core_Admin($version);
+        new Dynamic_Core_Admin();
         new Dynamic_Core_Public($version);  
         new Dynamic_Core_WP_JSON();
         new Dynamic_Core_Providers();
@@ -75,7 +75,6 @@ class Dy_Core_Init {
         require_once $plugin_dir_path . 'integrations/cloudflare-browser-run.php';
         require_once $plugin_dir_path . 'integrations/cloudflare-turnstile.php';
         require_once $plugin_dir_path . 'integrations/sitemap.php';
-        require_once $plugin_dir_path . 'integrations/handsontable.php';
         require_once $plugin_dir_path . 'integrations/parsedown.php';
         
         //core endpoints

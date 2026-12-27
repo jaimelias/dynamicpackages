@@ -5,9 +5,8 @@ if ( !defined( 'WPINC' ) ) exit;
 #[AllowDynamicProperties]
 class Dynamic_Core_Admin {
     
-    public function __construct(int|string $version)
+    public function __construct()
     {
-		$this->version = $version;
         $this->plugin_name = 'Dynamic Core';
         $this->slug = 'dy-core';
         $this->setting_id = 'dy_core_settings';
@@ -53,12 +52,8 @@ class Dynamic_Core_Admin {
 		{
 			load_picker_scripts($this->plugin_dir_url_file, $this->plugin_dir);
 		}
-
-		wp_enqueue_script( 'hyperFormula', 'https://cdn.jsdelivr.net/npm/hyperformula/dist/hyperformula.full.min.js', ['jquery'], '2.6.0', true );
-		wp_enqueue_script( 'handsontableJS', 'https://cdn.jsdelivr.net/npm/handsontable/dist/handsontable.full.min.js', ['jquery', 'hyperFormula'], '14', true );
-		wp_enqueue_script( 'hot', $this->plugin_dir_url_file . 'js/hot.js', ['jquery', 'handsontableJS'], $this->version, true );
-
 	}
+
 	public function enqueue_styles()
 	{
 		global $dy_load_picker_scripts;
@@ -67,8 +62,6 @@ class Dynamic_Core_Admin {
 		{
 			load_picker_styles($this->plugin_dir_url_file);
 		}
-
-		wp_enqueue_style( 'handsontableCss', $this->plugin_dir_url_file . 'css/handsontable.full.min.css', [], '14', 'all' );
 	}
 
     public function args()
