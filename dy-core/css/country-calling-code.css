@@ -1,0 +1,211 @@
+.dy-phone {
+	container: dy-phone / inline-size;
+	position: relative;
+	display: grid;
+	grid-template-columns: min(8.25em, 56%) minmax(0, 1fr);
+	align-items: start;
+}
+.dy-calling-code {
+	--prefix-space: 2.9em;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+/* Overlay the flag and arrow on the themed input. Field errors get their own row. */
+.dy-calling-code input.countryCallingCode,
+.dy-calling-label,
+.dy-calling-code::after {
+	grid-area: 1 / 1;
+}
+.dy-calling-code input.countryCallingCode {
+	min-inline-size: 0;
+	padding-inline-end: 1.35em;
+	caret-color: transparent;
+	cursor: pointer;
+	font-variant-numeric: tabular-nums;
+}
+.dy-calling-code input.countryCallingCode:not(:placeholder-shown) {
+	padding-inline-start: var(--prefix-space);
+}
+.dy-calling-label,
+.dy-calling-code::after {
+	z-index: 1;
+	align-self: center;
+	pointer-events: none;
+}
+.dy-calling-label {
+	inline-size: var(--prefix-space);
+	text-align: end;
+	white-space: nowrap;
+}
+.dy-calling-label[data-flag]::before {
+	content: attr(data-flag);
+	margin-inline-end: .25em;
+}
+/* Leave room for all six digits even inside a narrow form column. */
+@container dy-phone (width < 15em) {
+	.dy-calling-code {
+		--prefix-space: 1em;
+	}
+	.dy-calling-label[data-flag]::before {
+		display: none;
+	}
+}
+.dy-calling-code::after {
+	content: "";
+	justify-self: end;
+	margin-inline-end: .55em;
+	inline-size: .45em;
+	block-size: .45em;
+	border: solid currentColor;
+	border-width: 0 2px 2px 0;
+	transform: translateY(-25%) rotate(45deg);
+}
+.dy-calling-code:has([aria-expanded="true"])::after {
+	transform: translateY(25%) rotate(225deg);
+}
+.dy-calling-choice {
+	position: absolute;
+	clip-path: inset(50%);
+	overflow: hidden;
+	inline-size: 1px;
+	block-size: 1px;
+}
+.dy-calling-picker[hidden], .dy-calling-picker [hidden] {
+	display: none;
+}
+.dy-calling-picker {
+	container: dy-calling-picker / inline-size;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	position: absolute;
+	z-index: 100;
+	inset: 100% 0 auto;
+	margin: 6px 0;
+	padding: 0;
+	background: #fff;
+	color: #263445;
+	border: 1px solid #c7cfd7;
+	border-radius: 6px;
+	box-shadow: 0 6px 20px #102e4c29;
+}
+.dy-calling-picker[data-above] {
+	inset: auto 0 100%;
+}
+@supports (position-area: block-end) {
+	.dy-calling-picker[popover] {
+		position: fixed;
+		inset: auto;
+		inline-size: anchor-size(inline);
+		position-area: block-end;
+		position-try-fallbacks: flip-block;
+	}
+	.dy-calling-picker[popover][data-above] {
+		position-area: block-start;
+	}
+}
+.dy-calling-search {
+	display: flex;
+	align-items: center;
+	flex: none;
+	gap: .5em;
+	padding-inline-start: .75em;
+	border-bottom: 1px solid #d4dae1;
+}
+.dy-calling-search svg {
+	flex: none;
+}
+.dy-calling-search input[type=text] {
+	flex: 1;
+	min-inline-size: 0;
+	min-block-size: 48px;
+	font-size: max(1rem, 1em);
+	background: transparent;
+	color: inherit;
+	border: 0;
+	padding: 0;
+}
+.dy-calling-search input[type=text]:focus-visible {
+	outline: 2px solid #075ca8;
+	outline-offset: -2px;
+}
+.dy-calling-picker button {
+	min-inline-size: 48px;
+	min-block-size: 48px;
+	border: 0;
+	background: transparent;
+	color: #075ca8;
+	cursor: pointer;
+}
+.dy-calling-search button {
+	font-size: 1.4em;
+}
+.dy-calling-picker [role="listbox"] {
+	position: relative;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	overflow: auto;
+	overscroll-behavior: contain;
+	max-block-size: 15rem;
+}
+.dy-calling-picker [role="option"] {
+	box-sizing: border-box;
+	display: grid;
+	grid-template-columns: 1.5em minmax(0, 1fr) 1.8em 4.75em 1em;
+	align-items: center;
+	gap: .5em;
+	min-block-size: 48px;
+	padding: .4em .65em;
+	margin: 0;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+.dy-calling-picker [role="option"] span:first-child {
+	font-size: 1.25em;
+}
+.dy-calling-picker [role="option"] span:nth-child(3) {
+	color: #546579;
+	font-size: .85em;
+}
+.dy-calling-picker [role="option"] span:last-child {
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	white-space: nowrap;
+}
+/* Stack the ISO code below the name when the phone row is narrow. */
+@container dy-calling-picker (width < 21em) {
+	.dy-calling-picker [role="option"] {
+		grid-template-columns: 1.5em minmax(0, 1fr) max-content 1em;
+		gap: 0 .4em;
+		padding-inline: .5em;
+	}
+	.dy-calling-picker [role="option"] span:nth-child(3) {
+		grid-area: 2 / 2;
+	}
+	.dy-calling-picker [role="option"] span:first-child,
+	.dy-calling-picker [role="option"] span:last-child,
+	.dy-calling-picker [role="option"]::after {
+		grid-row: 1 / 3;
+	}
+}
+.dy-calling-picker [role="option"]:hover {
+	background: #f0f4f8;
+}
+.dy-calling-picker [role="option"][aria-selected="true"] {
+	background: #e6f2ff;
+	color: #075ca8;
+	font-weight: 600;
+}
+.dy-calling-picker [aria-selected="true"]::after {
+	content: "✓";
+}
+.dy-calling-picker [data-active] {
+	outline: 2px solid #075ca8;
+	outline-offset: -2px;
+}
+.dy-calling-picker [role="status"]:not(:empty) {
+	padding: 1em;
+	text-align: center;
+}

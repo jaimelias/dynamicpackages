@@ -3,18 +3,30 @@
 const storeFieldNames = ['first_name', 'lastname', 'country_calling_code', 'phone', 'email', 'repeat_email', 'country', 'city', 'address'];
 const storeFieldNameSet = new Set(storeFieldNames);
 
+// A blocked or full session store must not prevent form use or submission.
+const dyFormSession = {
+    get(key) {
+        try {
+            return sessionStorage.getItem(key);
+        } catch {
+            return null;
+        }
+    },
+    set(key, value) {
+        try {
+            if (value === null) sessionStorage.removeItem(key);
+            else sessionStorage.setItem(key, value);
+        } catch {
+            // The current form still holds the value.
+        }
+    }
+};
+
 //refresh page to removed disabled button
 window.addEventListener('pageshow', event =>  {
-    const historyTraversal = event.persisted;
-
-
-    if(typeof Storage !== 'undefined')
-    {
-        if ( historyTraversal && sessionStorage.getItem('last_form_submit_url') === window.location.href ) 
-        {
-            sessionStorage.removeItem('last_form_submit_url');
-            window.location.reload();
-        }
+    if (event.persisted && dyFormSession.get('last_form_submit_url') === window.location.href) {
+        dyFormSession.set('last_form_submit_url', null);
+        window.location.reload();
     }
 
 });
@@ -173,7 +185,7 @@ const formToArray = thisForm => {
          data.push({ name, value });
      });
  
-     thisForm.find(':disabled').each(function () { 
+     thisForm.find(':disabled[name]').each(function () {
         const {name, value} = this;
 
          data.push({ name, value });
@@ -254,10 +266,7 @@ const handleSubmitButton = thisForm => {
 
     jQuery(thisForm).find('button').prop('disabled', true);
 
-    if(typeof Storage !== 'undefined')
-    {
-        sessionStorage.setItem('last_form_submit_url', window.location.href);
-    }
+    dyFormSession.set('last_form_submit_url', window.location.href);
     
 };
 
@@ -413,20 +422,18 @@ const createFormSubmit = async form => {
 	let action = atob(form.attr('data-action'));  
     const hasEmail = formFields.some(i => i.name === 'email');
 
-    const isStorageAvailable = typeof Storage !== 'undefined';
-
     if(method === 'post' && hasEmail)
     {
         //lang param
         formFields.push({name: 'lang', value: lang});
 
-        //store contact fields in sesstionStorage
+        // Store contact fields in sessionStorage.
         formFields.forEach(o => {
             const {name, value} = o;
     
-            if(storeFieldNameSet.has(name) && isStorageAvailable)
+            if(storeFieldNameSet.has(name))
             {
-                sessionStorage.setItem(name, value);
+                dyFormSession.set(name, value);
             }
         });
 
@@ -511,12 +518,15 @@ const storePopulate = () => {
                 
                 formFields.forEach(i => {
                     const name = i.name;
-                    const value = sessionStorage.getItem(name);
+                    if (!storeFieldNameSet.has(name)) return;
                     const field = thisForm.find('[name="'+name+'"]');
+                    // The picker restores the prefix and ISO together after its options load.
+                    if (field.is('input.countryCallingCode')) return;
+                    const value = dyFormSession.get(name);
                     const tag = field.prop('tagName');
                     const type = field.attr('type');
                     
-                    if(value && storeFieldNameSet.has(name))
+                    if(value)
                     {
                         if(tag == 'INPUT')
                         {

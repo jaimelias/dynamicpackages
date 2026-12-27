@@ -388,7 +388,8 @@ const checkoutFormSubmit = async () => {
 	if (thisForm.attr('data-availability-blocked') === 'true' || thisForm.attr('aria-busy') === 'true') return false;
 	const invalids = dyPackageFormFeedback.get(thisForm[0]).report();
 	if (invalids.length > 0) {
-		if (['country', 'country_calling_code'].some(name => invalids.includes(name) && !thisForm.find('[name="' + name + '"]').val())) {
+		// A browser can autofill the prefix before its directory has loaded.
+		if (invalids.includes('country_calling_code') || (invalids.includes('country') && !thisForm.find('[name="country"]').val())) {
 			countryDropdown();
 		}
 		return false;

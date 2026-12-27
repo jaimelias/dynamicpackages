@@ -107,7 +107,8 @@ class Dynamic_Core_Public {
         
         if(isset($dy_load_request_form_utilities_scripts))
         {
-            wp_enqueue_script('dy-core-request-form-utilities', $this->plugin_dir_url_file . 'js/request-form-utilities.js', ['jquery', 'landing-cookies'], $this->version, false);
+            wp_enqueue_script('dy-core-calling-code', $this->plugin_dir_url_file . 'js/country-calling-code.js', ['dy-core-utilities'], $this->version, true);
+            wp_enqueue_script('dy-core-request-form-utilities', $this->plugin_dir_url_file . 'js/request-form-utilities.js', ['jquery', 'dy-core-calling-code'], $this->version, true);
         }
     }
 
@@ -115,13 +116,16 @@ class Dynamic_Core_Public {
     public function enqueue_styles()
     {
         global $dy_load_picker_scripts;
+        global $dy_load_request_form_utilities_scripts;
 
         if(isset($dy_load_picker_scripts))
         {
             load_picker_styles($this->plugin_dir_url_file);
         }
 
-        
+        if (isset($dy_load_request_form_utilities_scripts)) {
+            wp_enqueue_style('dy-core-calling-code', $this->plugin_dir_url_file . 'css/country-calling-code.css', [], $this->version);
+        }
     }
 
     public function sentry()

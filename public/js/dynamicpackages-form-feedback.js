@@ -71,7 +71,7 @@ const bindPackageFormFeedback = (form, getInvalidNames, summaryMessage, getMessa
 		report: () => { attempted = true; const invalids = getInvalidNames(); render(invalids, true); return invalids; },
 		refresh: () => { syncRequired(); if (attempted) render(getInvalidNames()); }
 	};
-	form.on('input change', 'input, select, textarea', controller.refresh);
+	form.on('input change', 'input[name], select[name], textarea[name]', controller.refresh);
 	syncRequired();
 	dyPackageFormFeedback.set(element, controller);
 	return controller;
