@@ -58,6 +58,17 @@ const createCallingCodePicker = (field, languages, retry) => {
 	let results = [];
 	let active = -1;
 
+	// Chrome can pair the filter with the next phone input even with autocomplete off.
+	// Give it a separate form owner without moving the combobox out of the picker.
+	const filterForm = document.createElement('form');
+	filterForm.id = `${panel.id}-filter`;
+	filterForm.hidden = true;
+	filterForm.autocomplete = 'off';
+	filterForm.addEventListener('submit', event => event.preventDefault());
+	field.form.after(filterForm);
+	search.setAttribute('form', filterForm.id);
+	search.inputMode = 'search';
+
 	const display = country => {
 		selected = country;
 		field.value = country?.digits || '';
