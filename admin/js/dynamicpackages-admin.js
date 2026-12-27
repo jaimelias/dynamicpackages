@@ -341,7 +341,7 @@ const handlePackageType = () => {
 const handleMinMaxPax = () => {
 
 
-	const disabledOptions = [];
+	const disabledOptions = new Set();
 
 	jQuery('#package_min_persons').each(function(){
 
@@ -355,7 +355,7 @@ const handleMinMaxPax = () => {
 
 			if(minFieldValue >= optionValue)
 			{
-				disabledOptions.push(optionValue);
+				disabledOptions.add(optionValue);
 			}
 		});
 
@@ -374,7 +374,7 @@ const handleMinMaxPax = () => {
 			const thisOption = jQuery(this);
 			const optionValue = parseInt(jQuery(thisOption).val());
 
-			if(disabledOptions.includes(optionValue))
+			if(disabledOptions.has(optionValue))
 			{
 				jQuery(thisOption).prop('selected', false).prop('disabled', true);
 			}

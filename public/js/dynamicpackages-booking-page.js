@@ -279,7 +279,8 @@ const updateGatewayChoices = (total, initial = false) => {
 
 // Only the selected extras change in the browser. Keep the server's package prices intact.
 const withSelectedAddOns = (pricing, ids) => {
-	const selected = pricing.add_ons.filter(item => ids.includes(Number(item.id)));
+	const selectedIds = new Set(ids);
+	const selected = pricing.add_ons.filter(item => selectedIds.has(Number(item.id)));
 	const extra = selected.reduce((sum, item) => sum + Number(item.price) * pricing.guest_count, 0);
 	const cents = checkoutCents(extra);
 	return {

@@ -1,5 +1,7 @@
 
+// Dynamic Aviation calls storeFieldNames.includes() when submitting estimates.
 const storeFieldNames = ['first_name', 'lastname', 'country_calling_code', 'phone', 'email', 'repeat_email', 'country', 'city', 'address'];
+const storeFieldNameSet = new Set(storeFieldNames);
 
 //refresh page to removed disabled button
 window.addEventListener('pageshow', event =>  {
@@ -111,7 +113,7 @@ const showDyFormErrors = (form, names, message) => {
     const invalidNames = new Set(names);
     const controls = [...element.querySelectorAll('input, select, textarea')];
     let summary = element.querySelector('.dy-form-errors');
-    const labels = [];
+    const labels = new Set();
     let firstInvalid;
 
     controls.forEach(control => {
@@ -123,7 +125,7 @@ const showDyFormErrors = (form, names, message) => {
             descriptions.push(errorId);
             const label = control.labels?.[0]?.textContent.trim().replace(/\s+/g, ' ')
                 || control.getAttribute('aria-label') || control.name;
-            if (!labels.includes(label)) labels.push(label);
+            labels.add(label);
             if (!firstInvalid && !control.disabled && control.getClientRects().length) firstInvalid = control;
         } else if (control.getAttribute('aria-describedby')?.split(/\s+/).includes(errorId)) {
             control.removeAttribute('aria-invalid');
@@ -144,7 +146,7 @@ const showDyFormErrors = (form, names, message) => {
         summary.tabIndex = -1;
         element.prepend(summary);
     }
-    summary.textContent = `${message}: ${labels.join(', ')}`;
+    summary.textContent = `${message}: ${[...labels].join(', ')}`;
     (firstInvalid || summary).focus();
 };
 
@@ -422,7 +424,7 @@ const createFormSubmit = async form => {
         formFields.forEach(o => {
             const {name, value} = o;
     
-            if(storeFieldNames.includes(name) && isStorageAvailable)
+            if(storeFieldNameSet.has(name) && isStorageAvailable)
             {
                 sessionStorage.setItem(name, value);
             }
@@ -514,7 +516,7 @@ const storePopulate = () => {
                     const tag = field.prop('tagName');
                     const type = field.attr('type');
                     
-                    if(value && storeFieldNames.includes(name))
+                    if(value && storeFieldNameSet.has(name))
                     {
                         if(tag == 'INPUT')
                         {
