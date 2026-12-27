@@ -429,18 +429,8 @@ const createFormSubmit = async form => {
 
         formFields.forEach(({name, value}) => {
             if (!storeFieldNameSet.has(name)) return;
-            if (name === 'country_calling_code') {
-                const field = form.find(`.countryCallingCode[name="${name}"]`)[0];
-                if (field?.tagName === 'INPUT') return;
-                if (field?.tagName === 'SELECT') {
-                    // Older selects cache only the ISO. Complete the pair only if it still matches.
-                    const iso = dyFormSession.get(`${name}_iso`);
-                    const matches = iso && Array.from(field.options).some(option =>
-                        option.dataset.country === iso && option.value === value
-                    );
-                    if (!matches) return;
-                }
-            }
+            // The picker caches the prefix and ISO together, even if this form holds an older choice.
+            if (name === 'country_calling_code' && form.find(`.countryCallingCode[name="${name}"]`).length) return;
             dyFormSession.set(name, value);
         });
 
@@ -529,8 +519,8 @@ const storePopulate = () => {
                     const field = thisForm.find('[name="'+name+'"]');
                     // The directory restores these fields. Setting an unloaded select's
                     // value deselects its placeholder and drops the field from serializeArray().
-                    if (field.is('input.countryCallingCode')
-                        || (field.is('select.countryCallingCode, select.countrylist') && field[0].options.length <= 1)) return;
+                    if (field.is('.countryCallingCode')
+                        || (field.is('select.countrylist') && field[0].options.length <= 1)) return;
                     const value = dyFormSession.get(name);
                     const tag = field.prop('tagName');
                     const type = field.attr('type');

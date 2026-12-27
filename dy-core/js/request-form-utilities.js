@@ -50,8 +50,7 @@ const fixInputSpecialTypes = () => {
 
 }; 
 
-// Check again when the request resolves in case another response already filled the select.
-const emptyCountrySelects = selector => jQuery(selector).filter((_, field) => field.options.length <= 1);
+const emptyCountryLists = () => jQuery('select.countrylist').filter((_, field) => field.options.length <= 1);
 
 const countryRequests = new Map();
 const callingCodePickers = new WeakMap();
@@ -79,8 +78,8 @@ const fetchCountryCodes = async (lang, attempt = 0) => {
 
 const countryDropdown = () => {
 	const inputs = document.querySelectorAll('input.countryCallingCode');
-	const selects = emptyCountrySelects('select.countrylist, select.countryCallingCode');
-	if (!inputs.length && !selects.length) return;
+	const lists = emptyCountryLists();
+	if (!inputs.length && !lists.length) return;
 
 	// Share the in-flight request and decoded directory. The endpoint handles browser caching.
 	const lang = countryLanguages.includes(dyCoreArgs.lang) ? dyCoreArgs.lang : 'en';
@@ -98,78 +97,25 @@ const countryDropdown = () => {
 		}
 		callingCodePickers.get(field).load(request);
 	});
-	if (selects.length) request.then(data => {
-		renderCountryCodes({className: 'countrylist', data});
-		renderCountryCodes({className: 'countryCallingCode', data});
-	});
+	if (lists.length) request.then(renderCountryLists);
 	return request;
 };
 
+const renderCountryLists = countries => {
+	if (!countries.length) return;
 
-const renderCountryCodes = ({className, data}) => {
-	const fields = emptyCountrySelects(`select.${className}`);
-	if (!fields.length || !data.length) return;
-
-	fields.each(function() {
-		
-		const field = jQuery(this);
-		const name = jQuery(field).attr('name');
-		const hasCountryCallingCodes = jQuery(field).hasClass('countryCallingCode');
-
-		data.forEach(({iso, name, prefix, flag, digits}) => {
-			const label = hasCountryCallingCodes ? `${name} ${flag} +${prefix}` : `${name} ${flag}`;
-			const option = new Option(label, hasCountryCallingCodes ? digits : iso);
-			if (hasCountryCallingCodes) option.dataset.country = iso;
-			this.add(option);
-		});
-
-		const countryKey = `${name}_iso`;
-		if (hasCountryCallingCodes) {
-			const placeholder = this.options[0];
-			let selectedCountry;
-
-			field.on('change blur', () => {
-				if (this.selectedIndex <= 0) return;
-
-				// Several countries can share a calling code. Keep the exact option.
-				selectedCountry = this.options[this.selectedIndex];
-				placeholder.value = selectedCountry.value;
-				placeholder.text = selectedCountry.text.split(' ').slice(-2).join(' ');
-				placeholder.selected = true;
-
-				dyFormSession.set(name, selectedCountry.value);
-				dyFormSession.set(countryKey, selectedCountry.dataset.country);
-			});
-
-			field.on('mousedown', () => {
-				if (!selectedCountry || !placeholder.selected) return;
-				placeholder.value = '';
-				placeholder.text = '--';
-				selectedCountry.selected = true;
-				selectedCountry = null;
-			});
+	// Recheck after loading so concurrent requests cannot duplicate the options.
+	emptyCountryLists().each(function() {
+		for (const {iso, name, flag} of countries) {
+			this.add(new Option(`${name} ${flag}`, iso));
 		}
 
-		const storedValue = dyFormSession.get(name);
+		const storedValue = dyFormSession.get(this.name);
 		if (!storedValue) return;
-
-		let matches = field.find('option').filter((_, option) => option.value === storedValue);
-		if (hasCountryCallingCodes && matches.length > 1) {
-			const country = dyFormSession.get(countryKey);
-			matches = matches.filter((_, option) => option.dataset.country === country);
-			if (!matches.length) {
-				// A previously saved number alone cannot identify the flag.
-				this.options[0].value = storedValue;
-				this.options[0].text = `+${storedValue}`;
-				this.selectedIndex = 0;
-				field.trigger('change');
-				return;
-			}
-		}
-		matches.prop('selected', true).trigger('change');
+		jQuery(this).find('option').filter((_, option) => option.value === storedValue)
+			.prop('selected', true).trigger('change');
 	});
-}
-
+};
 
 const isValidValue = ({ name, value, thisForm }) => {
 	if (!value) {
@@ -187,7 +133,7 @@ const isValidValue = ({ name, value, thisForm }) => {
 		return isEmail(value) && value === jQuery(thisForm).find('input[name="email"]').val();
 		case 'country_calling_code': {
 			const field = jQuery(thisForm).find('input.countryCallingCode')[0];
-			return field ? callingCodePickers.get(field)?.isValid(value) === true : isNumber(value) && parseInt(value) >= 1;
+			return callingCodePickers.get(field)?.isValid(value) === true;
 		}
 	  case 'inquiry':
 		return !isSpam(value);
