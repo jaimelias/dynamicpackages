@@ -9,7 +9,7 @@ const fixInputSpecialTypes = () => {
 
 
 	//fixes paste unwanted numbers in number input
-	jQuery('input[type="number"]').bind('paste', function(e) {
+	jQuery('input[type="number"]').on('paste', function(e) {
 		
 		e.preventDefault()
 
@@ -137,6 +137,7 @@ const renderCountryCodes = ({className, data}) => {
 				placeholder.text = selectedCountry.text.split(' ').slice(-2).join(' ');
 				placeholder.selected = true;
 
+				dyFormSession.set(name, selectedCountry.value);
 				dyFormSession.set(countryKey, selectedCountry.dataset.country);
 			});
 
@@ -161,6 +162,7 @@ const renderCountryCodes = ({className, data}) => {
 				this.options[0].value = storedValue;
 				this.options[0].text = `+${storedValue}`;
 				this.selectedIndex = 0;
+				field.trigger('change');
 				return;
 			}
 		}

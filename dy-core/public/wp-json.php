@@ -99,8 +99,14 @@ class Dynamic_Core_WP_JSON
 		
 		$post = get_post($dy_id);
 
+		// A general Aviation quote uses its page ID until an aircraft is selected.
+		$aviation_estimate = $dy_request === 'estimate_request'
+			&& class_exists('Dynamic_Aviation_Submit', false)
+			&& $post instanceof WP_Post
+			&& in_array($post->post_type, ['aircrafts', 'page'], true);
+
 		$is_readable = $post instanceof WP_Post
-			&& (in_array($post->post_type, ['packages', 'aircrafts'], true) || $dy_request === 'contact')
+			&& (in_array($post->post_type, ['packages', 'aircrafts'], true) || $dy_request === 'contact' || $aviation_estimate)
 			&& (
 				is_post_publicly_viewable($post)
 				|| current_user_can('read_post', $dy_id)
@@ -117,9 +123,14 @@ class Dynamic_Core_WP_JSON
 			);
 		}
 
-		$all_dy_request_types = dy_utilities::all_dy_request_types();
+		$all_dy_request_types = [];
+		if (class_exists('dy_utilities')) {
+			$all_dy_request_types = dy_utilities::all_dy_request_types();
+		} elseif ($aviation_estimate) {
+			$all_dy_request_types = apply_filters('all_dy_request_types', ['estimate_request']);
+		}
 
-		if(!in_array($dy_request, $all_dy_request_types, true)) {
+		if (!is_array($all_dy_request_types) || !in_array($dy_request, $all_dy_request_types, true)) {
 			return $this->rest_response(
 				[
 					'code'    => 'invalid_dy_request',

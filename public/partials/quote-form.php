@@ -165,7 +165,7 @@
 											autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done">
 										<button type="button" aria-label="<?php echo esc_attr__('Clear search', 'dynamicpackages'); ?>" hidden>&times;</button>
 									</div>
-									<ul id="<?php echo esc_attr($calling_code_picker . '-list'); ?>" role="listbox"
+									<ul class="list-style-none" id="<?php echo esc_attr($calling_code_picker . '-list'); ?>" role="listbox"
 										aria-label="<?php echo esc_attr__('Countries and calling codes', 'dynamicpackages'); ?>"></ul>
 									<div role="status"
 										data-loading="<?php echo esc_attr__('Loading countries…', 'dynamicpackages'); ?>"

@@ -427,14 +427,21 @@ const createFormSubmit = async form => {
         //lang param
         formFields.push({name: 'lang', value: lang});
 
-        // Store contact fields in sessionStorage.
-        formFields.forEach(o => {
-            const {name, value} = o;
-    
-            if(storeFieldNameSet.has(name))
-            {
-                dyFormSession.set(name, value);
+        formFields.forEach(({name, value}) => {
+            if (!storeFieldNameSet.has(name)) return;
+            if (name === 'country_calling_code') {
+                const field = form.find(`.countryCallingCode[name="${name}"]`)[0];
+                if (field?.tagName === 'INPUT') return;
+                if (field?.tagName === 'SELECT') {
+                    // Older selects cache only the ISO. Complete the pair only if it still matches.
+                    const iso = dyFormSession.get(`${name}_iso`);
+                    const matches = iso && Array.from(field.options).some(option =>
+                        option.dataset.country === iso && option.value === value
+                    );
+                    if (!matches) return;
+                }
             }
+            dyFormSession.set(name, value);
         });
 
         if (hasTurnstileWidgets()) {
@@ -520,8 +527,10 @@ const storePopulate = () => {
                     const name = i.name;
                     if (!storeFieldNameSet.has(name)) return;
                     const field = thisForm.find('[name="'+name+'"]');
-                    // The picker restores the prefix and ISO together after its options load.
-                    if (field.is('input.countryCallingCode')) return;
+                    // The directory restores these fields. Setting an unloaded select's
+                    // value deselects its placeholder and drops the field from serializeArray().
+                    if (field.is('input.countryCallingCode')
+                        || (field.is('select.countryCallingCode, select.countrylist') && field[0].options.length <= 1)) return;
                     const value = dyFormSession.get(name);
                     const tag = field.prop('tagName');
                     const type = field.attr('type');
