@@ -125,18 +125,9 @@
 					id="ExpYear"
 					class="bottom-20"
 					autocomplete="section-payment cc-exp-year"
+					data-timezone="<?php echo esc_attr(wp_timezone_string()); ?>"
 				>
 					<option value="">--</option>
-
-					<?php
-					$current_year = (int) wp_date('Y');
-
-					for($year = $current_year; $year < $current_year + 10; $year++) :
-					?>
-						<option value="<?php echo esc_attr($year); ?>">
-							<?php echo esc_html($year); ?>
-						</option>
-					<?php endfor; ?>
 				</select>
 			</div>
 

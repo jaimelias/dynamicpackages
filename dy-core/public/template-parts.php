@@ -139,6 +139,8 @@ class Dynamic_Core_Public {
         global $post;
 
         $site_time = get_site_time();
+        // Cached pages get the current time from the uncached dy-core/args endpoint.
+        unset($site_time['site_timestamp']);
 
         $args = array(
             'homeUrl' => home_url(),

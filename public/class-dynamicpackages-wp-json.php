@@ -8,6 +8,11 @@ class Dynamicpackages_WP_JSON
 	function __construct()
 	{
 		add_action('rest_api_init', [$this, 'register_rest_routes_disabled_dates']);
+		add_filter('dy_core_wp_json_args', static function (array $args): array {
+			// Match the card validator's WordPress timezone, including manual and fractional offsets.
+			$args['package_utc_offset'] = wp_date('P');
+			return $args;
+		});
 	}
 
 	public function register_rest_routes_disabled_dates()

@@ -78,14 +78,13 @@ class Dynamicpackages_LD_JSON
 
 		if (!$is_valid) return $arr;
 
-		// base offers (mutated per context)
+		// Only dated events have a known price cutoff.
 		$offers = [
 			'@type' => 'Offer',
 			'priceCurrency' => 'USD',
 			'price' => $starting_at,
 			'url' => $url,
 			'availability' => 'https://schema.org/InStock',
-			'validFrom' => esc_html(date('Y-m-d', dy_strtotime('now')))
 		];
 
 		$offers['hasMerchantReturnPolicy'] = [
@@ -128,10 +127,7 @@ class Dynamicpackages_LD_JSON
 				$product['aggregateRating'] = $aggregateRating;
 			}
 
-			// product-specific price validity
-			$offers_product = $offers;
-			$offers_product['priceValidUntil'] = date('Y-m-d', strtotime('+1 year'));
-			$product['offers'] = $offers_product;
+			$product['offers'] = $offers;
 
 			foreach ($this->reviews->get_comments($post->ID) as $comment) {
 				$product['review'][] = [

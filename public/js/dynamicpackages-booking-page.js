@@ -1,23 +1,85 @@
 
 
 jQuery(() => {
+	const syncCardYears = bindCardYears();
 	bindPackageCheckoutForm();
 	selectGateway();
 	addOnsCalc();
-	reValidateDate();
+	reValidateDate(syncCardYears);
 	bindAuthorizedLink();
 });
 
+const cardExpiryYear = (timestamp, timeZone, siteOffset) => {
+	// WordPress also accepts fixed offsets, which older Intl implementations reject.
+	const pattern = /^([+-])(\d{2}):(\d{2})$/;
+	let offset = pattern.exec(timeZone);
+	if (!offset) {
+		try {
+			return Number(new Intl.DateTimeFormat('en-US', {timeZone, year: 'numeric'}).format(timestamp));
+		} catch {
+			// The browser may lack the site's timezone data.
+			offset = pattern.exec(siteOffset);
+		}
+	}
+	if (!offset) return new Date(timestamp).getUTCFullYear();
+	const minutes = (Number(offset[2]) * 60 + Number(offset[3])) * (offset[1] === '-' ? -1 : 1);
+	return new Date(timestamp + minutes * 60000).getUTCFullYear();
+};
+
+const bindCardYears = () => {
+	const select = document.querySelector('#dy_cc_form select[name="ExpYear"][data-timezone]');
+	if (!select) return;
+
+	const yearCount = 10;
+	let clockOffset = 0;
+	let siteOffset = dyCoreArgs.site_offset;
+	const refresh = () => {
+		const first = cardExpiryYear(Date.now() + clockOffset, select.dataset.timezone, siteOffset);
+		if (select.options[1]?.value === String(first) && select.options.length === yearCount + 1) return;
+
+		const selected = select.value;
+		// Defer a backward shift only while the selected year is still valid for validate_card().
+		const yearsAhead = Number(selected) - first;
+		if (yearsAhead >= yearCount && yearsAhead <= 20) return;
+		select.options.length = 1; // Keep the empty placeholder.
+		for (let year = first; year < first + yearCount; year++) {
+			const value = String(year);
+			select.add(new Option(value, value, false, value === selected));
+		}
+	};
+
+	// Populate before gateway selection, then correct the clock when /args arrives.
+	refresh();
+	select.addEventListener('focus', refresh);
+	window.addEventListener('pageshow', event => {
+		if (event.persisted) refresh();
+	});
+	return (args, requestedAt) => {
+		if (!Number.isFinite(args?.site_timestamp) || args.site_timestamp <= 0) return;
+		const receivedAt = Date.now();
+		// A server reading within the request window is consistent with the device clock.
+		clockOffset = args.site_timestamp >= requestedAt && args.site_timestamp <= receivedAt
+			? 0 : args.site_timestamp - receivedAt;
+		siteOffset = args.package_utc_offset || args.site_offset || siteOffset;
+		refresh();
+	};
+};
+
 const localRegex = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
 
-const reValidateDate = async () => {
+const reValidateDate = async onSiteTime => {
     // Disables booking form if the date is also disabled by the API endpoint
 
 
 	const thisForm = jQuery('#dy_package_request_form');
+	const requestedAt = Date.now();
 
 	if (thisForm.attr('data-availability-forced') === 'true')
 	{
+		// Non-card gateways also render hidden card fields. Add-ons can enable a disabled card button.
+		if (onSiteTime && document.querySelector('#dy_payment_buttons button[data-type="card-on-site"]')) {
+			onSiteTime(await getNonce().catch(() => null), requestedAt);
+		}
 		return true;
 	}
 
@@ -64,7 +126,9 @@ const reValidateDate = async () => {
     try {
 
         const {wpJsonUrl, post_id} = dyCoreArgs;
-        const { site_timestamp, dy_nonce } = (await getNonce()) ?? {};
+        const args = await getNonce();
+        onSiteTime?.(args, requestedAt);
+        const { site_timestamp, dy_nonce } = args ?? {};
         const today = site_timestamp ? new Date(site_timestamp) : new Date();
 
 		const endpoint = new URL(`${wpJsonUrl}/dynamicpackages/disabled-dates/${post_id}`);
