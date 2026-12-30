@@ -12,8 +12,7 @@ glob_scan_max_depth = 12
 
 [permissions.workspace-filtered.filesystem.":workspace_roots"]
 "**/parsedown.php" = "deny"
-"**/jquery-3.6.1.slim.min.map" = "deny"
-"**/jquery-3.6.1.slim.min.js" = "deny"
+"**/jquery-4.1.0.slim.min.js" = "deny"
 "**/qrcode.min.js" = "deny"
 "**/handsontable.full.min.js" = "deny"
 "**/handsontable.full.min.css" = "deny"
