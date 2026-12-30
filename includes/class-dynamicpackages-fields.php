@@ -58,40 +58,32 @@ function package_field(string $name, null|int $the_id = null): string
             return $availability_overrides[$name];
         }
 
-        static $week_days = [];
-        static $languages = [];
+        static $local_fields = null;
+        if ($local_fields === null) {
+            $fields = [
+                'package_occupancy_chart',
+                'package_price_chart',
+                'package_min_persons',
+                'package_max_persons',
+                'package_disabled_dates',
+                'package_disabled_num',
+                'package_child_title',
+                'package_free',
+                'package_discount',
+                'package_increase_persons',
+                'package_disabled_dates_api',
+                'package_redirect_page'
+            ];
 
-        if(empty($week_days)) {
-            $week_days = dy_get_week_days_abbr() ?? [];
-        }
-
-        if(empty($languages)) {
-            $languages = get_languages() ?? [];
-        }
-
-        $fields_not_inherited_from_parent = [
-            'package_occupancy_chart',
-            'package_price_chart',
-            'package_min_persons',
-            'package_max_persons',
-            'package_disabled_dates',
-            'package_disabled_num',
-            'package_child_title',
-            'package_free',
-            'package_discount',
-            'package_increase_persons',
-            'package_disabled_dates_api',
-            'package_redirect_page'
-        ];
-
-        foreach ($week_days as $day) {
-            $fields_not_inherited_from_parent[] = "package_week_day_surcharge_$day";
-            $fields_not_inherited_from_parent[] = "package_day_$day";
-        }
-
-        foreach ($languages as $lang) {
-            $fields_not_inherited_from_parent[] = "package_child_title_$lang";
-            $fields_not_inherited_from_parent[] = "package_redirect_url_$lang";
+            foreach (dy_get_week_days_abbr() ?? [] as $day) {
+                $fields[] = "package_week_day_surcharge_$day";
+                $fields[] = "package_day_$day";
+            }
+            foreach (get_languages() ?? [] as $lang) {
+                $fields[] = "package_child_title_$lang";
+                $fields[] = "package_redirect_url_$lang";
+            }
+            $local_fields = array_fill_keys($fields, true);
         }
 
         global $post;
@@ -99,7 +91,7 @@ function package_field(string $name, null|int $the_id = null): string
         $is_child = $post instanceof WP_Post && $post->post_parent > 0;
         $parent_id = $is_child ? (int) $post->post_parent : 0;
 
-        if ($is_child && !in_array($name, $fields_not_inherited_from_parent, true)) {
+        if ($is_child && !isset($local_fields[$name])) {
             $the_id = $parent_id;
         }
 

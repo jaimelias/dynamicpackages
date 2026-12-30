@@ -237,6 +237,7 @@ class Dynamicpackages_Reviews
 		if(isset($polylang))
 		{
 			$translationIds = PLL()->model->post->get_translations($id);
+			$batches = [];
 			
 			foreach ( $translationIds as $key => $translationID )
 			{
@@ -246,11 +247,12 @@ class Dynamicpackages_Reviews
 
 					if($translatedPostComments)
 					{
-						$comments = [...$comments, ...$translatedPostComments];
+						$batches[] = $translatedPostComments;
 					}
 				}
 
-			}			
+			}
+			if ($batches) $comments = array_merge($comments, ...$batches);
 		}
 
         //store output in $cache
@@ -433,6 +435,7 @@ class Dynamicpackages_Reviews
 		if(!is_admin() && has_package() && isset($polylang))
 		{
 			$translationIds = PLL()->model->post->get_translations($post_ID);
+			$batches = [];
 			
 			foreach ( $translationIds as $key=>$translationID )
 			{
@@ -442,12 +445,12 @@ class Dynamicpackages_Reviews
 					
 					if ( $translatedPostComments )
 					{
-						$comments = [...$comments, ...$translatedPostComments];
-						
+						$batches[] = $translatedPostComments;
 					}
 				}
 			}
 			
+			if ($batches) $comments = array_merge($comments, ...$batches);
 			if ( count($translationIds) >1 ) {
 				usort($comments, array($this, 'ppl_sort_merged_comments'));
 			}

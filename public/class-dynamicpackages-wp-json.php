@@ -146,6 +146,7 @@ class Dynamicpackages_WP_JSON
 		}
 
 		$api_disabled_endpoint = package_field('package_disabled_dates_api', $the_id );
+		$api_disabled_lookup = [];
 		
 		if (filter_var($api_disabled_endpoint, FILTER_VALIDATE_URL) !== false)
 		{
@@ -164,6 +165,8 @@ class Dynamicpackages_WP_JSON
 				if (!is_string($date) || str_contains($date, "\0") || !is_valid_date($date)) {
 					return $error_fallback;
 				}
+				// Match the original API string exactly, including any time component.
+				$api_disabled_lookup[$date] = true;
 				[$year, $month, $day] = array_map('intval', explode('-', $date));
 				$disable['disable'][] = [$year, $month - 1, $day];
 			}
@@ -190,38 +193,12 @@ class Dynamicpackages_WP_JSON
 					(new DateTime($to_date))->modify('+1 day')
 				);
 								
-				foreach ($period as $key => $value)
-				{
+				foreach ($period as $value) {
 					$this_date = $value->format('Y-m-d H:i:s');
-					$valid_date = true;
-					
-					if(isset($api_disabled_dates))
-					{
-						if(is_array($api_disabled_dates))
-						{
-							if(in_array($this_date, $api_disabled_dates))
-							{
-								$valid_date = false;
-							}
-						}								
-					}
-					
-					if($valid_date)
-					{
-						$this_date = explode("-", $this_date);
-						$this_date = array_map('intval', $this_date);
-						$this_date = array_map(function($arr, $keys){
-							if($keys == 1)
-							{
-								$arr = $arr - 1;
-							}							
-							return $arr;
-						}, $this_date, array_keys($this_date));
-						
-						$this_date[] = 'inverted';
-						
-						$disable['disable'][] = $this_date;								
-					}
+					if (isset($api_disabled_lookup[$this_date])) continue;
+
+					[$year, $month, $day] = array_map('intval', explode('-', $this_date));
+					$disable['disable'][] = [$year, $month - 1, $day, 'inverted'];
 				}				
 			}			
 		}

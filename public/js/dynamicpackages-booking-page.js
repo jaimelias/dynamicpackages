@@ -322,8 +322,9 @@ const updateGatewayChoices = (total, initial = false) => {
 		!fallback && (min === undefined || (total >= Number(min) && total <= Number(max))));
 	const hasPayment = available.some(button => button.dataset.id !== 'estimate_request');
 	const choices = hasPayment ? available : buttons.filter(button => button.dataset.id === 'estimate_request');
+	const choiceSet = new Set(choices);
 	for (const button of buttons) {
-		button.disabled = button.hidden = !choices.includes(button);
+		button.disabled = button.hidden = !choiceSet.has(button);
 		button.classList.toggle('hidden', button.hidden);
 	}
 	const prompt = document.getElementById('dy_payment_prompt');

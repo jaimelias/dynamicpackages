@@ -233,7 +233,8 @@ class Dynamic_Core_Providers {
 		$term_ids = [];
 
 		foreach($terms as $term) {
-			if(in_array($term->term_id, $term_ids)) {
+			$term_id = (int) $term->term_id;
+			if (isset($term_ids[$term_id])) {
 				continue;
 			}
 
@@ -248,7 +249,7 @@ class Dynamic_Core_Providers {
 				'whatsapp'            => get_term_meta($term->term_id, self::META_WHATSAPP, true),
 			];
 
-			$term_ids[] = $term->term_id;
+			$term_ids[$term_id] = true;
 		}
 
 		return self::$cache[$cache_key] = $output;

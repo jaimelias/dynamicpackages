@@ -194,7 +194,12 @@ class Dynamicpackages_Taxonomy_Add_Ons
 		{
 			$output = '';
 			$terms = Dynamicpackages_Pricing::current()->add_ons;
-			$add_ons_arr = explode(',', (string) secure_cookie('dy_add_ons_' . get_dy_id()));
+			// Keep numeric matches such as "01" without truncating fractional or malformed IDs.
+			$id_key = static fn(int|string $id): int|string => is_numeric($id) && (int) $id == $id ? (int) $id : $id;
+			$selected_ids = [];
+			foreach (explode(',', (string) secure_cookie('dy_add_ons_' . get_dy_id())) as $id) {
+				$selected_ids[$id_key($id)] = true;
+			}
 			$addon_colspan = (!wp_is_mobile()) ? 2 : 1;
 
 			if(is_array($terms))
@@ -209,7 +214,7 @@ class Dynamicpackages_Taxonomy_Add_Ons
 
 					if($price > 0.0)
 					{
-						$selected = (in_array($term_id, $add_ons_arr)) ? 'selected' : '';
+						$selected = isset($selected_ids[$id_key($term_id)]) ? 'selected' : '';
 						$description = $term['description'];
 
 						$label = sprintf(

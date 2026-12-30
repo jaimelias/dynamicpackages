@@ -27,26 +27,78 @@ final class Dynamicpackages_Package_Dates
 		wp_clear_scheduled_hook(self::HOOK);
 	}
 
+	// An empty batch ends the scan. Null requests the original paged query.
+	private static function next_published_batch(array $args, int &$last_id): ?array
+	{
+		global $wpdb;
+
+		$ids = $wpdb->get_col($wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts}
+			WHERE post_type = %s AND post_status = %s AND ID > %d
+			ORDER BY ID ASC LIMIT %d",
+			$args['post_type'],
+			$args['post_status'],
+			$last_id,
+			self::BATCH_SIZE
+		));
+		if ($wpdb->last_error !== '') return null;
+		if (!$ids) return [];
+
+		$ids = array_map('intval', $ids);
+		$next_id = end($ids);
+		if ($next_id <= $last_id) return null;
+
+		// WordPress ignores post__not_in when post__in is set, so the IDs alone
+		// cannot reveal exclusions added by a pre_get_posts callback.
+		$has_exclusions = false;
+		$check_exclusions = static function (WP_Query $query) use ($ids, &$has_exclusions): void {
+			if ($query->get('post__in') === $ids && $query->get('post__not_in')) {
+				$has_exclusions = true;
+			}
+		};
+		add_action('pre_get_posts', $check_exclusions, PHP_INT_MAX);
+		try {
+			$packages = get_posts($args + ['post__in' => $ids]);
+		} finally {
+			remove_action('pre_get_posts', $check_exclusions, PHP_INT_MAX);
+		}
+		if ($has_exclusions || array_map('intval', array_column($packages, 'ID')) !== $ids) {
+			return null;
+		}
+
+		// Advance by the published post ID, before resolving translations.
+		$last_id = $next_id;
+		return $packages;
+	}
+
 	public function refresh_published(): void
 	{
 		$attempted = [];
+		$fallback_sources = [];
+		$args = [
+			'post_type'              => 'packages',
+			'post_status'            => 'publish',
+			'posts_per_page'         => self::BATCH_SIZE,
+			'orderby'                => 'ID',
+			'order'                  => 'ASC',
+			'lang'                   => '',
+			'update_post_term_cache' => false,
+		];
+		$last_id = 0;
+		$use_cursor = true;
 		$page = 1;
 		do {
-			$packages = get_posts([
-				'post_type'              => 'packages',
-				'post_status'            => 'publish',
-				'posts_per_page'         => self::BATCH_SIZE,
-				'paged'                  => $page,
-				'orderby'                => 'ID',
-				'order'                  => 'ASC',
-				'lang'                   => '',
-				'update_post_term_cache' => false,
-			]);
+			$packages = $use_cursor ? self::next_published_batch($args, $last_id) : null;
+			if ($packages === null) {
+				// Filters or concurrent edits can shift earlier pages. Keep the attempted groups.
+				$use_cursor = false;
+				$packages = get_posts($args + ['paged' => $page++]);
+			}
 
 			foreach ($packages as $package) {
 				$package_id = $package->ID;
 				try {
-					$package_id = dy_utilities::resolve_package_date_id($package_id);
+					$package_id = dy_utilities::resolve_package_date_id($package_id, $fallback_sources);
 					if (isset($attempted[$package_id])) {
 						continue;
 					}
@@ -69,7 +121,6 @@ final class Dynamicpackages_Package_Dates
 					);
 				}
 			}
-			$page++;
 		} while (count($packages) === self::BATCH_SIZE);
 	}
 

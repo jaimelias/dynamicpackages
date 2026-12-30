@@ -653,7 +653,8 @@ class dy_utilities {
 	/** Closure ranges are inclusive. A missing To date closes only the From date. */
 	public static function expand_disabled_dates(array $rows): array
 	{
-		$dates = [];
+		$next_dates = [];
+		$one_day = new DateInterval('P1D');
 		foreach ($rows as $row) {
 			if (!is_array($row)) continue;
 			$from = $row[0] ?? '';
@@ -664,11 +665,19 @@ class dy_utilities {
 				continue;
 			}
 
-			foreach (self::get_date_range(substr($from, 0, 10), substr($to, 0, 10)) as $date) {
-				$dates[$date] = true;
+			// Keep first-seen order. Each date points past the covered span so
+			// later rows can skip overlaps without sorting the output.
+			$day = new DateTimeImmutable(substr($from, 0, 10));
+			$end = (new DateTimeImmutable(substr($to, 0, 10)))->add($one_day);
+			while ($day < $end) {
+				$key = $day->format('Y-m-d');
+				$next = $next_dates[$key] ?? null;
+				if ($next !== null && $next >= $end) break;
+				$next_dates[$key] = $end;
+				$day = $next ?? $day->add($one_day);
 			}
 		}
-		return array_keys($dates);
+		return array_keys($next_dates);
 	}
 
 	/** Null outside booking requests or when the seasonal minimum cannot fit the package. */
@@ -1272,8 +1281,10 @@ class dy_utilities {
 		return $output;
 	}
 
-	public static function resolve_package_date_id(int $the_id): int
+	public static function resolve_package_date_id(int $the_id, array &$fallback_sources = []): int
 	{
+		if (isset($fallback_sources[$the_id])) return $fallback_sources[$the_id];
+
 		if (!function_exists('pll_get_post') || !function_exists('pll_default_language')) {
 			return $the_id;
 		}
@@ -1283,8 +1294,14 @@ class dy_utilities {
 			return (int) $default_id;
 		}
 
-		// Groups without a default-language post still need one consistent source.
-		return min(self::package_date_post_ids($the_id));
+		// Share the fallback across batches of this refresh only. A later save
+		// or refresh must resolve the current translation group again.
+		$ids = self::package_date_post_ids($the_id);
+		$source = min($ids);
+		foreach ($ids as $id) {
+			$fallback_sources[$id] = $source;
+		}
+		return $source;
 	}
 
 	private static function package_date_post_ids(int $the_id): array
