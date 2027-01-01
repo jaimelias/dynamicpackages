@@ -9,8 +9,8 @@ class Dy_WAF {
     private static array $secured_params = [];
 
     public function __construct() {
-        // Earliest hook after WordPress normalizes request slashes and creates $wp.
-        add_action('setup_theme', [$this, 'validate_params'], PHP_INT_MIN);
+        // Theme functions.php can load dy-core and register rules before this hook.
+        add_action('after_setup_theme', [$this, 'validate_params'], PHP_INT_MIN);
     }
 
     private function reject_param(
@@ -33,7 +33,8 @@ class Dy_WAF {
     }
 
     /**
-     * Register GET, POST and cookie rules on plugins_loaded, before setup_theme.
+     * Register rules on plugins_loaded or directly in the theme's functions.php
+     * after loading dy-core. Validation runs at the start of after_setup_theme.
      * The last valid rule for each name replaces the previous rule.
      * Sanitizers receive one unslashed string and must return a scalar.
      * max_length applies per value. max_items counts across nested arrays.
