@@ -143,6 +143,7 @@ $args['meta_query'][] = [
 $args['posts_per_page'] = $posts_per_page;
 
 $archive_query = new WP_Query($args);
+do_action('dy_prepare_archive_reviews', $archive_query);
 
 $cols = max(1, (int) ($col_imp[0] ?? 3));
 $show_excerpt = !dy_get_option('dy_archive_hide_excerpt');

@@ -64,6 +64,8 @@ class Dynamicpackages_LD_JSON
 
 		global $post;
 
+		if (!dy_validators::is_valid_schema($post->ID)) return $arr;
+
 		// precompute commonly used values
 		$site_name   = get_bloginfo('name');
 		$url         = get_the_permalink();
@@ -71,12 +73,9 @@ class Dynamicpackages_LD_JSON
 		$has_thumb   = has_post_thumbnail();
 		$thumb_url   = $has_thumb ? get_the_post_thumbnail_url() : null;
 		$rating_val  = (float) $this->reviews->get_rating($post->ID);
-		$review_cnt  = (int) get_comments_number();
+		$review_cnt  = (int) get_comments_number($post->ID);
 		$starting_at = (float) money(dy_utilities::starting_at($post->ID));
 		$schema      = (int) package_field('package_schema');
-		$is_valid    = dy_validators::is_valid_schema($post->ID);
-
-		if (!$is_valid) return $arr;
 
 		// Only dated events have a known price cutoff.
 		$offers = [

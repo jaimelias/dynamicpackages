@@ -1296,7 +1296,7 @@ class dy_utilities {
 
 		// Share the fallback across batches of this refresh only. A later save
 		// or refresh must resolve the current translation group again.
-		$ids = self::package_date_post_ids($the_id);
+		$ids = self::package_translation_ids($the_id);
 		$source = min($ids);
 		foreach ($ids as $id) {
 			$fallback_sources[$id] = $source;
@@ -1304,7 +1304,7 @@ class dy_utilities {
 		return $source;
 	}
 
-	private static function package_date_post_ids(int $the_id): array
+	public static function package_translation_ids(int $the_id): array
 	{
 		if (!function_exists('pll_get_post_translations')) {
 			return [$the_id];
@@ -1364,7 +1364,7 @@ class dy_utilities {
 	private static function sync_package_date(int $source_id, string $date): void
 	{
 		// Archive filters read each post's own date, even when Polylang meta sync is off.
-		foreach (self::package_date_post_ids($source_id) as $post_id) {
+		foreach (self::package_translation_ids($source_id) as $post_id) {
 			try {
 				if ($date !== '') {
 					update_post_meta($post_id, 'package_date', $date);

@@ -1,4 +1,4 @@
-<?php 
+<?php
 
 if ( !defined( 'WPINC' ) ) exit;
 
@@ -6,6 +6,7 @@ if ( !defined( 'WPINC' ) ) exit;
 class Dy_WAF {
     protected $max_array_depth = 6;
     protected $prefix = '[WAF - Bad Request]';
+    private static array $secured_params = [];
 
     public function __construct() {
         // Earliest hook after WordPress normalizes request slashes and creates $wp.
@@ -21,7 +22,7 @@ class Dy_WAF {
         if ($ban_candidate) {
             cloudflare_ban_ip_address("$prefix = $message");
         } else {
-             write_log("$prefix = $message", false, true);
+            write_log("$prefix = $message", false, true);
         }
 
         wp_die(
@@ -31,14 +32,47 @@ class Dy_WAF {
         );
     }
 
-    private function format_param_name($name) {
+    /**
+     * Register GET, POST and cookie rules on plugins_loaded, before setup_theme.
+     * The last valid rule for each name replaces the previous rule.
+     * Sanitizers receive one unslashed string and must return a scalar.
+     * max_length applies per value. max_items counts across nested arrays.
+     *
+     * @param array<string, array{max_length: positive-int, sanitizer: callable, max_items?: positive-int}> $params
+     */
+    public static function add(array $params): void {
+        foreach ($params as $name => $rules) {
+            if (!is_string($name) || ($name = trim($name)) === '' || !is_array($rules)) {
+                continue;
+            }
+
+            ['max_length' => $max_length, 'sanitizer' => $sanitizer, 'max_items' => $max_items] =
+                $rules + ['max_length' => null, 'sanitizer' => null, 'max_items' => null];
+
+            if (
+                !is_int($max_length) || $max_length < 1
+                || !is_callable($sanitizer)
+                || ($max_items !== null && (!is_int($max_items) || $max_items < 1))
+            ) {
+                continue;
+            }
+
+            self::$secured_params[$name] = [
+                'max_length' => $max_length,
+                'sanitizer' => $sanitizer,
+                ...($max_items !== null ? ['max_items' => $max_items] : []),
+            ];
+        }
+    }
+
+    private function format_param_name(string|int $name): string {
         $name = preg_replace('/[^\x20-\x7E]/', '?', (string) $name);
         $name = is_string($name) ? $name : '';
 
         return $name !== '' ? substr($name, 0, 191) : '(empty)';
     }
 
-    private function validate_non_scalar_param($param_key, $path, $value, $depth = 1) {
+    private function validate_non_scalar_param(string $param_key, string $path, mixed $value, int $depth = 1): int {
         if (!is_array($value)) {
             $message = sprintf(
                 '%s param %s type %s is not allowed',
@@ -59,14 +93,8 @@ class Dy_WAF {
                 $max_depth
             );
 
-            $route = $_POST['rest_route']
-                ?? $_GET['rest_route']
-                ?? null;
-
-            $request_path = wp_parse_url(
-                (string) ($_SERVER['REQUEST_URI'] ?? ''),
-                PHP_URL_PATH
-            );
+            $route = secure_request('rest_route', null);
+            $request_path = wp_parse_url(secure_server('REQUEST_URI'), PHP_URL_PATH);
 
             $is_batch = (
                 $route === '/batch/v1'
@@ -82,8 +110,11 @@ class Dy_WAF {
             $this->reject_param($message, $ban_candidate);
         }
 
+        // Count leaves across the whole parameter, including empty child arrays.
+        $items = 0;
         foreach ($value as $key => $item) {
             if (is_scalar($item)) {
+                ++$items;
                 continue;
             }
 
@@ -93,110 +124,95 @@ class Dy_WAF {
                 $this->format_param_name($key)
             );
 
-            $this->validate_non_scalar_param(
+            $items += max(1, $this->validate_non_scalar_param(
                 $param_key,
                 $child_path,
                 $item,
                 $depth + 1
-            );
+            ));
         }
+
+        return $items;
     }
 
-    public function validate_params() {
+    /** Match exact names before prefixes, with the longest prefix first. */
+    private static function rule_matcher(array $allowed): Closure {
+        $exact = [];
+        $prefixes = [];
 
-        // Helper: safe "starts with" for PHP 7+
-        $starts_with = static function($haystack, $prefix) {
-            return $prefix !== '' && strncmp($haystack, $prefix, strlen($prefix)) === 0;
+        foreach ($allowed as $name => $spec) {
+            // Support legacy lists of names mixed with structured rules.
+            if (is_int($name) && is_string($spec)) {
+                $name = $spec;
+                $spec = [];
+            }
+
+            $spec = is_array($spec) ? $spec : [];
+            $spec += ['max_length' => 300, 'sanitizer' => 'sanitize_text_field'];
+
+            if (!empty($spec['prefix']) && $name !== '') {
+                $prefixes[$name] = $spec;
+            } else {
+                $exact[$name] = $spec;
+            }
+        }
+
+        uksort($prefixes, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        return static function (string $key) use ($exact, $prefixes): ?array {
+            if (isset($exact[$key])) {
+                return $exact[$key];
+            }
+
+            foreach ($prefixes as $prefix => $spec) {
+                if (str_starts_with($key, $prefix)) {
+                    return $spec;
+                }
+            }
+
+            return null;
         };
+    }
 
-        // Helper: normalize allowlist (supports flat arrays for BC and structured maps)
-        // Returns ['EXACT' => [key => spec...], 'PREFIX' => [[prefix, spec]...]]
-        $normalize_allowed = static function(array $allowed) {
-            $exact = [];
-            $prefix = [];
-
-            $is_flat = true;
-            foreach ($allowed as $k => $v) {
-                if (!is_int($k)) { $is_flat = false; break; }
+    private function sanitize_allowed_value(string $source, string $name, mixed $value, array $spec): string|array {
+        if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                $value[$key] = $this->sanitize_allowed_value($source, $name, $item, $spec);
             }
 
-            if ($is_flat) {
-                foreach ($allowed as $name) {
-                    $exact[$name] = ['max_length' => 300, 'sanitizer' => 'sanitize_text_field'];
-                }
-                return ['EXACT' => $exact, 'PREFIX' => $prefix];
-            }
+            return $value;
+        }
 
-            // Structured map (but may contain int=>string items from mixed merges)
-            foreach ($allowed as $name => $spec) {
-                if (is_int($name) && is_string($spec)) { // << handle mixed case
-                    $name = $spec;
-                    $spec = [];
-                }
-                $spec = is_array($spec) ? $spec : [];
-                $spec += ['max_length' => 300, 'sanitizer' => 'sanitize_text_field'];
+        $raw = (string) $value;
+        $limit = (int) $spec['max_length'];
+        if (
+            $source === 'get' && $name === 'page' && !isset(self::$secured_params['page'])
+            && $raw !== '' && !ctype_digit($raw) && is_admin()
+        ) {
+            $limit = 128;
+        }
 
-                if (!empty($spec['prefix'])) {
-                    $prefix[] = [$name, $spec];
-                } else {
-                    $exact[$name] = $spec;
-                }
-            }
-            return ['EXACT' => $exact, 'PREFIX' => $prefix];
-        };
+        $length = function_exists('mb_strlen') ? mb_strlen($raw, 'UTF-8') : strlen($raw);
+        if ($length > $limit) {
+            $this->reject_param("{$source} param {$name} length > {$limit}");
+        }
 
-        $sanitize_allowed_value = function($param_key, $key, $value, $spec) {
-            $limit = isset($spec['max_length']) ? (int) $spec['max_length'] : 300;
+        $sanitizer = is_callable($spec['sanitizer']) ? $spec['sanitizer'] : 'sanitize_text_field';
+        $clean = $sanitizer($raw);
+        if (!is_scalar($clean)) {
+            $this->reject_param("{$source} param {$name} has an invalid sanitizer result");
+        }
 
-            $sanitizer = isset($spec['sanitizer']) && is_string($spec['sanitizer'])
-                ? $spec['sanitizer']
-                : 'sanitize_text_field';
+        return (string) $clean;
+    }
 
-            if (!function_exists($sanitizer)) {
-                $sanitizer = 'sanitize_text_field';
-            }
-
-            if (!is_scalar($value)) {
-                // Every non-scalar value was already checked by the recursive guard.
-                return $value;
-            }
-
-            $key_name = $this->format_param_name($key);
-
-            $sanitize_scalar = function($item) use ($param_key, $key_name, $limit, $sanitizer) {
-                $raw = (string) $item;
-
-
-                if (
-                    $key_name === 'page' &&
-                    $param_key === 'get' &&
-                    $raw !== '' &&
-                    !ctype_digit($raw) &&
-                    is_admin()
-                ) {
-                    $limit = 128;
-                }
-
-                $len = function_exists('mb_strlen')
-                    ? mb_strlen($raw, 'UTF-8')
-                    : strlen($raw);
-
-                if ($len > $limit) {
-                    $message = "{$param_key} param {$key_name} length > {$limit}";
-                    $this->reject_param($message);
-                }
-
-                return (string) call_user_func($sanitizer, $raw);
-            };
-
-            return $sanitize_scalar($value);
-        };
-
+    public function validate_params(): void {
         $default_params = [
-            'post'   => (array) $this->default_post_params([]),
-            'get'    => (array) $this->default_get_params([]),
-            'cookie' => (array) $this->default_cookie_params([]),
+            'post'   => $this->default_post_params([]),
+            'get'    => $this->default_get_params([]),
+            'cookie' => $this->default_cookie_params([]),
         ];
+        $request_rule = self::rule_matcher($this->default_request_params([]));
 
         // Unslash once at the source
         $sg_post   = wp_unslash($_POST);
@@ -209,87 +225,46 @@ class Dy_WAF {
             'cookie' => $sg_cookie,
         ];
 
-        $validated_sources = [
-            'post'   => [],
-            'get'    => [],
-            'cookie' => [],
-        ];
+        foreach ($default_params as $source => $allowed) {
+            $source_rule = self::rule_matcher($allowed);
 
-        foreach ($default_params as $param_key => $allowed_keys) {
-
-            $allowed = $normalize_allowed($allowed_keys);
-            $exact   = $allowed['EXACT'];
-            $prefix  = $allowed['PREFIX'];
-
-            // Match the most-specific prefix first (e.g. comment_author_email_ before comment_author_).
-            usort($prefix, static function($a, $b) {
-                return strlen($b[0]) <=> strlen($a[0]);
-            });
-
-            foreach ((array) $superglobals[$param_key] as $key => $value) {
-                if (!is_scalar($value)) {
-                    $this->validate_non_scalar_param(
-                        $param_key,
-                        $this->format_param_name($key),
-                        $value
-                    );
+            foreach ($superglobals[$source] as $key => $value) {
+                // Only the winning POST or GET value can use a request fallback.
+                $in_request = $source === 'post' || ($source === 'get' && !array_key_exists($key, $sg_post));
+                $spec = $source_rule($key);
+                if ($spec === null && $in_request) {
+                    $spec = $request_rule($key);
                 }
 
-                // Find spec: exact first, then prefix
-                $spec = $exact[$key] ?? null;
-                if ($spec === null && !empty($prefix)) {
-                    foreach ($prefix as [$pfx, $pfxSpec]) {
-                        if ($starts_with($key, $pfx)) { $spec = $pfxSpec; break; }
+                $name = $this->format_param_name($key);
+                if (!is_scalar($value)) {
+                    $items = $this->validate_non_scalar_param($source, $name, $value);
+                    if (isset($spec['max_items']) && $items > $spec['max_items']) {
+                        $this->reject_param("{$source} param {$name} items > {$spec['max_items']}");
                     }
                 }
-                if ($spec === null) { continue; }
 
-                $clean = $sanitize_allowed_value($param_key, $key, $value, $spec);
-                if ($clean === null) { continue; }
+                if ($spec === null) {
+                    continue;
+                }
 
-                $validated_sources[$param_key][$key] = true;
-            }
-        }
+                $clean = $this->sanitize_allowed_value($source, $name, $value, $spec);
+                $slashed = wp_slash($clean);
+                if ($source === 'post') {
+                    $_POST[$key] = $slashed;
+                } elseif ($source === 'get') {
+                    $_GET[$key] = $slashed;
+                } else {
+                    $_COOKIE[$key] = $slashed;
+                }
 
-        // Cookie-free request view; POST wins over GET.
-        // Known POST/GET params are already validated above.
-        $request_view = $sg_post + $sg_get;
-
-        $request_allowed = $normalize_allowed((array) $this->default_request_params([]));
-        $request_exact   = $request_allowed['EXACT'];
-        $request_prefix  = $request_allowed['PREFIX'];
-
-        usort($request_prefix, static function($a, $b) {
-            return strlen($b[0]) <=> strlen($a[0]);
-        });
-
-        foreach ((array) $request_view as $key => $value) {
-
-            // `$request_view` uses POST + GET, so POST is the winning source.
-            $request_source = array_key_exists($key, $sg_post) ? 'post' : 'get';
-
-            if (isset($validated_sources[$request_source][$key])) {
-                continue;
-            }
-
-
-            $spec = $request_exact[$key] ?? null;
-
-            
-            if ($spec === null && !empty($request_prefix)) {
-                foreach ($request_prefix as [$pfx, $pfxSpec]) {
-                    if ($starts_with($key, $pfx)) { $spec = $pfxSpec; break; }
+                // Reuse the sanitized value, even for non-idempotent callbacks.
+                if ($in_request) {
+                    $_REQUEST[$key] = $slashed;
                 }
             }
-            if ($spec === null) { continue; }
-
-            $clean = $sanitize_allowed_value('request', $key, $value, $spec);
-            if ($clean === null) { continue; }
-
         }
-
     }
-
 
     public function default_get_params($arr = []) {
         // 1) Pull known public query vars (include 3rd-party via filter)
@@ -371,23 +346,12 @@ class Dy_WAF {
 
             'has_published_posts' => [
                 'max_length' => 20,
-                    'max_items'  => 100,
-                    'sanitizer'  => 'sanitize_key',
-            ]
+                'max_items'  => 100,
+                'sanitizer'  => 'sanitize_key',
+            ],
         ];
 
-        // Apply overrides for any var we know about
-        foreach ($overrides as $k => $spec) {
-            if (isset($defaults[$k])) {
-                $defaults[$k] = array_replace($defaults[$k], $spec);
-            } else {
-                // If the var isn't in public_vars but you still want to allow it:
-                $defaults[$k] = $spec;
-            }
-        }
-
-        // 5) Let caller-provided $arr win (your established pattern)
-        return array_replace($defaults, $arr);
+        return array_replace($defaults, $overrides, self::$secured_params, $arr);
     }
 
 
@@ -395,7 +359,8 @@ class Dy_WAF {
         return array_replace([
             // Login (wp-login.php)
             'log' => ['max_length' => 60,    'sanitizer' => 'sanitize_text_field'],
-            'pwd' => ['max_length' => 128,   'sanitizer' => 'sanitize_text_field'],
+            // Passwords must reach WordPress unchanged after the length check.
+            'pwd' => ['max_length' => 128,   'sanitizer' => 'strval'],
             'rememberme' => ['max_length' => 16,    'sanitizer' => 'sanitize_text_field'], // "1"|"forever"
             'redirect_to' => ['max_length' => 2048,  'sanitizer' => 'esc_url_raw'],
             'testcookie' => ['max_length' => 32,    'sanitizer' => 'sanitize_text_field'],
@@ -403,13 +368,13 @@ class Dy_WAF {
             // Registration (if enabled publicly)
             'user_login' => ['max_length' => 60,    'sanitizer' => 'sanitize_text_field'],
             'user_email' => ['max_length' => 254,   'sanitizer' => 'sanitize_email'],
-            'user_pass' => ['max_length' => 128,   'sanitizer' => 'sanitize_text_field'],
-            'user_pass2' => ['max_length' => 128,   'sanitizer' => 'sanitize_text_field'],
+            'user_pass' => ['max_length' => 128,   'sanitizer' => 'strval'],
+            'user_pass2' => ['max_length' => 128,   'sanitizer' => 'strval'],
 
             // Password Reset / Lost Password
             // (user_login appears again in core flows)
-            'pass1' => ['max_length' => 128,   'sanitizer' => 'sanitize_text_field'],
-            'pass2' => ['max_length' => 128,   'sanitizer' => 'sanitize_text_field'],
+            'pass1' => ['max_length' => 128,   'sanitizer' => 'strval'],
+            'pass2' => ['max_length' => 128,   'sanitizer' => 'strval'],
             'rp_key' => ['max_length' => 64,    'sanitizer' => 'sanitize_text_field'],
 
             // Commenting (wp-comments-post.php)
@@ -427,11 +392,11 @@ class Dy_WAF {
             // General form action
             'action' => ['max_length' => 64,    'sanitizer' => 'sanitize_text_field'],
             'submit' => ['max_length' => 32,    'sanitizer' => 'sanitize_text_field'],
-        ], $arr);
+        ], self::$secured_params, $arr);
     }
 
     public function default_cookie_params($arr) {
-        return array_replace([
+        $defaults = [
             // Core WP cookies (front-end)
             'wordpress_test_cookie' => ['max_length' => 64,    'sanitizer' => 'sanitize_text_field'],
 
@@ -450,21 +415,27 @@ class Dy_WAF {
             'wp-settings-time-' => ['max_length' => 128,    'sanitizer' => 'sanitize_text_field', 'prefix' => true],
 
             // Logged-in / auth (prefix; hash appended)
-            'wordpress_logged_in_' => ['max_length' => 255,   'sanitizer' => 'sanitize_text_field', 'prefix' => true],
-            'wordpress_sec_' => ['max_length' => 255,   'sanitizer' => 'sanitize_text_field', 'prefix' => true],
+            'wordpress_logged_in_' => ['max_length' => 255,   'sanitizer' => 'strval', 'prefix' => true],
+            'wordpress_sec_' => ['max_length' => 255,   'sanitizer' => 'strval', 'prefix' => true],
 
             // WooCommerce (public storefronts)
             'woocommerce_cart_hash' => ['max_length' => 64,    'sanitizer' => 'sanitize_text_field'],
             'woocommerce_items_in_cart' => ['max_length' => 6,     'sanitizer' => 'sanitize_text_field'],
-            'wp_woocommerce_session' => ['max_length' => 128,   'sanitizer' => 'sanitize_text_field', 'prefix' => true], // wp_woocommerce_session_{HASH}
+            'wp_woocommerce_session' => ['max_length' => 128,   'sanitizer' => 'strval', 'prefix' => true], // wp_woocommerce_session_{HASH}
 
             // CF / infra (often present)
             'cf_chl_' => ['max_length' => 512,   'sanitizer' => 'sanitize_text_field', 'prefix' => true],
             'cf_clearance' => ['max_length' => 2746,   'sanitizer' => 'sanitize_text_field'],
 
             'PHPSESSID' => ['max_length' => 128,  'sanitizer' => 'sanitize_text_field'],
-        ], $arr);
+        ];
 
+        // Keep matching hashed cookie names when a plugin replaces a prefix rule.
+        foreach (self::$secured_params as $name => $rule) {
+            $defaults[$name] = $rule + ($defaults[$name] ?? []);
+        }
+
+        return array_replace($defaults, $arr);
     }
 
     public function default_request_params($arr = []) {

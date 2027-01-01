@@ -294,6 +294,22 @@ ul.tax_list > li.cat-item  > ul.children
 }
 .dy_archive .dy_reviews .dashicons { color: #ac6700; font-size: 1rem; width: 1em; height: 1em; }
 
+.dy-review-stars .star-full::before { content: "\f155"; }
+.dy-review-stars .star-half::before { content: "\f459"; }
+.dy-review-stars .star-empty::before { content: "\f154"; }
+.dy-review-stars .star {
+	color: orange;
+	display: inline-block;
+	font-family: dashicons;
+	font-style: normal;
+	font-weight: 400;
+	line-height: 1;
+	text-align: center;
+	text-decoration: inherit;
+	width: 20px;
+	text-shadow: 1px 1px 1px rgba(0,0,0,0.2);
+}
+
 .dy_package_intro { padding: 16px 16px 0; }
 #dy_archive .dy_package .dy_package_intro h3 {
 	margin: 0;
