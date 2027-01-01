@@ -5,8 +5,6 @@ if ( !defined( 'WPINC' ) ) exit;
 #[AllowDynamicProperties]
 class Dynamicpackages_Reviews
 {
-	private const TOTALS_TRANSIENT = 'dynamicpackages_review_totals';
-
 	private static $cache = [];
 
 	function __construct()
@@ -22,6 +20,7 @@ class Dynamicpackages_Reviews
 		add_action('comment_post', [$this, 'save_comment'], 10);
 		add_action('edit_comment', [$this, 'edit_comment'], 10);
 		add_action('clean_comment_cache', [$this, 'clear_review_totals']);
+		add_action('wp_cache_set_last_changed', [$this, 'clear_review_packages']);
 		foreach (['added_comment_meta', 'updated_comment_meta', 'deleted_comment_meta'] as $hook) {
 			add_action($hook, [$this, 'rating_meta_changed'], 10, 3);
 		}
@@ -574,7 +573,14 @@ class Dynamicpackages_Reviews
 	
 	public function clear_review_totals(): void
 	{
-		delete_transient(self::TOTALS_TRANSIENT);
+		unset(self::$cache['total_reviews']);
+	}
+
+	public function clear_review_packages(string $group): void
+	{
+		if ($group === 'posts' || $group === 'terms') {
+			unset(self::$cache['review_package_ids'], self::$cache['total_reviews']);
+		}
 	}
 
 	public function rating_meta_changed(int|array $meta_ids, int $comment_id, string $key): void
@@ -588,6 +594,14 @@ class Dynamicpackages_Reviews
 	{
 		global $wpdb;
 
+		$languages = get_languages();
+		$version = get_bloginfo('version');
+		$package_key = $wpdb->comments . ':' . get_current_user_id() . ':' . implode(',', $languages);
+		$cache_key = $package_key . ':' . $version;
+		if (isset(self::$cache['total_reviews'][$cache_key])) {
+			return self::$cache['total_reviews'][$cache_key] ?: $output;
+		}
+
 		// Let WordPress and Polylang determine which parents this visitor can see.
 		$args = [
 			'post_parent'    => 0,
@@ -597,18 +611,18 @@ class Dynamicpackages_Reviews
 			'orderby'        => 'ID',
 			'no_found_rows'  => true,
 		];
-		$languages = get_languages();
 		if ($languages !== []) {
 			$args['lang'] = $languages;
 		}
 
-		$ids = (new WP_Query($args))->posts;
+		// Rating and moderation changes only require a fresh aggregate.
+		$ids = self::$cache['review_package_ids'][$package_key] ??= (new WP_Query($args))->posts;
 		if (!$ids) {
+			self::$cache['total_reviews'][$cache_key] = [];
 			return $output;
 		}
 
 		// Match the default comment types returned by get_approved_comments().
-		$version = get_bloginfo('version');
 		$types = '';
 		if (version_compare($version, '6.9', '>=')) {
 			$types = " AND c.comment_type <> 'note'";
@@ -617,41 +631,29 @@ class Dynamicpackages_Reviews
 			$types .= " AND c.comment_type <> 'reaction'";
 		}
 
-		// A visibility, hierarchy or language change also changes the cache scope.
-		$scope = md5(implode(',', $ids) . $types);
-		$totals = get_transient(self::TOTALS_TRANSIENT);
-		if (!is_array($totals) || ($totals['scope'] ?? null) !== $scope) {
-			// Count unrated comments too. The first meta row matches get_comment_meta(..., true).
-			$placeholders = implode(',', array_fill(0, count($ids), '%d'));
-			$row = $wpdb->get_row($wpdb->prepare(
-				"SELECT COUNT(*) AS review_count,
-				        SUM((SELECT m.meta_value FROM {$wpdb->commentmeta} m
-				             WHERE m.comment_id = c.comment_ID AND m.meta_key = 'dy_rating'
-				             ORDER BY m.meta_id LIMIT 1)) AS rating_sum
-				 FROM {$wpdb->comments} c
-				 WHERE c.comment_approved = '1' AND c.comment_post_ID IN ($placeholders) $types",
-				$ids
-			));
-			if (!$row) {
-				return $output;
-			}
-			$totals = [
-				'scope' => $scope,
-				'count' => (int) $row->review_count,
-				'sum'   => (float) $row->rating_sum,
-			];
-			set_transient(self::TOTALS_TRANSIENT, $totals, DAY_IN_SECONDS);
-		}
-
-		if (!$totals['count']) {
+		// Count unrated comments too. The first meta row matches get_comment_meta(..., true).
+		$placeholders = implode(',', array_fill(0, count($ids), '%d'));
+		$row = $wpdb->get_row($wpdb->prepare(
+			"SELECT COUNT(*) AS review_count,
+			        SUM((SELECT m.meta_value FROM {$wpdb->commentmeta} m
+			             WHERE m.comment_id = c.comment_ID AND m.meta_key = 'dy_rating'
+			             ORDER BY m.meta_id LIMIT 1)) AS rating_sum
+			 FROM {$wpdb->comments} c
+			 WHERE c.comment_approved = '1' AND c.comment_post_ID IN ($placeholders) $types",
+			$ids
+		));
+		if (!$row) {
 			return $output;
 		}
 
-		return [
-			'ratingValue' => money($totals['sum'] / $totals['count']),
-			'reviewCount' => $totals['count'],
+		$count = (int) $row->review_count;
+		self::$cache['total_reviews'][$cache_key] = $count > 0 ? [
+			'ratingValue' => money((float) $row->rating_sum / $count),
+			'reviewCount' => $count,
 			'@type' => 'AggregateRating',
-		];
+		] : [];
+
+		return self::$cache['total_reviews'][$cache_key] ?: $output;
 	}
 	
 
