@@ -537,37 +537,26 @@ class Dynamicpackages_Reviews
 		<?php
 	}
 	
-	public function wp_star_rating( $rating ) {
-
-		$output = '';
-
-		if ( $rating !== null && $rating !== '' ) {
-			// Normaliza a float y acota entre 0 y 5
-			$rating = (float) $rating;
-			$rating = max( 0.0, min( 5.0, $rating ) );
-
-			
-
-			// Cálculo de estrellas
-			$full_stars = (int) floor( $rating );
-			$fraction   = $rating - $full_stars;
-			// Muestra media estrella sólo si la fracción >= 0.5 (ajusta el umbral si quieres)
-			$half_stars = ( $fraction >= 0.5 ) ? 1 : 0;
-			$empty_stars = 5 - $full_stars - $half_stars;
-
-			// Guardas extras por si acaso (siempre 0..5)
-			$full_stars  = max( 0, min( 5, $full_stars ) );
-			$half_stars  = max( 0, min( 1, $half_stars ) );
-			$empty_stars = max( 0, min( 5, $empty_stars ) );
-
-			$output .= '<span class="star-rating" aria-label="' . ( function_exists( 'esc_attr' ) ? esc_attr( $rating ) : $rating ) . ' out of 5">';
-			$output .= str_repeat( '<span class="star star-full" aria-hidden="true"></span>',  $full_stars );
-			$output .= str_repeat( '<span class="star star-half" aria-hidden="true"></span>',  $half_stars );
-			$output .= str_repeat( '<span class="star star-empty" aria-hidden="true"></span>', $empty_stars );
-			$output .= '</span>';
+	public function wp_star_rating(int|float|string|null $rating): string
+	{
+		if ($rating === null || $rating === '') {
+			return '';
 		}
 
-		return $output;
+		// Clamp between 0 and 5
+		$rating = max(0.0, min(5.0, (float) $rating));
+
+		$full_stars = (int) $rating;
+		$half_stars = (int) ($rating - $full_stars >= 0.5);
+		$empty_stars = 5 - $full_stars - $half_stars;
+
+		return sprintf(
+			'<span class="star-rating" aria-label="%s out of 5">%s%s%s</span>',
+			esc_attr((string) $rating),
+			str_repeat('<span class="star star-full" aria-hidden="true"></span>', $full_stars),
+			str_repeat('<span class="star star-half" aria-hidden="true"></span>', $half_stars),
+			str_repeat('<span class="star star-empty" aria-hidden="true"></span>', $empty_stars)
+		);
 	}
 
 	
@@ -594,10 +583,9 @@ class Dynamicpackages_Reviews
 	{
 		global $wpdb;
 
-		$languages = get_languages();
-		$version = get_bloginfo('version');
-		$package_key = $wpdb->comments . ':' . get_current_user_id() . ':' . implode(',', $languages);
-		$cache_key = $package_key . ':' . $version;
+		// The language list and WordPress version are fixed for this request.
+		$cache_key = $wpdb->comments . ':' . get_current_user_id();
+
 		if (isset(self::$cache['total_reviews'][$cache_key])) {
 			return self::$cache['total_reviews'][$cache_key] ?: $output;
 		}
@@ -611,18 +599,20 @@ class Dynamicpackages_Reviews
 			'orderby'        => 'ID',
 			'no_found_rows'  => true,
 		];
+		$languages = get_languages();
 		if ($languages !== []) {
 			$args['lang'] = $languages;
 		}
 
 		// Rating and moderation changes only require a fresh aggregate.
-		$ids = self::$cache['review_package_ids'][$package_key] ??= (new WP_Query($args))->posts;
+		$ids = self::$cache['review_package_ids'][$cache_key] ??= (new WP_Query($args))->posts;
 		if (!$ids) {
 			self::$cache['total_reviews'][$cache_key] = [];
 			return $output;
 		}
 
 		// Match the default comment types returned by get_approved_comments().
+		$version = get_bloginfo('version');
 		$types = '';
 		if (version_compare($version, '6.9', '>=')) {
 			$types = " AND c.comment_type <> 'note'";
@@ -657,39 +647,31 @@ class Dynamicpackages_Reviews
 	}
 	
 
-	public function get_total_reviews()
+	public function get_total_reviews(): string
 	{
-		$output = '';
 		$reviews = $this->total_reviews();
 
-		if(is_array($reviews))
-		{
-			if(array_key_exists('ratingValue', $reviews) && array_key_exists('reviewCount', $reviews))
-			{
-				$output = $this->print_total_reviews($reviews);
-			}
-		}
-
-		return $output;
+		return is_array($reviews) && isset($reviews['ratingValue'], $reviews['reviewCount'])
+			? $this->print_total_reviews($reviews)
+			: '';
 	}
 
-	public function print_total_reviews($reviews)
+	public function print_total_reviews(array $reviews): string
 	{
-		ob_start();
-		
-		?>
-			<div class="dy_total_reviews">
-					<div>
-						<?php bloginfo('name'); ?> <?php echo (esc_html__('is rated', 'dynamicpackages')).' <span class="rating">'.esc_html($reviews['ratingValue']).'</span>'; ?>
-					</div>
-					<div>
-						<?php echo $this->wp_star_rating($reviews['ratingValue']).' <span class="count">'.esc_html($reviews['reviewCount']).'</span> '.esc_html(__('reviews', 'dynamicpackages')); ?>
-					</div>
-			</div>
-		<?php
-		$output = ob_get_contents();
-		ob_end_clean();		
-		return $output;
+		$rating = $reviews['ratingValue'];
+
+		return sprintf(
+			'<div class="dy_total_reviews">
+				<div>%s %s <span class="rating">%s</span></div>
+				<div>%s <span class="count">%s</span> %s</div>
+			</div>',
+			esc_html(get_bloginfo(show: 'name', filter: 'display')),
+			esc_html__('is rated', 'dynamicpackages'),
+			esc_html($rating),
+			$this->wp_star_rating($rating),
+			esc_html($reviews['reviewCount']),
+			esc_html__('reviews', 'dynamicpackages')
+		);
 	}
 }
 
