@@ -339,7 +339,7 @@ class Dynamicpackages_Public {
 		global $post;
 	
 		// Guard: nothing to do without a post or booking date
-		if ( empty( $post ) || empty( $_REQUEST['start_date'] ) ) {
+		if ( empty( $post ) || !dy_tx::request_value('start_date') ) {
 			return '';
 		}
 
@@ -353,7 +353,7 @@ class Dynamicpackages_Public {
 	
 		// Core flags & data
 		$isTransport    = dy_utilities::get_package_type() === 'transport';
-		$routeRaw       = sanitize_text_field( $_REQUEST['route'] ?? '' );
+		$routeRaw       = dy_tx::request_value('route');
 		$modify_route    = $isTransport && $routeRaw === '1';
 	
 		$startShort     = package_field( 'package_start_address_short' );
@@ -363,17 +363,16 @@ class Dynamicpackages_Public {
 		$depDate        = dy_utilities::format_date( dy_utilities::start_date() );
 		$depHour        = dy_utilities::start_hour() ? '@ ' . dy_utilities::start_hour() : '';
 	
-		$endRaw         = sanitize_text_field( $_REQUEST['end_date'] ?? '' );
-		$hasReturn      = $endRaw && is_valid_date( $endRaw );
+		$hasReturn      = dy_utilities::end_date() !== false;
 		$retDate        = $hasReturn ? dy_utilities::format_date( dy_utilities::end_date() ) : '';
 		$retHour        = ( $hasReturn && dy_utilities::end_hour() ) ? '@ ' . dy_utilities::end_hour() : '';
 	
 		// Passenger counts
 		$counts = [
-			'adults'   => intval( sanitize_text_field( $_REQUEST['pax_regular'] ?? 0 ) ),
+			'adults'   => dy_tx::request_value('pax_regular'),
 			// swap the order here if you want infants listed before children:
-			'discount' => intval( sanitize_text_field( $_REQUEST['pax_discount'] ?? 0 ) ), // children
-			'free'     => intval( sanitize_text_field( $_REQUEST['pax_free']     ?? 0 ) ), // infants
+			'discount' => dy_tx::request_value('pax_discount'), // children
+			'free'     => dy_tx::request_value('pax_free'), // infants
 		];
 		$ages = [
 			'discount' => package_field( 'package_discount' ) ?: 0, // child max age
@@ -844,16 +843,12 @@ class Dynamicpackages_Public {
 			if($first_hour) $req[] = 'start_hour';
 			if($start_address) $req[] = 'start_address';
 
-			if(isset($_REQUEST['end_date']))
-			{
-				if($_REQUEST['end_date'] !== '')
-				{
-					$req[] = 'label_return';
-					$req[] = 'end_date';
-					if($second_hour) $req[] = 'end_hour';
-					if($second_checkin) $req[] = 'check_in_end_hour';
-					if($return_address) $req[] = 'return_address';
-				}
+			if ($end_date) {
+				$req[] = 'label_return';
+				$req[] = 'end_date';
+				if($second_hour) $req[] = 'end_hour';
+				if($second_checkin) $req[] = 'check_in_end_hour';
+				if($return_address) $req[] = 'return_address';
 			}
 		}
 
@@ -895,7 +890,7 @@ class Dynamicpackages_Public {
 	
 
 	public function show_event_date() {
-		$sort = (string) secure_get('sort', '', 'sanitize_key');
+		$sort = (string) Dynamicpackages_Params::get('search_filters', 'sort');
 
 		// Map valid keys to translated labels
 		$labels = [

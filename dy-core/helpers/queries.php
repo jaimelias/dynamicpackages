@@ -86,7 +86,8 @@ if ( ! function_exists( '_secure_input' ) ) {
 		string $source_name,
 		string $key,
 		string|int|float|bool|null $default = '',
-		callable|string $sanitize_cb = 'sanitize_text_field'
+		callable|string $sanitize_cb = 'sanitize_text_field',
+		string $scope = ''
 	) : string|int|float|bool|null {
 
 		if ( ! in_array( $source_name, ['POST', 'GET', 'REQUEST', 'COOKIE'], true ) ) {
@@ -112,192 +113,52 @@ if ( ! function_exists( '_secure_input' ) ) {
 			'QVAR'    => [],
 		];
 
-		// A parameter exists only when its submitted value is scalar.
-		if ( $sanitize_cb === 'exists' ) {
-			switch ( $source_name ) {
-				case 'POST':
-					return array_key_exists( $key, $_POST )
-						&& is_scalar( $_POST[ $key ] );
+		$src = match ($source_name) {
+			'POST' => $_POST,
+			'GET' => $_GET,
+			'REQUEST' => $_REQUEST,
+			'COOKIE' => $_COOKIE,
+		};
 
-				case 'GET':
-					if ( array_key_exists( $key, $_GET ) ) {
-						return is_scalar( $_GET[ $key ] );
-					}
-
-					if (
-						did_action( 'parse_request' )
-						&& isset( $GLOBALS['wp'] )
-						&& $GLOBALS['wp'] instanceof WP
-						&& is_array( $GLOBALS['wp']->query_vars )
-						&& array_key_exists( $key, $GLOBALS['wp']->query_vars )
-					) {
-						return is_scalar( $GLOBALS['wp']->query_vars[ $key ] );
-					}
-
-					if (
-						function_exists( 'get_query_var' )
-						&& ( did_action( 'parse_query' ) || did_action( 'wp' ) )
-					) {
-						$qv = get_query_var( $key, null );
-
-						return $qv !== null && is_scalar( $qv );
-					}
-
-					return false;
-
-				case 'REQUEST':
-					return array_key_exists( $key, $_REQUEST )
-						&& is_scalar( $_REQUEST[ $key ] );
-
-				case 'COOKIE':
-					return array_key_exists( $key, $_COOKIE )
-						&& is_scalar( $_COOKIE[ $key ] );
+		$exists = $sanitize_cb === 'exists';
+		if (array_key_exists($key, $src)) {
+			$value = $src[$key];
+		} elseif ($source_name === 'GET') {
+			// Use the same query fallback for presence, WAF checks and typed reads.
+			$source_name = 'QVAR';
+			$value = null;
+			if (did_action('parse_request') && ($GLOBALS['wp'] ?? null) instanceof WP
+				&& is_array($GLOBALS['wp']->query_vars) && array_key_exists($key, $GLOBALS['wp']->query_vars)) {
+				$value = $GLOBALS['wp']->query_vars[$key];
+			} elseif (function_exists('get_query_var') && (did_action('parse_query') || did_action('wp')
+				|| ($GLOBALS['wp_query'] ?? null) instanceof WP_Query)) {
+				$value = get_query_var($key, null);
 			}
+			if ($value === null) return $exists ? false : $default;
+		} else {
+			return $exists ? false : $default;
 		}
 
-		// Resolve superglobal by name.
-		switch ( $source_name ) {
-			case 'POST':
-				$src =& $_POST;
-				break;
-
-			case 'GET':
-				$src =& $_GET;
-				break;
-
-			case 'REQUEST':
-				$src =& $_REQUEST;
-				break;
-
-			case 'COOKIE':
-				$src =& $_COOKIE;
-				break;
+		if ($exists) return is_scalar($value);
+		if (!is_scalar($value)) {
+			if ($scope !== '') Dy_WAF::filter($scope, $key, $value);
+			return $default;
 		}
 
-		/*
-		 * The string type is required because PHP cannot express
-		 * "callable string or the literal 'exists'" natively.
-		 */
-		if ( ! is_callable( $sanitize_cb ) ) {
-			throw new TypeError(
-				'$sanitize_cb must be callable or the string "exists".'
-			);
+		$cache_id = is_string($sanitize_cb)
+			? serialize([$key, $sanitize_cb, $scope, $scope === '' ? 0 : Dy_WAF::revision($scope)])
+			: null;
+		if ($cache_id !== null && isset($cache[$source_name][$cache_id])) {
+			return $cache[$source_name][$cache_id];
 		}
 
-		$sanitizer = dy_secure_prepare_sanitizer( $sanitize_cb );
-		$cacheable = is_string( $sanitize_cb );
-		$cache_id  = $cacheable
-			? $key . '|' . $sanitize_cb
-			: '';
-
-		// Fast path: superglobal hit.
-		if ( array_key_exists( $key, $src ) ) {
-			$value = $src[ $key ];
-
-			if ( ! is_scalar( $value ) ) {
-				return $default;
-			}
-
-			if (
-				$cacheable
-				&& array_key_exists( $cache_id, $cache[ $source_name ] )
-			) {
-				return $cache[ $source_name ][ $cache_id ];
-			}
-
-			$value     = wp_unslash( $value );
-			$sanitized = $sanitizer( $value );
-
-			if ( ! is_scalar( $sanitized ) ) {
-				return $default;
-			}
-
-			if ( $cacheable ) {
-				$cache[ $source_name ][ $cache_id ] = $sanitized;
-			}
-
-			return $sanitized;
-		}
-
-		// Fallback: safely read from get_query_var() when the query is ready.
-		if ( $source_name === 'GET' ) {
-			if (
-				did_action( 'parse_request' )
-				&& isset( $GLOBALS['wp'] )
-				&& $GLOBALS['wp'] instanceof WP
-				&& is_array( $GLOBALS['wp']->query_vars )
-			) {
-				if ( array_key_exists( $key, $GLOBALS['wp']->query_vars ) ) {
-					$qv = $GLOBALS['wp']->query_vars[ $key ];
-
-					if ( ! is_scalar( $qv ) ) {
-						return $default;
-					}
-
-					if (
-						$cacheable
-						&& array_key_exists( $cache_id, $cache['QVAR'] )
-					) {
-						return $cache['QVAR'][ $cache_id ];
-					}
-
-					$qv        = wp_unslash( $qv );
-					$sanitized = $sanitizer( $qv );
-
-					if ( ! is_scalar( $sanitized ) ) {
-						return $default;
-					}
-
-					if ( $cacheable ) {
-						$cache['QVAR'][ $cache_id ] = $sanitized;
-					}
-
-					return $sanitized;
-				}
-			}
-
-			if (
-				function_exists( 'get_query_var' )
-				&& (
-					did_action( 'parse_query' )
-					|| did_action( 'wp' )
-					|| (
-						isset( $GLOBALS['wp_query'] )
-						&& $GLOBALS['wp_query'] instanceof WP_Query
-					)
-				)
-			) {
-				$qv = get_query_var( $key, null );
-
-				if ( $qv !== null ) {
-					if ( ! is_scalar( $qv ) ) {
-						return $default;
-					}
-
-					if (
-						$cacheable
-						&& array_key_exists( $cache_id, $cache['QVAR'] )
-					) {
-						return $cache['QVAR'][ $cache_id ];
-					}
-
-					$qv        = wp_unslash( $qv );
-					$sanitized = $sanitizer( $qv );
-
-					if ( ! is_scalar( $sanitized ) ) {
-						return $default;
-					}
-
-					if ( $cacheable ) {
-						$cache['QVAR'][ $cache_id ] = $sanitized;
-					}
-
-					return $sanitized;
-				}
-			}
-		}
-
-		return $default;
+		// Reject arrays before they can be mistaken for missing optional inputs.
+		$value = wp_unslash($value);
+		if ($scope !== '') $value = Dy_WAF::filter($scope, $key, $value);
+		$sanitized = dy_secure_prepare_sanitizer($sanitize_cb)($value);
+		if (!is_scalar($sanitized)) return $default;
+		if ($cache_id !== null) $cache[$source_name][$cache_id] = $sanitized;
+		return $sanitized;
 	}
 }
 
@@ -316,9 +177,10 @@ if ( ! function_exists( 'secure_post' ) ) {
 	function secure_post(
 		string $key,
 		string|int|float|bool|null $default = '',
-		callable|string $sanitize_cb = 'sanitize_text_field'
+		callable|string $sanitize_cb = 'sanitize_text_field',
+		string $scope = ''
 	) : string|int|float|bool|null {
-		return _secure_input( 'POST', $key, $default, $sanitize_cb );
+		return _secure_input( 'POST', $key, $default, $sanitize_cb, $scope );
 	}
 }
 
@@ -339,9 +201,10 @@ if ( ! function_exists( 'secure_get' ) ) {
 	function secure_get(
 		string $key,
 		string|int|float|bool|null $default = '',
-		callable|string $sanitize_cb = 'sanitize_text_field'
+		callable|string $sanitize_cb = 'sanitize_text_field',
+		string $scope = ''
 	) : string|int|float|bool|null {
-		return _secure_input( 'GET', $key, $default, $sanitize_cb );
+		return _secure_input( 'GET', $key, $default, $sanitize_cb, $scope );
 	}
 }
 
@@ -360,9 +223,10 @@ if ( ! function_exists( 'secure_request' ) ) {
 	function secure_request(
 		string $key,
 		string|int|float|bool|null $default = '',
-		callable|string $sanitize_cb = 'sanitize_text_field'
+		callable|string $sanitize_cb = 'sanitize_text_field',
+		string $scope = ''
 	) : string|int|float|bool|null {
-		return _secure_input( 'REQUEST', $key, $default, $sanitize_cb );
+		return _secure_input( 'REQUEST', $key, $default, $sanitize_cb, $scope );
 	}
 }
 
@@ -381,9 +245,10 @@ if ( ! function_exists( 'secure_cookie' ) ) {
 	function secure_cookie(
 		string $key,
 		string|int|float|bool|null $default = '',
-		callable|string $sanitize_cb = 'sanitize_text_field'
+		callable|string $sanitize_cb = 'sanitize_text_field',
+		string $scope = ''
 	) : string|int|float|bool|null {
-		return _secure_input( 'COOKIE', $key, $default, $sanitize_cb );
+		return _secure_input( 'COOKIE', $key, $default, $sanitize_cb, $scope );
 	}
 }
 

@@ -18,22 +18,6 @@ class Dynamicpackages_WP_JSON
 	public function register_rest_routes_disabled_dates()
 	{
 
-		$dy_id_param = [
-			'required'          => true,
-			'sanitize_callback' => 'absint',
-			'validate_callback' => static function($value) {
-				return dy_validators::validate_the_id($value);
-			},
-		];
-
-		$dy_nonce_param = [
-			'required'          => true,
-			'sanitize_callback' => 'sanitize_text_field',
-			'validate_callback' => static function($value) {
-				return is_string($value) && wp_verify_nonce($value, 'dy_nonce');
-			},
-		];
-
 		register_rest_route(
 			'dy-core',
 			'/dynamicpackages/disabled-dates/(?P<dy_id>\d+)',
@@ -44,10 +28,7 @@ class Dynamicpackages_WP_JSON
 					'disabled_dates_endpoint'
 				),
 				'permission_callback' => '__return_true',
-				'args'                => array(
-					'dy_id' => $dy_id_param,
-					'dy_nonce' => $dy_nonce_param,
-				),
+				'args'                => Dynamicpackages_Params::calendar_args(),
 			]
 		);
 	}

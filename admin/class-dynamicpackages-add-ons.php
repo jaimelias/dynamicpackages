@@ -59,29 +59,15 @@ class Dynamicpackages_Taxonomy_Add_Ons
 			}
 		}
 		
-		if(post_has('tax_add_ons'))
-		{	
-			update_term_meta($def_lang_term_id, 'tax_add_ons', secure_post('tax_add_ons'));
-		}	
-		if(post_has('tax_add_ons_max'))
-		{
-			$tax_add_ons_max = secure_post('tax_add_ons_max', 1, 'absint');
-			$tax_add_ons_max = min(100, max(1, $tax_add_ons_max));
-
-			update_term_meta($def_lang_term_id, 'tax_add_ons_max', $tax_add_ons_max);
+		$values = Dynamicpackages_Params::group('add_on_details');
+		$errors = Dynamicpackages_Params::errors('add_on_details', $values);
+		if ($errors) {
+			dy_errors::add(array_values($errors));
+			return;
 		}
-
-		if(post_has('tax_add_ons_type'))
-		{
-			$tax_add_ons_type = secure_post('tax_add_ons_type', 0, 'absint');
-
-			if(in_array($tax_add_ons_type, [0, 1, 2, 3], true)) {
-				update_term_meta($def_lang_term_id, 'tax_add_ons_type', $tax_add_ons_type);
-			}
-			else {
-				write_log("Invalid tax_add_ons_type=$tax_add_ons_type in Dynamicpackages_Taxonomy_Add_Ons::save.");
-			}
-		}	
+		foreach ($values as $key => $value) {
+			if (post_has($key)) update_term_meta($def_lang_term_id, $key, $value);
+		}
 	}
 	
 	public function add_ons_form($term)
@@ -197,7 +183,7 @@ class Dynamicpackages_Taxonomy_Add_Ons
 			// Keep numeric matches such as "01" without truncating fractional or malformed IDs.
 			$id_key = static fn(int|string $id): int|string => is_numeric($id) && (int) $id == $id ? (int) $id : $id;
 			$selected_ids = [];
-			foreach (explode(',', (string) secure_cookie('dy_add_ons_' . get_dy_id())) as $id) {
+			foreach (explode(',', (string) Dynamicpackages_Params::add_ons_cookie((int) get_dy_id())) as $id) {
 				$selected_ids[$id_key($id)] = true;
 			}
 			$addon_colspan = (!wp_is_mobile()) ? 2 : 1;

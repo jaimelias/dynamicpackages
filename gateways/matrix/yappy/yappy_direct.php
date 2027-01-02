@@ -10,7 +10,20 @@ class yappy_direct {
 	function __construct($plugin_id)
 	{
 		$this->plugin_id = $plugin_id;
-		$this->id = 'yappy_direct';	
+		$this->id = 'yappy_direct';
+		Dynamicpackages_Params::register_gateway($this->id, [
+			'checkout' => [
+				'gateway_fee' => Dynamicpackages_Params::zero_fee(),
+			],
+			'settings' => [
+				$this->id => Dynamicpackages_Params::field(20, 'intval'),
+				$this->id . '_business' => Dynamicpackages_Params::field(255),
+				$this->id . '_qrcode' => Dynamicpackages_Params::field(2048, 'esc_url'),
+				$this->id . '_show' => Dynamicpackages_Params::field(1, 'intval'),
+				$this->id . '_max' => Dynamicpackages_Params::field(32, 'floatval'),
+			],
+		]);
+	
 
 		add_action('dy_prepare_gateway_submission_' . $this->id, array($this, 'prepare_submission'));
 		add_action('init', array($this, 'init'));
@@ -58,6 +71,7 @@ class yappy_direct {
 			return;
 		}
 
+		if (!Dynamicpackages_Params::validate("gateway.$this->id.checkout")) return;
 		$submission_context->accepted = true;
 		
 		add_filter('dy_email_notes', array($this, 'message'));
@@ -100,7 +114,7 @@ class yappy_direct {
 		
 		if(Dynamicpackages_Submit::is_submission() && !dy_errors::has_errors())
 		{
-			if(secure_post('dy_request') === $this->id && $this->is_valid())
+			if(Dynamicpackages_Params::get('transaction_details', 'dy_request') === $this->id && $this->is_valid())
 			{
 				$output = true;
 				
@@ -180,12 +194,8 @@ class yappy_direct {
 	{
 		//Yappy
 		
-		register_setting($this->id . '_settings', $this->id, 'intval');
-		register_setting($this->id . '_settings', $this->id . '_business', 'sanitize_text_field');
-		register_setting($this->id . '_settings', $this->id . '_show', 'intval');
-		register_setting($this->id . '_settings', $this->id . '_max', 'floatval');
-		register_setting($this->id . '_settings', $this->id . '_qrcode', 'esc_url');
-		
+		Dynamicpackages_Params::gateway_settings($this->id);
+
 		add_settings_section(
 			$this->id . '_settings_section', 
 			__( 'General Settings', 'dynamicpackages' ), 
@@ -296,7 +306,7 @@ class yappy_direct {
 			
 			if(Dynamicpackages_Submit::is_submission() && dy_validators::validate_request())
 			{
-				if(in_array(secure_post('dy_request'), ['estimate_request', apply_filters('dy_fail_checkout_gateway_name', null)]))
+				if(in_array(Dynamicpackages_Params::get('transaction_details', 'dy_request'), ['estimate_request', apply_filters('dy_fail_checkout_gateway_name', null)]))
 				{
 					$add = true;
 				}	

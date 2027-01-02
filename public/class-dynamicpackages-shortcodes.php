@@ -146,19 +146,19 @@ class Dynamicpackages_Shortcodes {
 		*/
 		if (get_has('location')) {
 			$loc_imp = $this->normalize_tax_filter(
-				secure_get('location')
+				Dynamicpackages_Params::get('search_filters', 'location')
 			);
 		}
 
 		if (get_has('category')) {
 			$cat_imp = $this->normalize_tax_filter(
-				secure_get('category')
+				Dynamicpackages_Params::get('search_filters', 'category')
 			);
 		}
 
 		if (get_has('sort')) {
 			$sort_imp = $this->normalize_sort_filter(
-				secure_get('sort')
+				Dynamicpackages_Params::get('search_filters', 'sort')
 			);
 		}
 

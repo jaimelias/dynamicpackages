@@ -25,7 +25,7 @@ class Dynamicpackages_Metapost
 		if(get_post_type($post_id) !== 'packages') return;
 		if(!post_has('package_nonce')) return;
 
-		$nonce = secure_post('package_nonce', '', 'sanitize_text_field');
+		$nonce = Dynamicpackages_Params::get('admin_details', 'package_nonce');
 
 		if(!is_string($nonce) || !wp_verify_nonce($nonce, '_package_nonce')) return;
 		if(!current_user_can('edit_post', $post_id)) return;
@@ -145,7 +145,7 @@ class Dynamicpackages_Metapost
 
 	public function schedule_notice(): void
 	{
-		if (secure_get('dy_schedule_invalid') === '1') {
+		if (Dynamicpackages_Params::get('admin_details', 'dy_schedule_invalid') === '1') {
 			echo '<div class="notice notice-error"><p>' . esc_html__('Could not save a schedule. Check that each row has a unique departure time and a valid or empty check-in time.', 'dynamicpackages') . '</p></div>';
 		}
 	}
@@ -176,8 +176,9 @@ class Dynamicpackages_Metapost
 
 	public function coupon_notice(): void
 	{
-		$message = match (secure_get('dy_coupon_error')) {
+		$message = match (Dynamicpackages_Params::get('admin_details', 'dy_coupon_error')) {
 			'duplicate' => __('Coupons were not saved. Use unique codes, including for expired and unpublished coupons. Case and punctuation are ignored.', 'dynamicpackages'),
+			'length' => sprintf(__('Coupons were not saved. Use at most %d characters per code.', 'dynamicpackages'), Dy_Transaction_Params::COUPON_MAX_LENGTH),
 			'date' => __('Coupons were not saved. Enter a valid expiration date or leave it empty.', 'dynamicpackages'),
 			'flags' => __('Coupons were not saved. Check the Publish and Bookings After Expires settings.', 'dynamicpackages'),
 			'row' => __('Coupons were not saved. Each nonempty row needs a code and a discount greater than 0% and at most 100%.', 'dynamicpackages'),
@@ -482,7 +483,7 @@ class Dynamicpackages_Metapost
 		$default = '',
 		$sanitizer = 'sanitize_text_field'
 	) {
-		$value = secure_post($key, $default, $sanitizer);
+		$value = Dynamicpackages_Params::metadata($key, $sanitizer, $default);
 
 		return is_scalar($value) ? $value : null;
 	}

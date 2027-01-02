@@ -51,13 +51,13 @@ class Dynamicpackages_Reviews
 
 	private static function valid_nonce(string $action): bool
 	{
-		$nonce = secure_post('dy_review_nonce');
+		$nonce = Dynamicpackages_Params::get('review_details', 'dy_review_nonce');
 		return is_string($nonce) && $nonce !== '' && wp_verify_nonce($nonce, $action) !== false;
 	}
 
 	private static function get_submitted_rating(?WP_REST_Request $request = null): ?int
 	{
-		$value = $request ? $request->get_param('dy_rating') : secure_post('dy_rating', 0, 'absint');
+		$value = $request ? $request->get_param('dy_rating') : Dynamicpackages_Params::get('review_details', 'dy_rating');
 		if (is_string($value) && strlen($value) === 1 && ctype_digit($value)) {
 			$value = (int) $value;
 		}
@@ -94,7 +94,7 @@ class Dynamicpackages_Reviews
 
 		$data['comment_meta']['dy_rating'] = $rating;
 		if (!$request) {
-			$alias = secure_post('dy_alias');
+			$alias = Dynamicpackages_Params::get('review_details', 'dy_alias');
 			if (is_string($alias) && $alias !== '') {
 				$data['comment_author'] = wp_slash($alias);
 			}

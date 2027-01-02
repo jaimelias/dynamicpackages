@@ -184,6 +184,11 @@ class dy_utilities {
 				continue;
 			}
 
+			if (!Dy_WAF::within_limit($row[0], Dy_Transaction_Params::COUPON_MAX_LENGTH)) {
+				$error ??= 'length';
+				continue;
+			}
+
 			// Reserve codes before checking validity, publication or expiration.
 			if (isset($seen[$code])) {
 				unset($coupons[$code]);

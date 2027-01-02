@@ -64,7 +64,7 @@ class Dynamicpackages_Location_Category {
 		
 		if(post_has('tax_title_modifier'))
 		{
-			update_term_meta($term_id, 'tax_title_modifier', secure_post('tax_title_modifier'));
+			update_term_meta($term_id, 'tax_title_modifier', Dynamicpackages_Params::get('admin_details', 'tax_title_modifier'));
 		}
 	}
 
@@ -146,7 +146,7 @@ class Dynamicpackages_Location_Category {
 			$locStr = '';
 
 			// keywords → “term”
-			$kw = secure_get('keywords', '', 'dy_sanitize_keywords');
+			$kw = dy_sanitize_keywords(Dynamicpackages_Params::get('search_filters', 'keywords'));
 
 			if ( $kw !== '' ) {
 				$bits[] = sprintf( '“%s”', $kw );
@@ -154,7 +154,7 @@ class Dynamicpackages_Location_Category {
 
 			// category name
 			if ( get_has('category') ) {
-				$slug = secure_get('category');
+				$slug = Dynamicpackages_Params::get('search_filters', 'category');
 				if ( $slug !== '' && $slug !== 'any' ) {
 					$cat = $this->get_term_by_slug_cached( $slug, 'package_category' );
 					if ( $cat ) {
@@ -168,7 +168,7 @@ class Dynamicpackages_Location_Category {
 
 			// location name (with parent)
 			if ( get_has('location') ) {
-				$slug = secure_get('location');
+				$slug = Dynamicpackages_Params::get('search_filters', 'location');
 				if ( $slug !== '' && $slug !== 'any' ) {
 					$loc = $this->get_term_by_slug_cached( $slug, 'package_location' );
 					if ( $loc ) {
@@ -185,7 +185,7 @@ class Dynamicpackages_Location_Category {
 			}
 
 			// sort label
-			$sort = $this->sanitize_sort(secure_get('sort'));
+			$sort = $this->sanitize_sort(Dynamicpackages_Params::get('search_filters', 'sort'));
 
 			if ($sort !== null) {
 				$labels = $this->get_sort_title_labels();
@@ -249,14 +249,14 @@ class Dynamicpackages_Location_Category {
 				sprintf('%s:', __('Find Packages', 'dynamicpackages'))
 			];
 
-			$keywords = secure_get('keywords', '', 'dy_sanitize_keywords');
+			$keywords = dy_sanitize_keywords(Dynamicpackages_Params::get('search_filters', 'keywords'));
 
 			if ($keywords !== '') {
 				$bits[] = sprintf('“%s”', $keywords);
 			}
 
 			if (get_has('category')) {
-				$slug = secure_get('category');
+				$slug = Dynamicpackages_Params::get('search_filters', 'category');
 
 				if ($slug !== '' && $slug !== 'any') {
 					$category = $this->get_term_by_slug_cached($slug, 'package_category');
@@ -268,7 +268,7 @@ class Dynamicpackages_Location_Category {
 			}
 
 			if (get_has('location')) {
-				$slug = secure_get('location');
+				$slug = Dynamicpackages_Params::get('search_filters', 'location');
 
 				if ($slug !== '' && $slug !== 'any') {
 					$location = $this->get_term_by_slug_cached($slug, 'package_location');
@@ -293,7 +293,7 @@ class Dynamicpackages_Location_Category {
 				}
 			}
 
-			$sort = $this->sanitize_sort(secure_get('sort'));
+			$sort = $this->sanitize_sort(Dynamicpackages_Params::get('search_filters', 'sort'));
 
 			if ($sort !== null) {
 				$labels = $this->get_sort_title_labels();
@@ -441,7 +441,7 @@ class Dynamicpackages_Location_Category {
 		$args = [];
 
 
-		$location = secure_get('location');
+		$location = Dynamicpackages_Params::get('search_filters', 'location');
 
 		if ($location !== '') {
 			if ($translate && $lang !== null) {
@@ -458,7 +458,7 @@ class Dynamicpackages_Location_Category {
 			}
 		}
 
-		$category = secure_get('category');
+		$category = Dynamicpackages_Params::get('search_filters', 'category');
 
 		if ($category !== '') {
 			if ($translate && $lang !== null) {
@@ -474,7 +474,7 @@ class Dynamicpackages_Location_Category {
 			}
 		}
 
-		$sort = $this->sanitize_sort(secure_get('sort'));
+		$sort = $this->sanitize_sort(Dynamicpackages_Params::get('search_filters', 'sort'));
 
 		if ($sort !== null) {
 			if ($sort !== null) {
@@ -483,7 +483,7 @@ class Dynamicpackages_Location_Category {
 		}
 
 		if (get_has('keywords')) {
-			$keywords = secure_get('keywords');
+			$keywords = Dynamicpackages_Params::get('search_filters', 'keywords');
 
 			if (is_string($keywords) && $keywords !== '') {
 				$args['keywords'] = $keywords;

@@ -22,21 +22,20 @@ class Dynamicpackages_Submit
 			return false;
 		}
 
-		$request_type = secure_post('dy_request', '', 'sanitize_key');
-		if (!in_array($request_type, dy_utilities::all_dy_request_types(), true)) {
+		$post = get_queried_object();
+		if (!$post instanceof WP_Post || $post->post_status !== 'publish'
+			|| ($post->post_type !== 'packages' && !has_shortcode($post->post_content, 'package_contact'))) {
 			return false;
 		}
-
-		$post = get_queried_object();
-		return $post instanceof WP_Post && $post->post_status === 'publish'
-			&& ($post->post_type === 'packages' || has_shortcode($post->post_content, 'package_contact'));
+		$request_type = Dynamicpackages_Params::get('transaction_details', 'dy_request');
+		return in_array($request_type, dy_utilities::all_dy_request_types(), true);
 	}
 
 	public function submit(): void
 	{
 		if ($this->send_data()) {
 			nocache_headers();
-			wp_safe_redirect(trailingslashit(home_lang()) . 'dy-tx/' . rawurlencode((string) secure_post('tx_id')), 303);
+			wp_safe_redirect(trailingslashit(home_lang()) . 'dy-tx/' . rawurlencode((string) Dynamicpackages_Params::get('transaction_details', 'tx_id')), 303);
 			exit;
 		}
 	}
@@ -48,13 +47,13 @@ class Dynamicpackages_Submit
 			return false;
 		}
 		if (!dy_validators::validate_tx_id()
-			|| (int) secure_post('dy_id', 0, 'absint') !== (int) get_queried_object_id()) {
+			|| (int) Dynamicpackages_Params::get('transaction_details', 'dy_id') !== (int) get_queried_object_id()) {
 			dy_errors::add(__('Invalid tx_id.', 'dynamicpackages'));
 			return false;
 		}
 
 		global $wpdb;
-		$tx_id = (string) secure_post('tx_id');
+		$tx_id = (string) Dynamicpackages_Params::get('transaction_details', 'tx_id');
 		$lock = 'dy_submit_' . substr(hash('sha256', $wpdb->prefix . $tx_id), 0, 54);
 		if ((string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 1)', $lock)) !== '1') {
 			dy_errors::add(__('This request is already being processed. Please try again shortly.', 'dynamicpackages'), 409);
@@ -84,7 +83,9 @@ class Dynamicpackages_Submit
 				return false;
 			}
 
-			$context = (object) ['accepted' => in_array($tx->dy_request, ['contact', 'estimate_request'], true)];
+			// Check every notification input before the gateway can claim or charge this order.
+			$inputs = $this->notification_inputs();
+			$context = (object) ['accepted' => in_array($tx->dy_request, ['contact', 'estimate_request'], true), 'fields' => []];
 			do_action('dy_prepare_gateway_submission_' . $tx->dy_request, $context);
 			if (!$context->accepted || dy_errors::has_errors()) {
 				if (!dy_errors::has_errors()) {
@@ -93,6 +94,8 @@ class Dynamicpackages_Submit
 				return false;
 			}
 
+			// Only the selected gateway can supply additional notification fields.
+			$inputs['fields'] += $context->fields;
 			// Yappy only starts payment from the confirmation page. Keep it retryable
 			// until the order and its notification data have been saved together.
 			$tx->status = 'processing';
@@ -107,10 +110,10 @@ class Dynamicpackages_Submit
 			$this->queue_conversion_events($tx->dy_request, $tx_id);
 			$tx->confirmation = $this->confirmation_result($tx);
 			$deferred = (bool) apply_filters('dy_defer_transaction_notifications', false, $tx);
-			if (!$this->store_result($tx, $deferred)) return false;
+			if (!$this->store_result($tx, $deferred, $inputs)) return false;
 
 			if (!$deferred) {
-				self::dispatch_notification_snapshot($this->build_notification_snapshot($tx));
+				self::dispatch_notification_snapshot($this->build_notification_snapshot($tx, $inputs));
 			}
 
 			return true;
@@ -119,7 +122,7 @@ class Dynamicpackages_Submit
 		}
 	}
 
-	private function store_result(object $tx, bool $deferred): bool
+	private function store_result(object $tx, bool $deferred, array $inputs): bool
 	{
 		if ($tx->dy_request === 'contact') {
 			return $this->store($tx);
@@ -153,7 +156,7 @@ class Dynamicpackages_Submit
 			return $record;
 		};
 		$attach($tx);
-		if ($deferred && !apply_filters('dy_store_deferred_notifications', false, $tx, $this->build_notification_snapshot($tx))) {
+		if ($deferred && !apply_filters('dy_store_deferred_notifications', false, $tx, $this->build_notification_snapshot($tx, $inputs))) {
 			dy_errors::add(__('Unable to prepare the pending payment. Please contact us before trying again.', 'dynamicpackages'), 503);
 			return false;
 		}
@@ -208,7 +211,7 @@ class Dynamicpackages_Submit
 		if (!dy_validators::validate_contact_details() || !dy_validators::validate_booking_details()) {
 			return false;
 		}
-		if (!validate_turnstile((string) secure_post('cf-turnstile-response'), 'submit-transaction')) {
+		if (!validate_turnstile((string) Dynamicpackages_Params::get('transaction_details', 'cf-turnstile-response'), 'submit-transaction')) {
 			return false;
 		}
 
@@ -220,34 +223,35 @@ class Dynamicpackages_Submit
 			&& dy_validators::validate_booking_calendar();
 	}
 
-	private function build_notification_snapshot(object $tx): array
+	private function notification_inputs(): array
 	{
-		$the_id = (int) $tx->dy_id;
-		if(request_has('add_ons'))
-		{
-			$add_ons_package_id = sanitize_key('dy_add_ons_' . $the_id);
-			$add_ons = secure_request('add_ons');
-			setcookie($add_ons_package_id, $add_ons, time() + 3600);
-		}
-		
 		$data = [];
 		// Payment terms and overrides come from the completed booking below.
 		foreach ([
-			'post_id', 'description',
-			'duration', 'pax_num', 'package_code', 'title', 'package_type',
-			'package_not_included', 'package_included', 'url', 'currency_name',
-			'currency_symbol', 'dy_network', 'address', 'city', 'country',
-		] as $field) {
-			if (post_has($field)) {
-				$data[$field] = secure_post($field);
+			'notification_details' => array_keys(Dynamicpackages_Params::fields('notification_details')),
+			'checkout_details' => ['duration', 'title', 'currency_name'],
+		] as $category => $fields) {
+			foreach ($fields as $field) {
+				$value = Dynamicpackages_Params::get($category, $field);
+				if (post_has($field)) $data[$field] = $value;
 			}
 		}
 		foreach ((array) dy_get_taxonomies('package_terms_conditions') as $term) {
 			$field = 'terms_conditions_' . $term->term_taxonomy_id;
-			if (post_has($field)) {
-				$data[$field] = secure_post($field);
-			}
+			$value = Dynamicpackages_Params::term((int) $term->term_taxonomy_id);
+			if (post_has($field)) $data[$field] = $value;
 		}
+		return ['fields' => $data, 'cookie' => Dynamicpackages_Params::get('preferences', 'add_ons')];
+	}
+
+	private function build_notification_snapshot(object $tx, array $inputs): array
+	{
+		$the_id = (int) $tx->dy_id;
+		if ($inputs['cookie'] !== null) {
+			setcookie('dy_add_ons_' . $the_id, $inputs['cookie'], time() + 3600);
+		}
+
+		$data = $inputs['fields'];
 		$data['tx_id'] = $tx->tx_id;
 		$data['dy_request'] = $tx->dy_request;
 		$data['dy_id'] = $the_id;
@@ -406,8 +410,8 @@ class Dynamicpackages_Submit
 		if(in_array($request_type, $purchase_gateways, true))
 		{
 			$item = dy_gtag_build_item(
-				secure_post('dy_id', 0, 'absint'),
-				secure_post('title'),
+				Dynamicpackages_Params::get('transaction_details', 'dy_id'),
+				Dynamicpackages_Params::get('checkout_details', 'title'),
 				max(1, Dynamicpackages_Pricing::current()->guest_count),
 				$value
 			);
@@ -486,7 +490,7 @@ class Dynamicpackages_Submit
 	{
 		if(dy_validators::validate_quote())
 		{
-			$output = sprintf(__('%s, %s has sent you an estimate for %s - %s', 'dynamicpackages'), dy_tx::request_value('first_name'), get_bloginfo('name'), wrap_money_full(dy_utilities::total()), secure_post('title'));			
+			$output = sprintf(__('%s, %s has sent you an estimate for %s - %s', 'dynamicpackages'), dy_tx::request_value('first_name'), get_bloginfo('name'), wrap_money_full(dy_utilities::total()), Dynamicpackages_Params::get('checkout_details', 'title'));			
 		}
 		else
 		{

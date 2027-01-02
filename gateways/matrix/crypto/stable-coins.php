@@ -37,6 +37,25 @@ class stable_coins {
 
         $this->plugin_id = $plugin_id;
         $this->id = $id;
+		$addresses = [];
+		foreach (self::ASSETS[$id]['networks'] as $network) {
+			$addresses[$id . '_' . $network] = Dynamicpackages_Params::field(255, 'sanitize_user');
+		}
+		Dynamicpackages_Params::register_gateway($this->id, [
+			'checkout' => [
+				'gateway_fee' => Dynamicpackages_Params::zero_fee(),
+				'dy_network' => Dynamicpackages_Params::field(16, 'sanitize_key',
+					validate: fn(string $network): bool => isset($this->enabled_networks[$network]),
+					error: static fn(): string => __('Select an available payment network.', 'dynamicpackages')),
+			],
+			'settings' => [
+				$this->id => Dynamicpackages_Params::field(255, 'sanitize_user'),
+				$this->id . '_show' => Dynamicpackages_Params::field(1, 'intval'),
+				$this->id . '_max' => Dynamicpackages_Params::field(32, 'floatval'),
+				...$addresses,
+			],
+		]);
+
 
 		add_action('dy_prepare_gateway_submission_' . $this->id, array($this, 'prepare_submission'));
 		add_action('init', array($this, 'init'));
@@ -113,6 +132,7 @@ class stable_coins {
 			return;
 		}
 
+		$submission_context->fields = ['dy_network' => Dynamicpackages_Params::get("gateway.$this->id.checkout", 'dy_network')];
 		$submission_context->accepted = true;
 
 		add_filter('dy_email_notes', array($this, 'message'));
@@ -168,28 +188,11 @@ class stable_coins {
 
 	public function is_request_submitted()
 	{
-		$output = false;
-		$cache_key = $this->id . '_is_valid_request';
-
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-		
-		if(Dynamicpackages_Submit::is_submission() && post_has('dy_network') && !dy_errors::has_errors())
-		{
-			$network = secure_post('dy_network', '', 'sanitize_key');
-
-			if(secure_post('dy_request') === $this->id && $this->is_valid() && array_key_exists($network, $this->enabled_networks))
-			{
-				$output = true;
-					
-			}
-		}
-		
-        //store output in $cache
-        self::$cache[$cache_key] = $output;
-		
-		return $output;
+		return Dynamicpackages_Submit::is_submission()
+			&& Dynamicpackages_Params::get('transaction_details', 'dy_request') === $this->id
+			&& !dy_errors::has_errors()
+			&& $this->is_valid()
+			&& Dynamicpackages_Params::validate("gateway.$this->id.checkout");
 	}
 	
 	public function is_valid(): bool
@@ -200,15 +203,8 @@ class stable_coins {
 
 	public function settings_init()
 	{		
-		register_setting($this->id . '_settings', $this->id, 'sanitize_user');
-		register_setting($this->id . '_settings', $this->id . '_show', 'intval');
-		register_setting($this->id . '_settings', $this->id . '_max', 'floatval');
+		Dynamicpackages_Params::gateway_settings($this->id);
 
-		foreach($this->all_networks as $key => $value)
-		{
-			register_setting($this->id . '_settings', $this->id . '_' . $key, 'sanitize_user');
-		}
-		
 		add_settings_section(
 			$this->id . '_settings_section', 
 			__( 'General Settings', 'dynamicpackages' ), 
@@ -301,7 +297,7 @@ class stable_coins {
 			
 			if(Dynamicpackages_Submit::is_submission() && dy_validators::validate_request())
 			{
-				if(in_array(secure_post('dy_request'), ['estimate_request', apply_filters('dy_fail_checkout_gateway_name', null)]))
+				if(in_array(Dynamicpackages_Params::get('transaction_details', 'dy_request'), ['estimate_request', apply_filters('dy_fail_checkout_gateway_name', null)]))
 				{
 					$add = true;
 				}	
@@ -336,7 +332,7 @@ class stable_coins {
 	
 	public function message(string $message = '') : string {
 		$amount = wrap_money_full(dy_utilities::payment_amount());
-		$network = secure_post('dy_network', '', 'sanitize_key');
+		$network = Dynamicpackages_Params::get("gateway.$this->id.checkout", 'dy_network');
 		$address = get_option($this->id . '_' . $network);
 		$network_name = $this->enabled_networks[$network]['name'];
 

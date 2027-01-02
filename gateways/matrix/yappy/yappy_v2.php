@@ -30,6 +30,40 @@ class yappy_v2
 	{
 		$this->plugin_id = $plugin_id;
 		$this->version = $version;
+		$phone_error = static fn(): string => __('Yappy requires a Panamanian phone number with eight digits.', 'dynamicpackages');
+		Dynamicpackages_Params::register_gateway($this->id, [
+			'checkout' => [
+				'gateway_fee' => Dynamicpackages_Params::zero_fee(),
+				'phone' => Dynamicpackages_Params::field(32, 'strval', source: 'TRANSACTION',
+					validate: static fn(string $v): bool => preg_match('/^[0-9]{8}$/D', $v) === 1, error: $phone_error),
+				'country_calling_code' => Dynamicpackages_Params::field(6, 'strval', source: 'TRANSACTION',
+					validate: static fn(string $v): bool => in_array($v, ['507', '+507'], true), error: $phone_error),
+			],
+			'access' => [
+				'tx_id' => Dynamicpackages_Params::field(36, 'strval', source: 'REST',
+					validate: static fn(string $v): bool => wp_is_uuid($v, 4)),
+				'x-dy-yappy-token' => Dynamicpackages_Params::field(64, 'strval', source: 'REST',
+					validate: static fn(string $v): bool => preg_match('/^[a-f0-9]{64}$/D', $v) === 1),
+			],
+			'webhook' => [
+				'orderId' => Dynamicpackages_Params::field(15, 'strval', source: 'REST',
+					validate: static fn(string $v): bool => preg_match('/^[a-zA-Z0-9]{1,15}$/D', $v) === 1),
+				'status' => Dynamicpackages_Params::field(1, 'strval', source: 'REST',
+					validate: static fn(string $v): bool => in_array($v, ['E', 'R', 'C', 'X'], true)),
+				'domain' => Dynamicpackages_Params::field(264, 'strval', source: 'REST',
+					validate: static fn(string $v): bool => $v !== ''),
+				'Hash' => Dynamicpackages_Params::field(64, 'strval', source: 'REST',
+					validate: static fn(string $v): bool => preg_match('/^[a-fA-F0-9]{64}$/D', $v) === 1),
+			],
+			'settings' => [
+				$this->id . '_enabled' => Dynamicpackages_Params::field(1, 'intval'),
+				$this->id . '_merchant_id' => Dynamicpackages_Params::field(255),
+				$this->id . '_secret' => Dynamicpackages_Params::field(4096),
+				$this->id . '_min' => Dynamicpackages_Params::field(32, 'floatval'),
+				$this->id . '_max' => Dynamicpackages_Params::field(32, 'floatval'),
+				$this->id . '_show' => Dynamicpackages_Params::field(1, 'intval'),
+			],
+		]);
 
 		add_action('init', [$this, 'init']);
 		add_action('init', [Dy_Yappy_V2_Store::class, 'schedule_cleanup']);
@@ -102,13 +136,7 @@ class yappy_v2
 			return;
 		}
 
-		$phone = (string) dy_tx::request_value('phone');
-		$calling_code = ltrim((string) dy_tx::request_value('country_calling_code'), '+');
-
-		if ($calling_code !== '507' || preg_match('/^[0-9]{8}$/D', $phone) !== 1) {
-			dy_errors::add(__('Yappy requires a Panamanian phone number with eight digits.', 'dynamicpackages'));
-			return;
-		}
+		if (!Dynamicpackages_Params::validate("gateway.$this->id.checkout")) return;
 
 		if (!function_exists('openssl_encrypt') || !Dy_Yappy_V2_Store::install()) {
 			dy_errors::add(__('Unable to prepare the Yappy payment. Please contact us.', 'dynamicpackages'), 503);
@@ -188,7 +216,7 @@ class yappy_v2
 			(string) dy_tx::request_value('first_name'),
 			$payment,
 			wrap_money_full((float) dy_utilities::payment_amount()),
-			(string) secure_post('title')
+			(string) Dynamicpackages_Params::get('checkout_details', 'title')
 		);
 	}
 
@@ -202,7 +230,7 @@ class yappy_v2
 			__('Thank you for your %1$s of %2$s: %3$s', 'dynamicpackages'),
 			$payment,
 			wrap_money_full((float) dy_utilities::payment_amount()),
-			(string) secure_post('title')
+			(string) Dynamicpackages_Params::get('checkout_details', 'title')
 		);
 	}
 
@@ -335,7 +363,7 @@ class yappy_v2
 	private function is_current_submission(): bool
 	{
 		return Dynamicpackages_Submit::is_submission()
-			&& secure_post('dy_request', '', 'sanitize_key') === $this->id;
+			&& Dynamicpackages_Params::get('transaction_details', 'dy_request') === $this->id;
 	}
 
 	public function is_active(): bool
@@ -370,7 +398,7 @@ class yappy_v2
 		}
 
 		$add = is_singular('packages');
-		$request_type = secure_post('dy_request', '', 'sanitize_key');
+		$request_type = Dynamicpackages_Params::get('transaction_details', 'dy_request');
 		$failed_gateway = apply_filters('dy_fail_checkout_gateway_name', null);
 
 		if (Dynamicpackages_Submit::is_submission()
@@ -577,21 +605,14 @@ class yappy_v2
 
 	public function webhook_endpoint(WP_REST_Request $request): WP_REST_Response
 	{
-		$params = $request->get_query_params();
-		foreach (['orderId', 'status', 'domain'] as $field) {
-			if (!is_string($params[$field] ?? null)) {
-				return $this->rest_response(['success' => false], 400);
-			}
-		}
-
-		$hash = $params['Hash'] ?? $params['hash'] ?? null;
-		if (!is_string($hash)
-			|| preg_match('/^[a-fA-F0-9]{64}$/D', $hash) !== 1
-			|| (isset($params['Hash'], $params['hash']) && $params['Hash'] !== $params['hash'])
-			|| preg_match('/^[a-zA-Z0-9]{1,15}$/D', $params['orderId']) !== 1
-			|| !in_array($params['status'], ['E', 'R', 'C', 'X'], true)) {
+		$input = $request->get_query_params();
+		if (isset($input['Hash'], $input['hash']) && $input['Hash'] !== $input['hash']) {
 			return $this->rest_response(['success' => false], 400);
 		}
+		$input['Hash'] ??= $input['hash'] ?? null;
+		$params = Dynamicpackages_Params::gateway_rest("gateway.$this->id.webhook", $input);
+		if ($params === null) return $this->rest_response(['success' => false], 400);
+		$hash = $params['Hash'];
 
 		$record = Dy_Yappy_V2_Store::find_by_order_id($params['orderId']);
 		if (Dy_Yappy_V2_Store::read_failed()) return $this->rest_response(['success' => false], 503);
@@ -678,13 +699,15 @@ class yappy_v2
 
 	private function owned_record(WP_REST_Request $request): array|WP_Error
 	{
-		$tx_id = $request->get_param('tx_id');
-		$token = $request->get_header('x-dy-yappy-token');
-
-		if (!is_string($tx_id) || !wp_is_uuid($tx_id, 4)
-			|| !is_string($token) || preg_match('/^[a-f0-9]{64}$/D', $token) !== 1) {
+		$access = Dynamicpackages_Params::gateway_rest("gateway.$this->id.access", [
+			'tx_id' => $request->get_param('tx_id'),
+			'x-dy-yappy-token' => $request->get_header('x-dy-yappy-token'),
+		]);
+		if ($access === null) {
 			return new WP_Error('yappy_forbidden', __('Invalid payment access.', 'dynamicpackages'), ['status' => 403]);
 		}
+		$tx_id = $access['tx_id'];
+		$token = $access['x-dy-yappy-token'];
 
 		$record = Dy_Yappy_V2_Store::find_by_tx_id($tx_id);
 		if (Dy_Yappy_V2_Store::read_failed()) {
@@ -913,16 +936,7 @@ class yappy_v2
 	{
 		$group = $this->id . '_settings';
 
-		foreach ([
-			$this->id . '_enabled' => 'intval',
-			$this->id . '_merchant_id' => 'sanitize_text_field',
-			$this->id . '_secret' => 'sanitize_text_field',
-			$this->id . '_min' => 'floatval',
-			$this->id . '_max' => 'floatval',
-			$this->id . '_show' => 'intval',
-		] as $option => $sanitizer) {
-			register_setting($group, $option, $sanitizer);
-		}
+		Dynamicpackages_Params::gateway_settings($this->id);
 
 		add_settings_section(
 			$this->id . '_credentials',

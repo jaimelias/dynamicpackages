@@ -12,6 +12,36 @@ class paguelo_facil_on{
 	{
 		$this->plugin_id = $plugin_id;
 		$this->id = 'paguelo_facil_on';
+		Dynamicpackages_Params::register_gateway($this->id, [
+			'checkout' => [
+				'gateway_fee' => Dynamicpackages_Params::zero_fee(),
+				'CCNum' => Dynamicpackages_Params::field(32, validate: static fn(string $v): bool => luhn_check($v),
+					error: static fn(): string => __('Invalid Credit Card. Please return to the previous page to correct the numbers.', 'dynamicpackages')),
+				'ExpMonth' => Dynamicpackages_Params::field(2, 'absint', 0, validate: static fn(int $v): bool => $v >= 1 && $v <= 12,
+					error: static fn(): string => __('Invalid expiration month.', 'dynamicpackages')),
+				'ExpYear' => Dynamicpackages_Params::field(4, 'absint', 0, validate: static function (int $v): bool {
+					$year = (int) wp_date('Y');
+					return $v >= $year && $v <= $year + 20;
+				}, error: static fn(): string => __('Invalid expiration year.', 'dynamicpackages')),
+				'CVV2' => Dynamicpackages_Params::field(4, validate: static fn(string $v): bool => preg_match('/^[0-9]{3}$/D', $v) === 1,
+					error: static fn(): string => __('Invalid CVV (security code on the back of the card).', 'dynamicpackages')),
+				'country' => Dynamicpackages_Params::field(3, validate: static function (string $v): bool {
+					$countries = wp_json_file_decode(dirname(__DIR__, 3) . '/dy-core/json/countries/en.json', ['associative' => true]);
+					return is_array($countries) && in_array($v, array_column($countries, 0), true);
+				}, error: static fn(): string => __('Invalid country.', 'dynamicpackages')),
+				'city' => Dynamicpackages_Params::field(128, validate: static fn(string $v): bool => !empty($v),
+					error: static fn(): string => __('Invalid city.', 'dynamicpackages')),
+				'address' => Dynamicpackages_Params::field(512, validate: static fn(string $v): bool => !empty($v),
+					error: static fn(): string => __('Invalid address.', 'dynamicpackages')),
+			],
+			'settings' => [
+				$this->id => Dynamicpackages_Params::field(4096),
+				$this->id . '_min' => Dynamicpackages_Params::field(32, 'floatval'),
+				$this->id . '_max' => Dynamicpackages_Params::field(32, 'floatval'),
+				$this->id . '_show' => Dynamicpackages_Params::field(1, 'intval'),
+				$this->id . '_debug_email' => Dynamicpackages_Params::field(254, 'sanitize_email'),
+			],
+		]);
 
 		add_action('dy_prepare_gateway_submission_' . $this->id, [$this, 'prepare_submission']);
 		add_action('init', [$this, 'init']);
@@ -77,89 +107,18 @@ class paguelo_facil_on{
         return $request_types;
     }
 
-	public  function validate_card()
+	public function validate_card(): bool
 	{
-		$invalids = [];
-		$output = false;
-		$cache_key = 'dy_validate_card';
-		
-        if (array_key_exists($cache_key, self::$cache)) {
-            return self::$cache[$cache_key];
-        }
-
-		if(!luhn_check(secure_post('CCNum')))
-		{
-			$invalids[] = __('Invalid Credit Card. Please return to the previous page to correct the numbers.', 'dynamicpackages');
+		$category = "gateway.$this->id.checkout";
+		$values = Dynamicpackages_Params::group($category);
+		$errors = Dynamicpackages_Params::errors($category, $values);
+		if (!isset($errors['ExpMonth']) && $values['ExpYear'] === (int) wp_date('Y')
+			&& $values['ExpMonth'] < (int) wp_date('n')) {
+			$errors['ExpMonth'] = __('The card has expired.', 'dynamicpackages');
 		}
-
-		$ExpMonth = secure_post('ExpMonth', 0, 'absint');
-		$ExpYear  = secure_post('ExpYear', 0, 'absint');
-
-		$current_year  = (int) wp_date('Y');
-		$current_month = (int) wp_date('n');
-
-		$month_is_valid = (
-			$ExpMonth >= 1
-			&& $ExpMonth <= 12
-		);
-
-		$year_is_valid = (
-			$ExpYear >= $current_year
-			&& $ExpYear <= $current_year + 20
-		);
-
-		if(!$month_is_valid)
-		{
-			$invalids[] = __('Invalid expiration month.', 'dynamicpackages');
-		}
-
-		if(!$year_is_valid)
-		{
-			$invalids[] = __('Invalid expiration year.', 'dynamicpackages');
-		}
-		else if(
-			$ExpYear === $current_year
-			&& $month_is_valid
-			&& $ExpMonth < $current_month
-		)
-		{
-			$invalids[] = __('The card has expired.', 'dynamicpackages');
-		}
-
-		$CVV2     = secure_post('CVV2');
-		
-		if(!is_string($CVV2) || preg_match('/\A\d{3}\z/', $CVV2) !== 1) {
-			$invalids[] = __('Invalid CVV (security code on the back of the card).', 'dynamicpackages');
-		}
-
-		$country = secure_post('country');
-		// Every locale uses the same ISO keys, including countries missing a translated name.
-		$countries = wp_json_file_decode(dirname(__DIR__, 3) . '/dy-core/json/countries/en.json', ['associative' => true]);
-		if (!is_array($countries) || !in_array($country, array_column($countries, 0), true))
-		{
-			$invalids[] = __('Invalid country.', 'dynamicpackages');
-		}
-		if(empty(secure_post('city')))
-		{
-			$invalids[] = __('Invalid city.', 'dynamicpackages');
-		}
-		if(empty(secure_post('address')))
-		{
-			$invalids[] = __('Invalid address.', 'dynamicpackages');
-		}
-		
-		if(count($invalids) === 0)
-		{
-			$output = true;			
-		}
-		else
-		{
-			dy_errors::add($invalids);
-		}
-
-		//store output in $cache        
-
-		return self::$cache[$cache_key] = $output;
+		if (!$errors) return true;
+		dy_errors::add(array_values($errors));
+		return false;
 	}
 
 	/** Called only by the submission controller after validation and persistent claim. */
@@ -246,14 +205,19 @@ class paguelo_facil_on{
 
 	public function prepare_submission(object $submission_context): void
 	{
-		if (!Dynamicpackages_Submit::is_submission() || secure_post('dy_request') !== $this->id) {
+		if (!Dynamicpackages_Submit::is_submission() || Dynamicpackages_Params::get('transaction_details', 'dy_request') !== $this->id) {
 			return;
 		}
 		if (!$this->show()) {
 			dy_errors::add(__('This payment method is unavailable for this booking.', 'dynamicpackages'));
 			return;
 		}
-		$submission_context->accepted = $this->validate_card();
+		if (!$this->validate_card()) return;
+		$submission_context->fields = [];
+		foreach (['address', 'city', 'country'] as $key) {
+			$submission_context->fields[$key] = Dynamicpackages_Params::get("gateway.$this->id.checkout", $key);
+		}
+		$submission_context->accepted = true;
 	}
 
 	private function configure_result(): void
@@ -293,7 +257,7 @@ class paguelo_facil_on{
 		if(self::$txt_status !== null)
 		{
 			$first_name = dy_tx::request_value('first_name');
-			$title = secure_post('title');
+			$title = Dynamicpackages_Params::get('checkout_details', 'title');
 			$payment_amount = dy_utilities::payment_amount();
 			
 			if(self::$txt_status === 2)
@@ -318,7 +282,7 @@ class paguelo_facil_on{
 	{		
 		if(self::$txt_status !== null)
 		{
-			$title = secure_post('title');
+			$title = Dynamicpackages_Params::get('checkout_details', 'title');
 			$payment_amount = dy_utilities::payment_amount();
 			
 			if(self::$txt_status === 2)
@@ -400,7 +364,7 @@ class paguelo_facil_on{
 	public function is_request_submitted(): bool
 	{
 		return Dynamicpackages_Submit::is_submission()
-			&& secure_post('dy_request') === $this->id
+			&& Dynamicpackages_Params::get('transaction_details', 'dy_request') === $this->id
 			&& self::$txt_status !== null;
 	}
 	
@@ -506,12 +470,8 @@ class paguelo_facil_on{
 
 	public function settings_init()
 	{
-		register_setting($this->id . '_settings', $this->id, 'sanitize_text_field');
-		register_setting($this->id . '_settings', $this->id . '_min', 'floatval');
-		register_setting($this->id . '_settings', $this->id . '_max', 'floatval');
-		register_setting($this->id . '_settings', $this->id . '_show', 'intval');
-		register_setting($this->id . '_settings', $this->id . '_debug_email', 'sanitize_email');
-		
+		Dynamicpackages_Params::gateway_settings($this->id);
+
 		add_settings_section(
 			$this->id . '_control_section', 
 			__( 'General Settings', 'dynamicpackages' ), 
@@ -630,7 +590,7 @@ class paguelo_facil_on{
 				$add = true;
 			}
 
-			$request_type = secure_post('dy_request', '', 'sanitize_key');
+			$request_type = Dynamicpackages_Params::get('transaction_details', 'dy_request');
 			$failed_gateway = apply_filters('dy_fail_checkout_gateway_name', null);
 			
 			if(
@@ -688,15 +648,15 @@ class paguelo_facil_on{
 		$ip = get_ip_address();
 
 		// Datos principales
-		$CCNum  = secure_post('CCNum');
-		$CVV2   = secure_post('CVV2');
+		$CCNum  = Dynamicpackages_Params::get("gateway.$this->id.checkout", 'CCNum');
+		$CVV2   = Dynamicpackages_Params::get("gateway.$this->id.checkout", 'CVV2');
 		$email  = dy_tx::request_value('email');
 		$phone  = dy_tx::request_value('country_calling_code') . dy_tx::request_value('phone');
 
-		$ExpYear = secure_post('ExpYear', 0, 'absint');
+		$ExpYear = Dynamicpackages_Params::get("gateway.$this->id.checkout", 'ExpYear');
 		$ExpYear = sprintf('%02d', $ExpYear % 100);
 
-		$ExpMonth = secure_post('ExpMonth', 0, 'absint');
+		$ExpMonth = Dynamicpackages_Params::get("gateway.$this->id.checkout", 'ExpMonth');
 		$ExpMonth = sprintf('%02d', $ExpMonth);
 
 		// Hash secreto
@@ -715,7 +675,7 @@ class paguelo_facil_on{
 			'Name'       => dy_tx::request_value('first_name'),
 			'LastName'   => dy_tx::request_value('lastname'),
 			'Email'      => $email,
-			'Address'    => secure_post('address'),
+			'Address'    => Dynamicpackages_Params::get("gateway.$this->id.checkout", 'address'),
 			'Tel'        => $phone,
 			'Ip'         => $ip,
 			'SecretHash' => hash('sha512', $hash),
@@ -760,22 +720,23 @@ class paguelo_facil_on{
 			post_has('CCNum')
 			&& post_has('CVV2')
 			&& post_has('email')
-			&& secure_post('CCNum') === $this->dummy_cc
+			&& Dynamicpackages_Params::get('transaction_details', 'dy_request') === $this->id
+			&& Dynamicpackages_Params::get("gateway.$this->id.checkout", 'CCNum') === $this->dummy_cc
 			&& $this->user_can_debug()
 			&& dy_tx::request_value('email') === $this->debug_email
 		)
 		{
-			if(secure_post('CVV2') === '222')
+			if(Dynamicpackages_Params::get("gateway.$this->id.checkout", 'CVV2') === '222')
 			{
 				return 2;
 			}
 
-			if(secure_post('CVV2') === '111')
+			if(Dynamicpackages_Params::get("gateway.$this->id.checkout", 'CVV2') === '111')
 			{
 				return 1;
 			}
 
-			if(secure_post('CVV2') === '000')
+			if(Dynamicpackages_Params::get("gateway.$this->id.checkout", 'CVV2') === '000')
 			{
 				return 0;
 			}

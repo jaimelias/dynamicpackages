@@ -11,6 +11,21 @@ class paypal_me {
 	{
 		$this->plugin_id = $plugin_id;
 		$this->id = 'paypal_me';
+		Dynamicpackages_Params::register_gateway($this->id, [
+			'checkout' => [
+				'gateway_fee' => Dynamicpackages_Params::field(32, default: '0',
+					validate: fn(string $fee): bool => is_numeric($fee) && (float) $fee === $this->service_fee,
+					error: static fn(): string => __('The PayPal fee has changed. Please review the updated quote before paying.', 'dynamicpackages')),
+			],
+			'settings' => [
+				$this->id => Dynamicpackages_Params::field(255, 'sanitize_user'),
+				$this->id . '_show' => Dynamicpackages_Params::field(1, 'intval'),
+				$this->id . '_max' => Dynamicpackages_Params::field(32, 'floatval'),
+				$this->id . '_min' => Dynamicpackages_Params::field(32, 'floatval'),
+				$this->id . '_service_fee' => Dynamicpackages_Params::field(32, 'floatval'),
+			],
+		]);
+
 		add_action('dy_prepare_gateway_submission_' . $this->id, array($this, 'prepare_submission'));
 		add_action('init', array($this, 'init'));
 		add_action( 'admin_init', array($this, 'settings_init'), 1);
@@ -67,9 +82,10 @@ class paypal_me {
 			return;
 		}
 
-		$fee = secure_post('gateway_fee', '0');
-		if (!is_numeric($fee) || (float) $fee !== $this->service_fee) {
-			dy_errors::add(__('The PayPal fee has changed. Please review the updated quote before paying.', 'dynamicpackages'), 409);
+		$category = "gateway.$this->id.checkout";
+		$errors = Dynamicpackages_Params::errors($category, Dynamicpackages_Params::group($category));
+		if ($errors) {
+			dy_errors::add(array_values($errors), 409);
 			return;
 		}
 
@@ -137,7 +153,7 @@ class paypal_me {
 		
 		if(Dynamicpackages_Submit::is_submission() && !dy_errors::has_errors())
 		{
-			if(secure_post('dy_request') === $this->id && $this->is_valid())
+			if(Dynamicpackages_Params::get('transaction_details', 'dy_request') === $this->id && $this->is_valid())
 			{
 				$output = true;
 				
@@ -158,13 +174,8 @@ class paypal_me {
 
 	public function settings_init()
 	{		
-		register_setting($this->id . '_settings', $this->id, 'sanitize_user');
-		register_setting($this->id . '_settings', $this->id . '_show', 'intval');
-		register_setting($this->id . '_settings', $this->id . '_max', 'floatval');
-		register_setting($this->id . '_settings', $this->id . '_min', 'floatval');
-		register_setting($this->id . '_settings', $this->id . '_service_fee', 'floatval');
+		Dynamicpackages_Params::gateway_settings($this->id);
 
-		
 		add_settings_section(
 			$this->id . '_settings_section', 
 			__( 'General Settings', 'dynamicpackages' ), 
@@ -276,7 +287,7 @@ class paypal_me {
 			
 			if(Dynamicpackages_Submit::is_submission() && dy_validators::validate_request())
 			{
-				if(in_array(secure_post('dy_request'), ['estimate_request', apply_filters('dy_fail_checkout_gateway_name', null)]))
+				if(in_array(Dynamicpackages_Params::get('transaction_details', 'dy_request'), ['estimate_request', apply_filters('dy_fail_checkout_gateway_name', null)]))
 				{
 					$add = true;
 				}	

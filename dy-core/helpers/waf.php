@@ -5,7 +5,9 @@ if ( !defined( 'WPINC' ) ) exit;
 #[AllowDynamicProperties]
 class Dy_WAF {
     protected $max_array_depth = 6;
-    protected $prefix = '[WAF - Bad Request]';
+    private const PREFIX = '[WAF - Bad Request]';
+    private static array $scopes = [];
+    private static array $revisions = [];
     private static array $secured_params = [];
 
     public function __construct() {
@@ -13,16 +15,16 @@ class Dy_WAF {
         add_action('after_setup_theme', [$this, 'validate_params'], PHP_INT_MIN);
     }
 
-    private function reject_param(
+    private static function reject_param(
         string $message,
         bool $ban_candidate = false
     ): void {
-        $prefix = $this->prefix;
+        $prefix = self::PREFIX;
 
         if ($ban_candidate) {
             cloudflare_ban_ip_address("$prefix = $message");
         } else {
-            write_log("$prefix = $message", false, true);
+            write_log("$prefix = $message", false, false);
         }
 
         wp_die(
@@ -35,13 +37,14 @@ class Dy_WAF {
     /**
      * Register rules on plugins_loaded or directly in the theme's functions.php
      * after loading dy-core. Validation runs at the start of after_setup_theme.
-     * The last valid rule for each name replaces the previous rule.
+     * The last valid rule for each name and scope replaces the previous rule.
+     * A named scope runs at its owner's secure getter, never on unrelated requests.
      * Sanitizers receive one unslashed string and must return a scalar.
      * max_length applies per value. max_items counts across nested arrays.
      *
-     * @param array<string, array{max_length: positive-int, sanitizer: callable, max_items?: positive-int}> $params
+     * @param array<string, array{max_length: positive-int, sanitizer: callable, max_items?: positive-int, scalar?: bool, error?: string}> $params
      */
-    public static function add(array $params): void {
+    public static function add(array $params, string $scope = '', bool $replace = true): void {
         foreach ($params as $name => $rules) {
             if (!is_string($name) || ($name = trim($name)) === '' || !is_array($rules)) {
                 continue;
@@ -53,17 +56,50 @@ class Dy_WAF {
             if (
                 !is_int($max_length) || $max_length < 1
                 || !is_callable($sanitizer)
+                || !is_bool($rules['scalar'] ?? false)
+                || (isset($rules['error']) && (!is_string($rules['error']) || trim($rules['error']) === ''))
                 || ($max_items !== null && (!is_int($max_items) || $max_items < 1))
             ) {
                 continue;
             }
 
-            self::$secured_params[$name] = [
+            $rule = [
                 'max_length' => $max_length,
                 'sanitizer' => $sanitizer,
                 ...($max_items !== null ? ['max_items' => $max_items] : []),
-            ];
+            ] + array_intersect_key($rules, ['scalar' => true, 'error' => true]);
+
+            if (!$replace && ($scope === '' ? isset(self::$secured_params[$name]) : isset(self::$scopes[$scope][$name]))) continue;
+            if ($scope === '') {
+                self::$secured_params[$name] = $rule;
+            } else {
+                self::$scopes[$scope][$name] = $rule;
+                self::$revisions[$scope] = (self::$revisions[$scope] ?? 0) + 1;
+            }
         }
+    }
+
+    public static function revision(string $scope): int {
+        return self::$revisions[$scope] ?? 0;
+    }
+
+    public static function allows(string $scope, string $key, mixed $value): bool {
+        $spec = self::$scopes[$scope][$key] ?? throw new LogicException("Unknown WAF rule $scope.$key");
+        return is_scalar($value) && self::within_limit((string) $value, $spec['max_length']);
+    }
+
+    /** REST endpoints retain their own error responses. */
+    public static function try_filter(string $scope, string $key, mixed $value): ?string {
+        if (!self::allows($scope, $key, $value)) return null;
+        $clean = self::$scopes[$scope][$key]['sanitizer']((string) $value);
+        return is_scalar($clean) ? (string) $clean : null;
+    }
+
+    /** Scoped fields are read as scalars. Never rewrite other consumers' input. */
+    public static function filter(string $scope, string $key, mixed $value): string {
+        $clean = self::try_filter($scope, $key, $value);
+        if ($clean === null) self::reject_param(self::$scopes[$scope][$key]['error'] ?? "Invalid $key parameter.");
+        return $clean;
     }
 
     private function format_param_name(string|int $name): string {
@@ -81,7 +117,7 @@ class Dy_WAF {
                 $path,
                 gettype($value)
             );
-            $this->reject_param($message);
+            self::reject_param($message);
         }
 
         $max_depth = max(1, (int) $this->max_array_depth);
@@ -108,7 +144,7 @@ class Dy_WAF {
                 && str_contains($path, '[roles]')
             );
 
-            $this->reject_param($message, $ban_candidate);
+            self::reject_param($message, $ban_candidate);
         }
 
         // Count leaves across the whole parameter, including empty child arrays.
@@ -142,15 +178,6 @@ class Dy_WAF {
         $prefixes = [];
 
         foreach ($allowed as $name => $spec) {
-            // Support legacy lists of names mixed with structured rules.
-            if (is_int($name) && is_string($spec)) {
-                $name = $spec;
-                $spec = [];
-            }
-
-            $spec = is_array($spec) ? $spec : [];
-            $spec += ['max_length' => 300, 'sanitizer' => 'sanitize_text_field'];
-
             if (!empty($spec['prefix']) && $name !== '') {
                 $prefixes[$name] = $spec;
             } else {
@@ -175,10 +202,15 @@ class Dy_WAF {
         };
     }
 
-    private function sanitize_allowed_value(string $source, string $name, mixed $value, array $spec): string|array {
+    public static function within_limit(string $value, int $limit): bool {
+        $length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+        return $length <= $limit;
+    }
+
+    private static function sanitize_allowed_value(string $source, string $name, mixed $value, array $spec): string|array {
         if (is_array($value)) {
             foreach ($value as $key => $item) {
-                $value[$key] = $this->sanitize_allowed_value($source, $name, $item, $spec);
+                $value[$key] = self::sanitize_allowed_value($source, $name, $item, $spec);
             }
 
             return $value;
@@ -193,15 +225,14 @@ class Dy_WAF {
             $limit = 128;
         }
 
-        $length = function_exists('mb_strlen') ? mb_strlen($raw, 'UTF-8') : strlen($raw);
-        if ($length > $limit) {
-            $this->reject_param("{$source} param {$name} length > {$limit}");
+        if (!self::within_limit($raw, $limit)) {
+            self::reject_param($spec['error'] ?? "{$source} param {$name} length > {$limit}");
         }
 
         $sanitizer = is_callable($spec['sanitizer']) ? $spec['sanitizer'] : 'sanitize_text_field';
         $clean = $sanitizer($raw);
         if (!is_scalar($clean)) {
-            $this->reject_param("{$source} param {$name} has an invalid sanitizer result");
+            self::reject_param($spec['error'] ?? "{$source} param {$name} has an invalid sanitizer result");
         }
 
         return (string) $clean;
@@ -239,9 +270,12 @@ class Dy_WAF {
 
                 $name = $this->format_param_name($key);
                 if (!is_scalar($value)) {
+                    if (!empty($spec['scalar'])) {
+                        self::reject_param($spec['error'] ?? "Invalid $name parameter.");
+                    }
                     $items = $this->validate_non_scalar_param($source, $name, $value);
                     if (isset($spec['max_items']) && $items > $spec['max_items']) {
-                        $this->reject_param("{$source} param {$name} items > {$spec['max_items']}");
+                        self::reject_param($spec['error'] ?? "{$source} param {$name} items > {$spec['max_items']}");
                     }
                 }
 
@@ -249,7 +283,7 @@ class Dy_WAF {
                     continue;
                 }
 
-                $clean = $this->sanitize_allowed_value($source, $name, $value, $spec);
+                $clean = self::sanitize_allowed_value($source, $name, $value, $spec);
                 $slashed = wp_slash($clean);
                 if ($source === 'post') {
                     $_POST[$key] = $slashed;

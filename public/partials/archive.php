@@ -29,7 +29,7 @@ $args = [
 
 $term = $is_package_taxonomy ? get_queried_object() : null;
 $active_filters = [];
-$keywords = trim((string) secure_get('keywords'));
+$keywords = trim((string) Dynamicpackages_Params::get('search_filters', 'keywords'));
 
 if ($keywords !== '') {
 	$args['search_tax_query'] = true;
@@ -52,7 +52,7 @@ foreach (['category' => $cat_imp ?? null, 'location' => $loc_imp ?? null] as $na
 	}
 
 	if ($is_package_taxonomy) {
-		$terms = secure_get($name, '', 'sanitize_title');
+		$terms = sanitize_title(Dynamicpackages_Params::get('search_filters', $name));
 	}
 
 	if (!$terms || $terms === 'any') {
@@ -77,7 +77,7 @@ if (count($args['tax_query']) > 1) {
 	$args['tax_query']['relation'] = 'AND';
 }
 
-$sort = $is_package_taxonomy ? secure_get('sort', '', 'sanitize_key') : ($sort_imp ?? null);
+$sort = $is_package_taxonomy ? Dynamicpackages_Params::get('search_filters', 'sort') : ($sort_imp ?? null);
 if ($sort && get_has('sort')) {
 	$sort_labels = Dynamicpackages_Forms::archive_sort_options();
 	if (isset($sort_labels[$sort])) {

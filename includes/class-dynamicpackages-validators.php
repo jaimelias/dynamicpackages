@@ -50,7 +50,7 @@ class dy_validators
 		$package_id = get_queried_object_id();
 		if (Dynamicpackages_Payment_Link::has_parameters()) {
 			if (Dynamicpackages_Payment_Link::mode($package_id) !== null) return true;
-		} elseif (!request_has('enable_payment')
+		} elseif (!Dynamicpackages_Params::present('payment_link', 'enable_payment')
 			&& (!request_has('force_availability') || self::is_availability_forced($package_id))) {
 			return true; // Ordinary booking or the editor's own calendar override.
 		}
@@ -96,7 +96,7 @@ class dy_validators
 	/** Reject stale paid checkouts before a gateway can claim the transaction. */
 	public static function validate_payment_quote(): bool
 	{
-		$request = secure_post('dy_request', '', 'sanitize_key');
+		$request = Dynamicpackages_Params::get('transaction_details', 'dy_request');
 		if ($request === 'contact') return true;
 		if ($request === 'estimate_request') {
 			if (Dynamicpackages_Pricing::matches_stay()) return true;
@@ -211,56 +211,10 @@ class dy_validators
 			return self::$cache[$cache_key] = false;
 		}
 
-		$the_id = get_dy_id();
-		$invalid_params = [];
-
-		if(!self::validate_start_date($the_id)) {
-			$invalid_params[] = 'start_date';
-		}
-
-		if(!self::validate_pax_regular($the_id)) {
-			$invalid_params[] = 'pax_regular';
-		}
-
-		if(
-			!self::validate_package_hour(
-				'start_hour',
-				(string) dy_tx::request_value('start_hour')
-			)
-		) {
-			$invalid_params[] = 'start_hour';
-		}
-
-		$has_return = (string) dy_tx::request_value('end_date') !== '';
-		if ($has_return && dy_utilities::end_date() === false) {
-			$invalid_params[] = 'end_date';
-		}
-
-		if(
-			$has_return
-			&& !self::validate_package_hour(
-				'end_hour',
-				(string) dy_tx::request_value('end_hour')
-			)
-		) {
-			$invalid_params[] = 'end_hour';
-		}
-
-		if($invalid_params === []) {
-			return self::$cache[$cache_key] = self::validate_stay_duration();
-		}
-
-		dy_errors::add(array_map(
-			static fn(string $param): string => sprintf(
-				__('Invalid request parameter: %s.', 'dynamicpackages'),
-				$param
-			),
-			$invalid_params
-		));
-
-		return self::$cache[$cache_key] = false;
+		return self::$cache[$cache_key] = Dynamicpackages_Params::validate('booking_details')
+			&& self::validate_stay_duration();
 	}
-	
+
 	public static function validate_pax_regular($the_id = 0) {
 
 		$cache_key = 'dy_validate_pax_regular_' . $the_id;
@@ -336,7 +290,7 @@ class dy_validators
 			return false;
 		}
 
-		$the_id = secure_post('dy_id', null, 'intval');
+		$the_id = Dynamicpackages_Params::get('transaction_details', 'dy_id');
 
 		if ( empty( $the_id ) || $the_id <= 0 ) {
 			return false;
@@ -403,15 +357,15 @@ class dy_validators
 		foreach($required as $param) {
 			$value = in_array($param, $contract_fields, true)
 				? dy_tx::request_value($param)
-				: secure_post($param);
+				: Dynamicpackages_Params::get('transaction_details', $param);
 
 			if(!post_has($param) || $value === '') {
 				return $reject('Missing or invalid parameter: ' . $param, 400);
 			}
 		}
 
-		$dy_request = secure_post('dy_request', '', 'sanitize_key');
-		$dy_id = secure_post('dy_id', 0, 'absint');
+		$dy_request = Dynamicpackages_Params::get('transaction_details', 'dy_request');
+		$dy_id = Dynamicpackages_Params::get('transaction_details', 'dy_id');
 		$calling_code = preg_replace('/\D+/', '', dy_tx::request_value('country_calling_code'));
 		$phone = preg_replace('/\D+/', '', dy_tx::request_value('phone'));
 		$email = strtolower(dy_tx::request_value('email'));
@@ -553,7 +507,7 @@ class dy_validators
 
 	public static function validate_post_id_rate_limits(): bool
 	{
-		$the_id = secure_post('dy_id', 0, 'absint');
+		$the_id = Dynamicpackages_Params::get('transaction_details', 'dy_id');
 
 		return $the_id === 0 
 			? false 
@@ -563,7 +517,7 @@ class dy_validators
 	public static function validate_gateway_rate_limits(): bool
 	{
 		// Gateway IDs are names (for example, paguelo_facil_on), not integers.
-		$dy_request = secure_post('dy_request', '', 'sanitize_key');
+		$dy_request = Dynamicpackages_Params::get('transaction_details', 'dy_request');
 
 		return self::validate_rate_limit_bucket('gateway', $dy_request);
 	}
@@ -702,10 +656,10 @@ class dy_validators
 
 	public static function validate_tx_id(): bool
 	{
-		$tx_id = secure_post('tx_id');
+		$tx_id = Dynamicpackages_Params::get('transaction_details', 'tx_id');
 		$email = dy_tx::request_value('email');
-		$dy_request = secure_post('dy_request', '', 'sanitize_key');
-		$dy_id = secure_post('dy_id', 0, 'absint');
+		$dy_request = Dynamicpackages_Params::get('transaction_details', 'dy_request');
+		$dy_id = Dynamicpackages_Params::get('transaction_details', 'dy_id');
 
 		if (!is_string($tx_id) || $tx_id === '') return false;
 		if (!is_email($email)) return false;
@@ -719,85 +673,28 @@ class dy_validators
 
 		return dy_tx::validate(
 			$tx_id,
-			[$tx_id, $email, $dy_request, $dy_id]
+			compact('tx_id', 'email', 'dy_request', 'dy_id')
 		);
 	}
 
-	public static function validate_contact_details()
+	public static function validate_contact_details(): bool
 	{
-		$cache_key = 'dy_validate_contact_details';
+		$key = 'dy_validate_contact_details';
+		if (isset(self::$cache[$key])) return self::$cache[$key];
 
-		if (array_key_exists($cache_key, self::$cache)) {
-			return self::$cache[$cache_key];
+		$values = dy_tx::get_sanitized_request_payload()['contact_details'];
+		$errors = Dynamicpackages_Params::errors('contact_details', $values);
+		if ($values['email'] !== $values['repeat_email']) {
+			$errors[] = __('Email and repeated email are not equal.', 'dynamicpackages');
 		}
-
-
-		$first_name = dy_tx::request_value('first_name');
-		$lastname = dy_tx::request_value('lastname');
-		$phone = dy_tx::request_value('phone');
-		$country_calling_code = dy_tx::request_value('country_calling_code');
-		$email = dy_tx::request_value('email');
-		$repeat_email = dy_tx::request_value('repeat_email');
-		$inquiry = dy_tx::request_value('inquiry');
-		$invalids = [];
-
-		if(in_array(null, [
-			$first_name,
-			$lastname,
-			$phone,
-			$country_calling_code,
-			$email,
-			$repeat_email
-		], true)) {
-			$invalids[] = __('Invalid Request.', 'dynamicpackages');
-		} else {
-			if(!is_email($email)) {
-				$invalids[] = __('Invalid email.', 'dynamicpackages');
-			}
-
-			if(!is_email($repeat_email)) {
-				$invalids[] = __('Invalid repeated email.', 'dynamicpackages');
-			}
-
-			if($email !== $repeat_email) {
-				$invalids[] = __('Email and repeated email are not equal.', 'dynamicpackages');
-			}
-
-			if(empty($first_name)) {
-				$invalids[] = __('First name is empty.', 'dynamicpackages');
-			}
-
-			if(empty($lastname)) {
-				$invalids[] = __('Lastname is empty.', 'dynamicpackages');
-			}
-
-			if(empty($phone)) {
-				$invalids[] = __('Phone is empty.', 'dynamicpackages');
-			}
-
-			if(empty($country_calling_code)) {
-				$invalids[] = __('Country Calling Code is empty.', 'dynamicpackages');
-			}
-
-			if($inquiry !== '' && (empty($inquiry) || self::is_spam($inquiry))) {
-				$invalids[] = __('Inquiry is empty.', 'dynamicpackages');
-			}
-		}
-
-		$output = count($invalids) === 0;
-
-		if(!$output) {
-			dy_errors::add($invalids);
-		}
-
-		return self::$cache[$cache_key] = $output;
+		if ($errors) dy_errors::add(array_values($errors));
+		return self::$cache[$key] = !$errors;
 	}
-	
-	
+
 	public static function requires_terms(): bool
 	{
 		if (!is_singular('packages') || (int) package_field('package_auto_booking') !== 1) return false;
-		if (is_booking_page() || secure_post('dy_request') === 'estimate_request') {
+		if (is_booking_page() || Dynamicpackages_Params::get('transaction_details', 'dy_request') === 'estimate_request') {
 			// Quote-only requests outside the bookable range have no payment form.
 			return Dynamicpackages_Pricing::current()->is_bookable();
 		}
@@ -809,7 +706,7 @@ class dy_validators
 		if (!self::requires_terms()) return true;
 
 		foreach ((array) dy_get_taxonomies('package_terms_conditions') as $term) {
-			$accepted = secure_post('terms_conditions_' . $term->term_taxonomy_id, false);
+			$accepted = Dynamicpackages_Params::term((int) $term->term_taxonomy_id);
 			if (!filter_var($accepted, FILTER_VALIDATE_BOOLEAN)) {
 				dy_errors::add(__('Please you must accept our Terms & Conditions before booking', 'dynamicpackages'));
 				return false;
@@ -817,11 +714,6 @@ class dy_validators
 		}
 
 		return true;
-	}
-
-	private static function validate_package_hour(string $type, string $request_hour): bool
-	{
-		return Dynamicpackages_Schedule::resolve($type, $request_hour) !== null;
 	}
 
 	private static function validate_stay_duration(): bool
@@ -847,7 +739,7 @@ class dy_validators
 			return self::$cache[$cache_key] = false;
 		}
 
-		$request = secure_post('dy_request', '', 'sanitize_key');
+		$request = Dynamicpackages_Params::get('transaction_details', 'dy_request');
 		if ($request === 'contact') {
 			return self::$cache[$cache_key] = true;
 		}
@@ -859,36 +751,9 @@ class dy_validators
 		}
 
 		$output = true;
-		$invalids = [];
+		$invalids = Dynamicpackages_Params::errors('booking_details', dy_tx::get_sanitized_request_payload()['booking_details'])
+			+ Dynamicpackages_Params::errors('checkout_details', Dynamicpackages_Params::group('checkout_details'));
 
-		if (!self::validate_start_date(get_queried_object_id())) {
-			$invalids[] = __('Invalid start_date.', 'dynamicpackages');
-		}
-
-		$start_hour = (string) dy_tx::request_value('start_hour');
-		$is_valid_start_hour = self::validate_package_hour('start_hour', $start_hour);
-
-		if(!$is_valid_start_hour) {
-			$invalids[] = __('Invalid start_hour.', 'dynamicpackages');
-		}
-
-		$has_return = dy_tx::request_value('end_date') !== '';
-		if ($has_return && dy_utilities::end_date() === false) {
-			$invalids[] = __('Invalid end_date.', 'dynamicpackages');
-		}
-		$end_hour = (string) dy_tx::request_value('end_hour');
-		$is_valid_end_hour = self::validate_package_hour('end_hour', $end_hour);
-
-		if($has_return && !$is_valid_end_hour) {
-			$invalids[] = __('Invalid end_hour.', 'dynamicpackages');
-		}
-
-		if(empty(secure_post('duration'))) {
-			$invalids[] = __('Invalid duration.', 'dynamicpackages');
-		}
-		if (!dy_utilities::pax_num()) {
-			$invalids[] = __('Invalid pax_num.', 'dynamicpackages');
-		}
 		if(!self::validate_terms_conditions()) {
 			$invalids[] = __('Invalid terms_conditions.', 'dynamicpackages');
 		}
@@ -905,7 +770,7 @@ class dy_validators
 	public static function validate_booking_calendar(): bool
 	{
 		$post = get_queried_object();
-		if (secure_post('dy_request') === 'contact' || $post->post_type !== 'packages'
+		if (Dynamicpackages_Params::get('transaction_details', 'dy_request') === 'contact' || $post->post_type !== 'packages'
 			|| self::is_availability_forced($post->ID)) {
 			return true;
 		}
@@ -1035,10 +900,10 @@ class dy_validators
 		$location = false;
 		$category = false;
 		$sort_by = false;
-		$search = !empty(secure_get('keywords', ''));
+		$search = !empty(Dynamicpackages_Params::get('search_filters', 'keywords'));
 
 		if (get_has('location')) {
-			$package_location = secure_get('location');
+			$package_location = Dynamicpackages_Params::get('search_filters', 'location');
 
 			if (!empty($package_location)) {
 				$location = get_term_by(
@@ -1050,7 +915,7 @@ class dy_validators
 		}
 
 		if (get_has('category')) {
-			$package_category = secure_get('category');
+			$package_category = Dynamicpackages_Params::get('search_filters', 'category');
 
 			if (!empty($package_category)) {
 				$category = get_term_by(
@@ -1063,7 +928,7 @@ class dy_validators
 
 		if (get_has('sort')) {
 			$sort_by_arr = dy_utilities::sort_by_arr();
-			$sort_by_value = secure_get('sort');
+			$sort_by_value = Dynamicpackages_Params::get('search_filters', 'sort');
 
 			if (
 				!empty($sort_by_value)

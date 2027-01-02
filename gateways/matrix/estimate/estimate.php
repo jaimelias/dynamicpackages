@@ -10,6 +10,15 @@ class estimate_request{
 	function __construct($plugin_id)
 	{
 		$this->id = 'estimate_request';
+		Dynamicpackages_Params::register_gateway($this->id, [
+			'checkout' => [
+				'gateway_fee' => Dynamicpackages_Params::zero_fee(),
+			],
+		]);
+
+		add_action('dy_prepare_gateway_submission_' . $this->id, static function (object $context): void {
+			$context->accepted = Dynamicpackages_Params::validate('gateway.estimate_request.checkout');
+		});
 		add_filter('init', [$this, 'init']);
 		add_filter('dy_list_gateways', [$this, 'add_gateway'], 10);
 		add_filter('all_dy_request_types', [$this, 'register_dy_request_type']);

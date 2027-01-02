@@ -46,9 +46,9 @@ final class Dynamicpackages_Payment_Link
 
 	public static function has_parameters(): bool
 	{
-		return secure_server('REQUEST_METHOD') === 'POST'
-			? post_has('dy_force') || post_has('dy_signature') || post_has('dy_expires')
-			: get_has('dy_force') || get_has('dy_signature') || get_has('dy_expires');
+		return Dynamicpackages_Params::present('payment_link', 'dy_force')
+			|| Dynamicpackages_Params::present('payment_link', 'dy_signature')
+			|| Dynamicpackages_Params::present('payment_link', 'dy_expires');
 	}
 
 	public static function mode(?int $package_id): ?string
@@ -60,7 +60,7 @@ final class Dynamicpackages_Payment_Link
 	public static function verified_parameters(?int $package_id): array
 	{
 		if (!$package_id || !did_action('wp') || $package_id !== get_queried_object_id()
-			|| !self::has_parameters() || request_has('force_availability') || request_has('enable_payment')) {
+			|| !self::has_parameters() || request_has('force_availability') || Dynamicpackages_Params::present('payment_link', 'enable_payment')) {
 			return [];
 		}
 
@@ -72,19 +72,16 @@ final class Dynamicpackages_Payment_Link
 	{
 		$state = Dynamicpackages_Resolver::current();
 		if ($state === Dynamicpackages_Resolver::SUBMISSION) {
-			if (secure_post('dy_id', 0, 'absint') !== $package_id || secure_post('dy_request', '', 'sanitize_key') === 'contact') {
+			if (Dynamicpackages_Params::get('transaction_details', 'dy_id') !== $package_id || Dynamicpackages_Params::get('transaction_details', 'dy_request') === 'contact') {
 				return [];
 			}
-			$read = 'secure_post';
-		} elseif ($state === Dynamicpackages_Resolver::BOOKING) {
-			$read = 'secure_get';
-		} else {
+		} elseif ($state !== Dynamicpackages_Resolver::BOOKING) {
 			return [];
 		}
 
-		$mode = $read('dy_force');
-		$expires = $read('dy_expires', 0, 'absint');
-		$signature = $read('dy_signature');
+		$mode = Dynamicpackages_Params::get('payment_link', 'dy_force');
+		$expires = Dynamicpackages_Params::get('payment_link', 'dy_expires');
+		$signature = Dynamicpackages_Params::get('payment_link', 'dy_signature');
 		$now = time();
 		if (!in_array($mode, self::MODES, true) || $expires <= $now || $expires > $now + DAY_IN_SECONDS) {
 			return [];

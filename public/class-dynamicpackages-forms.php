@@ -55,7 +55,7 @@ class Dynamicpackages_Forms
 					<label for="<?php echo esc_attr($search_id); ?>">
 						<?php esc_html_e('Search packages', 'dynamicpackages'); ?>
 						<input id="<?php echo esc_attr($search_id); ?>" type="search" name="keywords"
-							value="<?php echo esc_attr((string) secure_get('keywords')); ?>" />
+							value="<?php echo esc_attr((string) Dynamicpackages_Params::get('search_filters', 'keywords')); ?>" />
 					</label>
 					<button type="submit"><?php esc_html_e('Apply', 'dynamicpackages'); ?></button>
 				</form>
@@ -83,7 +83,7 @@ class Dynamicpackages_Forms
 	public function sort_by(): string
 	{
 		$id = wp_unique_id('dy-sort-');
-		$sort = (string) secure_get('sort', '', 'sanitize_key');
+		$sort = (string) Dynamicpackages_Params::get('search_filters', 'sort');
 
 		ob_start();
 		?>
@@ -276,7 +276,7 @@ class Dynamicpackages_Forms
 				. '<button type="button" class="dy_coupon_toggle semibold bottom-5 block" aria-controls="dy-booking-instance-coupon_code" aria-expanded="false">'
 				. '<span class="dashicons dashicons-awards" aria-hidden="true"></span> ' . esc_html__('Enter coupon code', 'dynamicpackages') . '</button>'
 				. '<input id="dy-booking-instance-coupon_code" class="hidden" placeholder="' . esc_attr__('Enter coupon code', 'dynamicpackages')
-				. '" aria-label="' . esc_attr__('Coupon code', 'dynamicpackages') . '" type="text" name="coupon_code" value="" /></div>';
+				. '" aria-label="' . esc_attr__('Coupon code', 'dynamicpackages') . '" type="text" maxlength="' . Dy_Transaction_Params::COUPON_MAX_LENGTH . '" name="coupon_code" value="" /></div>';
 		}
 
 		$form .= '<div><button type="submit" disabled class="width-100 dy_check_prices block pure-button rounded">'.esc_html($book_now_text).' <span class="dashicons dashicons-arrow-right"></span></button></div>';	
@@ -445,7 +445,7 @@ class Dynamicpackages_Forms
 		$term = is_tax($tax) ? get_queried_object() : null;
 		$raw_value = $term instanceof WP_Term
 			? $term->slug
-			: (get_has($name) ? secure_get($name) : $global_value);
+			: (get_has($name) ? Dynamicpackages_Params::get('search_filters', $name) : $global_value);
 		$selected_value = $this->normalize_select_tax_filter($raw_value) ?? 'any';
 
 		$terms = get_terms([

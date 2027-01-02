@@ -90,7 +90,8 @@ final class Dynamicpackages_Resolver
 		}
 
 		// Empty or incomplete booking parameters still represent a booking attempt.
-		return self::$state = get_has('start_date') || get_has('pax_regular') || Dynamicpackages_Payment_Link::has_parameters()
+		return self::$state = Dynamicpackages_Params::present('booking_details', 'start_date')
+			|| Dynamicpackages_Params::present('booking_details', 'pax_regular') || Dynamicpackages_Payment_Link::has_parameters()
 			? self::BOOKING
 			: self::PACKAGE;
 	}

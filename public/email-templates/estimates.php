@@ -2,7 +2,7 @@
 
 if ( !defined( 'WPINC' ) ) exit;
 
-$post_id = secure_post('dy_id', 0, 'absint');
+$post_id = Dynamicpackages_Params::get('transaction_details', 'dy_id');
 $today = dy_utilities::format_date(strtotime('today UTC'));
 $label_doc = apply_filters('dy_email_label_doc', __('Estimate', 'dynamicpackages'));
 $greeting = apply_filters('dy_email_greeting', sprintf(__('Hello %s,', 'dynamicpackages'), dy_tx::request_value('first_name')));
@@ -10,7 +10,7 @@ $intro = apply_filters('dy_email_intro', __('Thank You for Your Request', 'dynam
 $message = apply_filters('dy_email_message', '<p>' . sprintf(__('Please find a detailed copy of your %s this email. Remember to check our Terms & Conditions (attached) before booking.', 'dynamicpackages'), $label_doc) . '</p>');
 $kycUrl = get_option('dy_kyc');
 
-$kycMessage = (!empty($kycUrl) && !in_array(secure_post('dy_request'), ['estimate_request', 'contact']))
+$kycMessage = (!empty($kycUrl) && !in_array(Dynamicpackages_Params::get('transaction_details', 'dy_request'), ['estimate_request', 'contact']))
     ? sprintf('<p class="strong"><a href="%s">%s</a></p>', esc_url($kycUrl), esc_html(__('Click here to upload IDs/Passports!', 'dynamicpackages')))
     : '';
 
@@ -38,7 +38,7 @@ $not_included = (string) dy_implode_taxo_names('package_not_included', __('or', 
 $label_not_included = __('Not Included', 'dynamicpackages');
 $join_gateways = apply_filters('dy_join_gateways', '');
 $details = '<strong style="color: #666666">'.esc_html(__('Itinerary', 'dynamicpackages')).':</strong><br/>' . apply_filters('dy_details', false);
-$notes_content = ($join_gateways && secure_post('dy_request') === 'estimate_request') ? __('We accept', 'dynamicpackages') .' '. $join_gateways . '.<br/><br/>' : '';
+$notes_content = ($join_gateways && Dynamicpackages_Params::get('transaction_details', 'dy_request') === 'estimate_request') ? __('We accept', 'dynamicpackages') .' '. $join_gateways . '.<br/><br/>' : '';
 $notes = apply_filters('dy_email_notes', $notes_content);
 $label_notes = ($notes) ? apply_filters('dy_email_label_notes', __('Notes', 'dynamicpackages')) : '';
 $footer = $company_address;

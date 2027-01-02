@@ -69,7 +69,7 @@ final class Dynamicpackages_Pricing
 		$this->discount_cents = $this->list_subtotal_cents - $this->subtotal_cents;
 
 		// GET supplies the available options. On POST only the submitted IDs select server rates.
-		$selected = (string) secure_post('add_ons');
+		$selected = (string) Dynamicpackages_Params::get('checkout_details', 'add_ons');
 		$load_add_ons = is_booking_page() || ($selected !== '' && apply_filters('dy_has_add_ons', false));
 		$this->add_ons = $load_add_ons ? array_values((array) apply_filters('dy_get_add_ons', [])) : [];
 		$ids = $selected === '' ? [] : array_flip(array_map('absint', explode(',', $selected)));
@@ -160,20 +160,20 @@ final class Dynamicpackages_Pricing
 		$stay = self::stay_details();
 		if (!$stay) return !post_has('resolved_duration') && !post_has('checkout_date');
 
-		return secure_post('resolved_duration') === (string) $stay['resolved_duration']
-			&& secure_post('checkout_date') === $stay['checkout_date'];
+		return Dynamicpackages_Params::get('checkout_details', 'resolved_duration') === (string) $stay['resolved_duration']
+			&& Dynamicpackages_Params::get('checkout_details', 'checkout_date') === $stay['checkout_date'];
 	}
 
 	/** Only compare the displayed quote. All amounts used for payment come from this object. */
 	public function matches_checkout(): bool
 	{
-		$amount = secure_post('amount');
-		$due = secure_post('total');
+		$amount = Dynamicpackages_Params::get('checkout_details', 'amount');
+		$due = Dynamicpackages_Params::get('checkout_details', 'total');
 		return self::matches_stay()
 			&& is_numeric($amount) && (float) $amount === $this->booking_total_cents / 100.0
 			&& is_numeric($due) && (float) $due === $this->payment_amount()
-			&& secure_post('currency_name') === $this->currency
-			&& secure_post('payment_type') === $this->payment_type;
+			&& Dynamicpackages_Params::get('checkout_details', 'currency_name') === $this->currency
+			&& Dynamicpackages_Params::get('checkout_details', 'payment_type') === $this->payment_type;
 	}
 
 	/** Apply a decimal percentage to settled cents, including exact half-cent ties. */

@@ -14,46 +14,6 @@ class Dynamic_Core_WP_JSON
     }
 
 	public function register_rest_routes_transactions() {
-		$dy_id_param = [
-			'required'          => true,
-			'sanitize_callback' => 'absint',
-			'validate_callback' => static function($value) {
-				return is_numeric($value);
-			},
-		];
-
-		$dy_request_param = [
-			'required'          => true,
-			'sanitize_callback' => 'sanitize_text_field',
-			'validate_callback' => static function($value) {
-				return $value && is_string($value);
-			},
-		];
-
-		$email_param = [
-			'required'          => true,
-			'sanitize_callback' => 'sanitize_text_field',
-			'validate_callback' => static function($value) {
-				return is_string($value) && is_email($value);
-			},
-		];
-
-		$turnstile = [
-			'required' => true,
-			'sanitize_callback' => 'sanitize_text_field',
-			'validate_callback' => static function($value) {
-				return is_string($value);
-			},
-		];
-
-		$action = [
-			'required' => true,
-			'sanitize_callback' => 'sanitize_text_field',
-			'validate_callback' => static function($value) {
-				return is_string($value);
-			},
-		];
-		
 		register_rest_route(
 			'dy-core',
 			sprintf('/%s/(?P<dy_id>\d+)', DY_CORE_TX_SIGN_SLUG),
@@ -64,13 +24,7 @@ class Dynamic_Core_WP_JSON
 					'tx_endpoint'
 				],
 				'permission_callback' => '__return_true',
-				'args'=> [
-					'dy_id' => $dy_id_param,
-					'email' => $email_param,
-					'dy_request' => $dy_request_param,
-					'cf-turnstile-response' => $turnstile,
-					'action' => $action,
-				],
+				'args' => Dy_Transaction_Params::rest_args(),
 			]
 		);
 	}
