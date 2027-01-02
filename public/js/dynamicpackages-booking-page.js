@@ -266,39 +266,18 @@ const setCardFields = active => {
 const selectGateway = () => {
 	const form = jQuery('#dy_package_request_form');
 	const buttons = jQuery('#dy_payment_buttons').find('button');
-	const crypto = jQuery('#dy_crypto_form');
-	const network = crypto.find('select[name="dy_network"]');
-	const networkAlert = jQuery('#dy_crypto_alert').attr('aria-live', 'polite');
-
-	network.on('change', function () {
-		jQuery('#dy_crypto_network_code').text(this.value.toUpperCase());
-		jQuery('#dy_crypto_network_name').text(this.selectedOptions[0]?.text || '');
-		networkAlert.toggleClass('hidden', !this.value);
-	});
 
 	buttons.attr({'aria-controls': 'dy_package_request_form', 'aria-expanded': 'false', 'aria-pressed': 'false'});
 	buttons.on('click', function () {
 		if (this.disabled || form.attr('aria-busy') === 'true') return;
 
-		const {id, type, branding, networks} = this.dataset;
+		const {id, type, branding} = this.dataset;
 		buttons.attr({'aria-expanded': 'false', 'aria-pressed': 'false'});
 		jQuery(this).attr({'aria-expanded': 'true', 'aria-pressed': 'true'});
 		setCardFields(type === 'card-on-site');
 		jQuery('#dy_card_payment_conditions').toggleClass('hidden', !['card-on-site', 'card-off-site'].includes(type));
 
-		const isCrypto = type === 'crypto';
-		network.toggleClass('required', isCrypto).html('<option value="" selected>--</option>');
-		crypto.toggleClass('hidden', !isCrypto);
-		networkAlert.addClass('hidden');
-		if (isCrypto) {
-			for (const [value, item] of Object.entries(JSON.parse(networks || '{}'))) {
-				network.append(jQuery('<option>').val(value).text(item.name));
-			}
-			setTimeout(() => network.focus(), 200);
-		} else {
-			form.find('input[name="first_name"]').focus();
-		}
-
+		form.find('input[name="first_name"]').focus();
 		jQuery('#dy_checkout_branding').html(branding);
 		form.removeClass('hidden').find('input[name="dy_request"]').val(id);
 		form.find('input[name="gateway_fee"]').val(this.dataset.fee || '0');

@@ -156,7 +156,7 @@ class Dynamicpackages_Forms
 			}
 		}
 
-		$form .= '<div style="max-width: 300px; margin: 0 auto 20px auto;"><img class="img-responsive" width="600" weight="200" alt="visa mastercard paypal yappy crypto usdt usdc btc" src="'.esc_url($plugin_dir_url.'gateways/matrix/assets/pagos.svg').'"  /></div>';
+		$form .= '<div style="max-width: 300px; margin: 0 auto 20px auto;"><img class="img-responsive" width="600" height="200" alt="Visa, Mastercard, PayPal, Yappy" src="'.esc_url($plugin_dir_url.'gateways/matrix/assets/pagos.svg').'"  /></div>';
 
 
 		$form .= '<input type="hidden" value="'.esc_attr(get_dy_id()).'"/>';

@@ -34,8 +34,8 @@ deposit percentage. Half cents round up. Add-ons are due in full and do
 not change coupon savings or the outstanding balance. Saved bookings and
 webhooks use the validated coupon and prices at submission.
 
-Cuanto, PayPal.Me, Yappy Direct, USDT and USDC accept amounts starting at
-1.00, subject to the configured gateway limits. Checkout updates payment
+Cuanto, PayPal.Me and Yappy Direct accept amounts starting at 1.00,
+subject to the configured gateway limits. Checkout updates payment
 options when guests change add-ons. If the amount due falls outside the
 selected method's limits, the guest must choose again.
 

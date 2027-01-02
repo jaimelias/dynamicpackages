@@ -11,7 +11,7 @@ class Dynamicpackages_Gateways
 	// Coupon ownership must survive filtering out an unavailable gateway.
 	public const COUPONS = [
 		'cuanto' => 'CUANTO', 'paypal_me' => 'PAYPAL', 'paguelo_facil_on' => 'PAGUELOFACIL',
-		'yappy_direct' => 'YAPPY', 'yappy_v2' => 'YAPPYV2', 'usdt' => 'USDT', 'usdc' => 'USDC',
+		'yappy_direct' => 'YAPPY', 'yappy_v2' => 'YAPPYV2',
 	];
 
 	public static function coupon_gateway(string $code): ?string
@@ -39,8 +39,6 @@ class Dynamicpackages_Gateways
 		require_once $plugin_dir_path . 'matrix/yappy/yappy_direct.php';
 		require_once $plugin_dir_path . 'matrix/yappy/yappy_v2.php';
 		require_once $plugin_dir_path . 'matrix/estimate/estimate.php';
-		require_once $plugin_dir_path . 'matrix/crypto/stable-coins.php';
-		
 	}	
 	
 	public function load_classes()
@@ -52,8 +50,6 @@ class Dynamicpackages_Gateways
 		new paypal_me($this->plugin_id);
 		new yappy_direct($this->plugin_id);
 		new yappy_v2($this->plugin_id, $this->version);
-		new stable_coins($this->plugin_id, 'usdt');
-		new stable_coins($this->plugin_id, 'usdc');
 	}
 	public function init()
 	{
@@ -67,7 +63,6 @@ class Dynamicpackages_Gateways
 		add_action('dy_invalid_min_duration', [$this, 'invalid_min_duration']);
 		add_action('dy_coupon_confirmation', [$this, 'coupon_confirmation']);
 		add_action('dy_cc_warning', [$this, 'cc_warning']);
-		add_action('dy_crypto_form', [$this, 'crypto_form']);		
 		add_action('dy_whatsapp_button', [$this, 'whatsapp_button']);
 		add_action('dy_authorized_link_controls', [$this, 'authorized_link_controls']);
 		add_action('dy_force_availability_link', [$this, 'force_availability_link']);
@@ -155,8 +150,6 @@ class Dynamicpackages_Gateways
 
 		foreach ($gateways as $gateway_id => $obj) {
 
-			$networks = (array_key_exists('networks', $obj)) ?  json_encode($obj['networks']) : '';
-			$networks_atr = (empty($networks)) ? '' : sprintf('data-networks="%s"', esc_attr($networks));
 			$limits = !empty($obj['fallback']) ? 'data-fallback="1" hidden disabled' : '';
 			if (isset($obj['min'], $obj['max'])) {
 				[$min, $max] = Dynamicpackages_Pricing::base_limits($obj['min'], $obj['max'], $obj['service_fee'] ?? 0);
@@ -166,8 +159,7 @@ class Dynamicpackages_Gateways
 			}
 
 			$buttons[] = sprintf(
-				'<button %s %s data-type="%s" data-id="%s" data-branding="%s" style="color: %s; background-color: %s;" class="pure-button bottom-20 rounded" type="button">%s %s</button>',
-				$networks_atr,
+				'<button %s data-type="%s" data-id="%s" data-branding="%s" style="color: %s; background-color: %s;" class="pure-button bottom-20 rounded" type="button">%s %s</button>',
 				$limits,
 				esc_attr($obj['type']),
 				esc_attr($gateway_id),
@@ -420,32 +412,6 @@ class Dynamicpackages_Gateways
 			{
 				echo '<p class="minimal_alert strong">'.esc_html(sprintf(__('You have chosen %s %s, but the minimum duration is %s %s.', 'dynamicpackages'), $additional_time, dy_utilities::duration_label($duration_unit, $additional_time), $min_duration, dy_utilities::duration_label($duration_unit, $min_duration))).'</p>';
 			}
-		}
-	}
-
-	public function crypto_form()
-	{
-		if(is_booking_page())
-		{
-			ob_start();
-			?>
-				<h3><label for="dy_network"><?php echo (esc_html__('Choose Network', 'dynamicpackages')); ?></label></h3>
-				<p>
-					<select id="dy_network" name="dy_network" aria-describedby="dy_crypto_alert">
-						<option value="">--</option>
-					</select>
-				</p>
-				<p id="dy_crypto_alert" class="minimal_alert hidden">
-					<?php echo (esc_html__('The network you selected is', 'dynamicpackages')); ?>&nbsp;
-					<strong id="dy_crypto_network_code"></strong>.&nbsp;
-					<?php echo (esc_html__('make sure you use', 'dynamicpackages')); ?>&nbsp;
-					<strong id="dy_crypto_network_name"></strong>&nbsp;
-					<?php esc_html_e( __('at the time of sending the funds. If the other network does not support it, your assets may be lost.', 'dynamicpackages')); ?>
-				</p>
-			<?php
-			$output = ob_get_contents();
-			ob_end_clean();
-			echo $output;
 		}
 	}
 

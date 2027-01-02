@@ -41,14 +41,6 @@
 		
 		<hr />
 
-
-		<?php if($has_gateway) : ?>
-			<div id="dy_crypto_form" class="hidden small">
-				<?php do_action('dy_crypto_form'); ?>
-				<hr />
-			</div>
-		<?php endif; ?>
-	
 		<!-- Config -->
 		<input type="hidden" name="tx_id" value="" />
 		<input type="hidden" name="dy_request" value="<?php echo esc_attr($request_form); ?>" />
