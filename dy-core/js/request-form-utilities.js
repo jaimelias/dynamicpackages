@@ -157,11 +157,12 @@ const isValidValue = ({ name, value, thisForm }) => {
         return false;
     }
 
-    // Determine card type based on first digit(s)
+    // Mastercard's 2-series spans 2221 through 2720 inclusive.
+    const prefix = Number(String(ccValue).replace(/[\s-]/g, '').slice(0, 4));
     let cardType;
     if (/^4/.test(ccValue)) {
         cardType = 'visa';
-    } else if (/^5[1-5]/.test(ccValue) || /^2(2[2-9]|[3-6]\d|7[01])/.test(ccValue)) {
+    } else if (/^5[1-5]/.test(ccValue) || (prefix >= 2221 && prefix <= 2720)) {
         cardType = 'mastercard';
     } else {
         return false; // Invalid card type

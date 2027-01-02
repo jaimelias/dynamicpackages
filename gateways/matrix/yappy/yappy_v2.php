@@ -216,7 +216,7 @@ class yappy_v2
 			(string) dy_tx::request_value('first_name'),
 			$payment,
 			wrap_money_full((float) dy_utilities::payment_amount()),
-			(string) Dynamicpackages_Params::get('checkout_details', 'title')
+			Dynamicpackages_Booking_Page::checkout_title()
 		);
 	}
 
@@ -230,7 +230,7 @@ class yappy_v2
 			__('Thank you for your %1$s of %2$s: %3$s', 'dynamicpackages'),
 			$payment,
 			wrap_money_full((float) dy_utilities::payment_amount()),
-			(string) Dynamicpackages_Params::get('checkout_details', 'title')
+			Dynamicpackages_Booking_Page::checkout_title()
 		);
 	}
 

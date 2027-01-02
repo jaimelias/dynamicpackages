@@ -257,7 +257,7 @@ class paguelo_facil_on{
 		if(self::$txt_status !== null)
 		{
 			$first_name = dy_tx::request_value('first_name');
-			$title = Dynamicpackages_Params::get('checkout_details', 'title');
+			$title = Dynamicpackages_Booking_Page::checkout_title();
 			$payment_amount = dy_utilities::payment_amount();
 			
 			if(self::$txt_status === 2)
@@ -282,7 +282,7 @@ class paguelo_facil_on{
 	{		
 		if(self::$txt_status !== null)
 		{
-			$title = Dynamicpackages_Params::get('checkout_details', 'title');
+			$title = Dynamicpackages_Booking_Page::checkout_title();
 			$payment_amount = dy_utilities::payment_amount();
 			
 			if(self::$txt_status === 2)

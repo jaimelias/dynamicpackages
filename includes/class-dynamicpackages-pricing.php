@@ -138,6 +138,12 @@ final class Dynamicpackages_Pricing
 			&& $min > 0 && $this->guest_count >= $min && $this->guest_count <= (int) package_field('package_max_persons');
 	}
 
+	/** Configured minimum, before the guest's selection or seasonal adjustments. */
+	public static function minimum_duration(?int $id = null): int
+	{
+		return max(1, absint(package_field('package_duration', $id)));
+	}
+
 	/** Keep the guest's original selection separate from the stay being quoted. */
 	public static function stay_details(): array
 	{

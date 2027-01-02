@@ -451,14 +451,8 @@ class dy_utilities {
 			? intval(package_field('package_fixed_price', $post->post_parent)) 
 			: intval(package_field('package_fixed_price', $the_id));
 
-		$duration = $is_child 
-			? floatval(package_field('package_duration', $post->post_parent)) 
-			: floatval(package_field('package_duration', $the_id));
+		$duration = Dynamicpackages_Pricing::minimum_duration($is_child ? $post->post_parent : $the_id);
 
-		if($duration <= 0) {
-			return self::$cache[$cache_key] = 0;
-		}
-			
 		$duration_max = $is_child 
 			? intval(package_field('package_max_duration', $post->post_parent))
 			: intval(package_field('package_max_duration', $the_id));
@@ -694,7 +688,7 @@ class dy_utilities {
 		$key = 'dy_get_min_nights_' . $the_id;
 		if (array_key_exists($key, self::$cache)) return self::$cache[$key];
 
-		$duration = max(1, absint(package_field('package_duration')));
+		$duration = Dynamicpackages_Pricing::minimum_duration();
 		$type = self::get_package_type($the_id);
 		if (!in_array($type, ['multi-day', 'rental-per-day', 'rental-per-hour'], true)) {
 			return self::$cache[$key] = $duration;
@@ -785,7 +779,7 @@ class dy_utilities {
 	/** A fixed itinerary can be sold solely at its base price. */
 	private static function is_flat_price_stay(array $chart, array $days): bool
 	{
-		if (absint(package_field('package_max_duration')) > absint(package_field('package_duration'))) return false;
+		if (absint(package_field('package_max_duration')) > Dynamicpackages_Pricing::minimum_duration()) return false;
 
 		// A seasonal rate is required only if that season covers an occupied night.
 		if (self::matching_seasons($days[0], $days[array_key_last($days)])->valid()) return false;

@@ -86,33 +86,53 @@ class Dynamicpackages_Booking_Page {
     }
 
 
+	public static function checkout_title(): string
+	{
+		return sanitize_text_field(get_queried_object()->post_title ?? '');
+	}
+
+	public static function notification_metadata(): array
+	{
+		$id = get_queried_object_id();
+		return [
+			'package_code' => package_field('package_trip_code', $id),
+			'package_not_included' => (string) dy_implode_taxo_names('package_not_included', __('or', 'dynamicpackages'), '❌'),
+			'package_included' => (string) dy_implode_taxo_names('package_included', __('and', 'dynamicpackages'), '✅'),
+			'url' => (string) get_permalink($id),
+		];
+	}
+
 	public function checkout_args()
 	{
 		global $post;
 
 		$pricing = Dynamicpackages_Pricing::current();
+		$metadata = self::notification_metadata();
+		$metadata['description'] = self::get_description($pricing->payment_details());
 
 		$data = [
 			'pricing' => $pricing,
 			'post_id' => (int) $post->ID,
-			'description' => self::get_description($pricing->payment_details()),
 			'start_date' => get_has('start_date') ? dy_tx::request_value('start_date') : null,
 			'additional_time' => get_has('additional_time') ? dy_tx::request_value('additional_time') : null,
 			'start_hour' => esc_html(dy_utilities::start_hour()),
 			'end_date' => get_has('end_date') ? dy_tx::request_value('end_date') : null,
 			'end_hour' => (string) dy_utilities::end_hour(),
 			'duration' => (string) dy_utilities::show_duration(),
-			'package_code' => (string) package_field('package_trip_code'),
 			'title' => (string) $post->post_title,
 			'package_type' => (string) dy_utilities::get_package_type($post->ID),
 			'categories' => (array) dy_get_taxo_names('package_category', $post->ID),
 			'locations' => (array) dy_get_taxo_names('package_location', $post->ID),
-			'package_not_included' => (string) dy_implode_taxo_names('package_not_included', __('or', 'dynamicpackages'), '❌'),
-			'package_included' => (string) dy_implode_taxo_names('package_included', __('and', 'dynamicpackages'), '✅'),
 			'TERMS_CONDITIONS' => (array) $this->accept(),
-			'url' => get_permalink(),
 			'currency_symbol' => currency_symbol(),
-		] + Dynamicpackages_Pricing::stay_details();
+		] + $metadata + Dynamicpackages_Pricing::stay_details();
+
+		// The server has the full metadata. Never send a value the checkout WAF will reject.
+		foreach (['checkout_details' => ['title'], 'notification_details' => array_keys($metadata)] as $group => $keys) {
+			foreach ($keys as $key) {
+				if (!Dy_WAF::allows(Dynamicpackages_Params::scope($group), $key, $data[$key])) unset($data[$key]);
+			}
+		}
 
 		return 'const defaultCheckoutArgs = '.wp_json_encode($data).';';			
 	}

@@ -228,7 +228,7 @@ class Dynamicpackages_Gateways
 		return sprintf(
 			__('%s, %s sent you a payment request for %s using %s - %s', 'dynamicpackages'),
 			dy_tx::request_value('first_name'), get_bloginfo('name'),
-			wrap_money_full(dy_utilities::payment_amount($fee)), sanitize_text_field($gateway), Dynamicpackages_Params::get('checkout_details', 'title')
+			wrap_money_full(dy_utilities::payment_amount($fee)), sanitize_text_field($gateway), Dynamicpackages_Booking_Page::checkout_title()
 		);
 	}
 

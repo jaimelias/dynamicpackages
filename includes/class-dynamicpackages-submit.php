@@ -236,6 +236,11 @@ class Dynamicpackages_Submit
 				if (post_has($field)) $data[$field] = $value;
 			}
 		}
+		// Keep the full values from the verified destination even when checkout omitted them.
+		$data['title'] = Dynamicpackages_Booking_Page::checkout_title();
+		foreach (Dynamicpackages_Booking_Page::notification_metadata() as $key => $value) {
+			$data[$key] = $key === 'url' ? $value : sanitize_text_field($value);
+		}
 		foreach ((array) dy_get_taxonomies('package_terms_conditions') as $term) {
 			$field = 'terms_conditions_' . $term->term_taxonomy_id;
 			$value = Dynamicpackages_Params::term((int) $term->term_taxonomy_id);
@@ -411,7 +416,7 @@ class Dynamicpackages_Submit
 		{
 			$item = dy_gtag_build_item(
 				Dynamicpackages_Params::get('transaction_details', 'dy_id'),
-				Dynamicpackages_Params::get('checkout_details', 'title'),
+				Dynamicpackages_Booking_Page::checkout_title(),
 				max(1, Dynamicpackages_Pricing::current()->guest_count),
 				$value
 			);
@@ -490,7 +495,7 @@ class Dynamicpackages_Submit
 	{
 		if(dy_validators::validate_quote())
 		{
-			$output = sprintf(__('%s, %s has sent you an estimate for %s - %s', 'dynamicpackages'), dy_tx::request_value('first_name'), get_bloginfo('name'), wrap_money_full(dy_utilities::total()), Dynamicpackages_Params::get('checkout_details', 'title'));			
+			$output = sprintf(__('%s, %s has sent you an estimate for %s - %s', 'dynamicpackages'), dy_tx::request_value('first_name'), get_bloginfo('name'), wrap_money_full(dy_utilities::total()), Dynamicpackages_Booking_Page::checkout_title());
 		}
 		else
 		{

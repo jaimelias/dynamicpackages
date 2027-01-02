@@ -125,7 +125,7 @@ class Dynamicpackages_Forms
 		$uses_hour_range = Dynamicpackages_Schedule::uses_hour_range();
 		$uses_options = Dynamicpackages_Schedule::uses_options();
 		$package_type = dy_utilities::get_package_type();
-		$min_duration = intval(package_field('package_duration'));
+		$min_duration = Dynamicpackages_Pricing::minimum_duration();
 		$max_duration = intval(package_field('package_max_duration'));
 		$list_durations = ($max_duration > $min_duration) ? (1 + ($max_duration - $min_duration)) : 0;
 		$length_unit = package_field('package_length_unit');

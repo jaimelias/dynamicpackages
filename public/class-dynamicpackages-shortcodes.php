@@ -45,7 +45,7 @@ class Dynamicpackages_Shortcodes {
 			?>
 			<p>
 				<label for="inquiry"><?php echo esc_html(__('Message', 'dynamicpackages')); ?></label>
-				<textarea id="inquiry" name="inquiry" class="required"></textarea>
+				<textarea id="inquiry" name="inquiry" maxlength="<?php echo (int) Dynamicpackages_Params::fields('contact_details')['inquiry']['waf']['max_length']; ?>" class="required"></textarea>
 			</p>
 			<?php
 		}
