@@ -314,9 +314,9 @@ class dy_utilities {
 		$duration_unit = (int) package_field('package_length_unit');
 		$duration_max = (float) package_field('package_max_duration');
 		
-		if(!empty($duration))
+		$min_nights = self::get_min_nights();
+		if ($min_nights !== null || !empty($duration))
 		{
-			$min_nights = self::get_min_nights();
 			if ($min_nights !== null)
 			{
 				$duration = $min_nights;
