@@ -531,7 +531,7 @@ const populateCheckoutForm = (form, checkoutArgs) => {
 	// Replace the generated fields if the user retries after a failed submission.
 	form.find('.dy-checkout-field').remove();
 	for (const [name, value] of Object.entries(checkoutArgs)) {
-		if (typeof value === 'string' || typeof value === 'number' || value === null) {
+		if (typeof value === 'string' || typeof value === 'number') {
 			form.append(jQuery('<input>').attr({type: 'hidden', class: 'dy-checkout-field', name, value}));
 		}
 	}
