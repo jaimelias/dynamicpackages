@@ -13,6 +13,7 @@
 		? 'section-payment billing'
 		: 'section-contact';
 	$country_picker_id = wp_unique_id('dy-calling-code-');
+	$contact_fields = Dynamicpackages_Params::fields('contact_details');
 	
 	$site_key = get_turnstile_site_key();
 ?>
@@ -70,6 +71,7 @@
 						type="text"
 						name="first_name"
 						id="first_name"
+						maxlength="<?php echo (int) $contact_fields['first_name']['waf']['max_length']; ?>"
 						class="bottom-20 required"
 						autocomplete="<?php echo esc_attr($autocomplete_scope . ' given-name'); ?>"
 						autocapitalize="words"
@@ -82,6 +84,7 @@
 						type="text"
 						name="lastname"
 						id="lastname"
+						maxlength="<?php echo (int) $contact_fields['lastname']['waf']['max_length']; ?>"
 						class="bottom-20 required"
 						autocomplete="<?php echo esc_attr($autocomplete_scope . ' family-name'); ?>"
 						autocapitalize="words"
@@ -153,6 +156,7 @@
 									inputmode="tel"
 									name="phone"
 									id="phone"
+									maxlength="<?php echo (int) $contact_fields['phone']['waf']['max_length']; ?>"
 									class="required"
 									autocomplete="<?php echo esc_attr($autocomplete_scope . ' tel-national'); ?>"
 									aria-label="<?php echo esc_attr__('Phone Number', 'dynamicpackages'); ?>"

@@ -152,7 +152,7 @@ class Dynamicpackages_LD_JSON
 			$events = apply_filters('dy_event_arr', []);
 			$event_arr = [];
 
-			$duration = (int) package_field('package_duration');
+			$duration = Dynamicpackages_Pricing::minimum_duration();
 			$unit     = package_field('package_length_unit');
 			$start_hours = array_column(Dynamicpackages_Schedule::departures('start_hour'), 'hour') ?: [''];
 			$start_address = package_field('package_start_address');

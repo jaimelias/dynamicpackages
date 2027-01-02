@@ -38,7 +38,7 @@ class Dynamicpackages_Tables{
 		$this->show_pricing = (int) package_field('package_show_pricing');
 		$this->min_persons = (int) package_field( 'package_min_persons' );
 		$this->max_persons = (int) package_field('package_max_persons');
-		$this->duration = (int) package_field('package_duration');
+		$this->duration = Dynamicpackages_Pricing::minimum_duration();
 		$this->package_type = (string) dy_utilities::get_package_type();
 		$this->price_type = (int) package_field('package_fixed_price');
 		$this->has_children = dy_validators::has_children();

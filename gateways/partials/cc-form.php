@@ -1,4 +1,7 @@
-<?php if ( !defined( 'WPINC' ) ) exit; ?>
+<?php
+if ( !defined( 'WPINC' ) ) exit;
+$billing_fields = Dynamicpackages_Params::fields('gateway.paguelo_facil_on.checkout');
+?>
 
 <div id="dy_cc_form">
 	<hr>
@@ -17,6 +20,7 @@
 					type="text"
 					name="address"
 					id="address"
+					maxlength="<?php echo (int) $billing_fields['address']['waf']['max_length']; ?>"
 					class="bottom-20"
 					autocomplete="section-payment billing address-line1"
 				>
@@ -33,6 +37,7 @@
 					type="text"
 					name="city"
 					id="city"
+					maxlength="<?php echo (int) $billing_fields['city']['waf']['max_length']; ?>"
 					class="bottom-20"
 					autocomplete="section-payment billing address-level2"
 				>

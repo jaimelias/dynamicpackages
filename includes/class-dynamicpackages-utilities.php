@@ -301,7 +301,6 @@ class dy_utilities {
 
 	public static function show_duration($max = false)
 	{
-		$duration_label = '';
 		$the_id = get_dy_id();
 		$cache_key = 'dy_show_duration_'.$the_id.'_'.$max;
 
@@ -309,42 +308,13 @@ class dy_utilities {
 			return self::$cache[$cache_key];
 		}
 
-		$duration = (float) package_field('package_duration');
-		$duration_label = (string) $duration;
-		$duration_unit = (int) package_field('package_length_unit');
-		$duration_max = (float) package_field('package_max_duration');
-		
 		$min_nights = self::get_min_nights();
-		if ($min_nights !== null || !empty($duration))
-		{
-			if ($min_nights !== null)
-			{
-				$duration = $min_nights;
-				$duration_label = (string) $duration;
-			}
-			else
-			{
-				if($duration_max > $duration)
-				{
-					$duration_label = (string) $duration;
-					
-					if($max === true)
-					{
-						$duration_label .= ' - '.$duration_max;
-					}
-				}			
-			}
-			
-			
-			$duration_label_max = $min_nights ?? max($duration, $duration_max);
-			$duration_label .= ' '.self::duration_label($duration_unit, $duration_label_max);
+		$duration = $min_nights ?? Dynamicpackages_Pricing::minimum_duration();
+		$duration_unit = (int) package_field('package_length_unit');
+		$duration_max = $max === true && $min_nights === null ? (int) package_field('package_max_duration') : 0;
+		$label = $duration_max > $duration ? "$duration - $duration_max" : (string) $duration;
 
-		}
-		
-		//store output in $cache
-		self::$cache[$cache_key] = $duration_label;
-
-		return $duration_label;
+		return self::$cache[$cache_key] = $label . ' ' . self::duration_label($duration_unit, max($duration, $duration_max));
 	}
 
 

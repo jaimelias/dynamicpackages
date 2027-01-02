@@ -401,8 +401,11 @@ const getPackageCheckoutInvalids = thisForm => {
 			invalids.push(name);
 			return;
 		}
-		if (thisForm.find(`[name="${name}"]`).hasClass('required')
-			&& (!value || !isValidValue({name, value, thisForm}))) invalids.push(name);
+		const field = thisForm.find(`[name="${name}"]`);
+		if (!field.hasClass('required')) return;
+		// Autofill and session storage can set values beyond the input's maxlength.
+		const limit = field[0]?.tagName === 'INPUT' ? field[0].maxLength : -1;
+		if (!value || (limit > 0 && value.length > limit) || !isValidValue({name, value, thisForm})) invalids.push(name);
 	});
 	return invalids;
 };
