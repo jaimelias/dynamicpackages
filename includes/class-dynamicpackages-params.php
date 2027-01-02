@@ -17,9 +17,7 @@ final class Dynamicpackages_Params extends Dy_Params
         $params = Dy_Transaction_Params::definitions();
         $booking = &$params['booking_details'];
         $booking['pax_regular']['form']['validate'] = static fn(): bool =>
-            secure_server('REQUEST_METHOD') === 'GET'
-                ? dy_validators::validate_pax_regular(get_dy_id())
-                : dy_utilities::pax_num() > 0;
+            dy_validators::validate_pax_regular(get_dy_id());
         foreach (['pax_discount', 'pax_free', 'additional_time'] as $key) {
             $booking[$key]['form']['validate'] = static fn(int $value): bool => $value >= 0;
         }
